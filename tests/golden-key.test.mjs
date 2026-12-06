@@ -75,15 +75,24 @@ test("GK-02 customer record claim does not bypass immutable booking authority",(
 });
 test("GK-03 replacement link redemption invalidates old session at integrated boundary",()=>{
  const f=fixture();guestReady(f);
- f.passage.requestRecovery(2,t1,{bookingId:guestBooking.id,email:guestCustomer.email},"replacement");
+ const replacementAt=new Date(Date.parse(clock)+5*60000).toISOString();
+ // t1 is only four minutes after clock. Recovery must acknowledge without issuing.
+ const before=f.passage.snapshot();
+ const early=f.passage.requestRecovery(2,t1,{bookingId:guestBooking.id,email:guestCustomer.email},"replacement");
+ assert.deepEqual(f.passage.snapshot(),before);
  assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,t1).id,guestBooking.id);
- const p={...f.proofs.get("link-proof"),recordId:"replacement",linkId:"replacement",issuedAt:t1};
- f.proofs.set("replacement-proof",p);ok(f.passage.redeem(3,t1,"replacement-proof","replacement-session"));
+ const accepted=f.passage.requestRecovery(2,replacementAt,{bookingId:guestBooking.id,email:guestCustomer.email},"replacement");
+ assert.deepEqual(accepted,early);
+ assert.equal(f.passage.snapshot().revision,3);
+ assert.equal(f.passage.snapshot().links.at(-1).issuedAt,replacementAt);
+ assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,replacementAt).id,guestBooking.id);
+ const p={...f.proofs.get("link-proof"),recordId:"replacement",linkId:"replacement",issuedAt:replacementAt};
+ f.proofs.set("replacement-proof",p);ok(f.passage.redeem(3,replacementAt,"replacement-proof","replacement-session"));
  f.proofs.set("new-guest-proof",{...p,kind:"session",recordId:"replacement-session"});
- assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,t1),null);
- assert.equal(f.g.guestAppointment("new-guest-proof",guestBooking.id,t1).id,guestBooking.id);
- assert.equal(f.g.guestAppointment("new-guest-proof","instant-a",t1),null);
- assert.equal(f.g.transact(1,t1,"new-guest-proof",{kind:"retry",bookingId:guestBooking.id}).ok,false);
+ assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,replacementAt),null);
+ assert.equal(f.g.guestAppointment("new-guest-proof",guestBooking.id,replacementAt).id,guestBooking.id);
+ assert.equal(f.g.guestAppointment("new-guest-proof","instant-a",replacementAt),null);
+ assert.equal(f.g.transact(1,replacementAt,"new-guest-proof",{kind:"retry",bookingId:guestBooking.id}).ok,false);
 });
 test("GK-04 deactivation preserves customer appointment and blocks new approval",()=>{
  const f=fixture();confirm(f);
