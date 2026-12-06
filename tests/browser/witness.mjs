@@ -194,8 +194,30 @@ try {
       assert.ok(await page.getByRole("navigation",{name:"Artist portal sections"}).isVisible());
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-grove.png",fullPage:true});
+      const appointmentBefore=await page.getByTestId("time-appointment").innerText();
+      await page.getByLabel("Window 1 end (minutes after midnight)").fill("500");
+      await page.getByRole("button",{name:"Review Time Garden changes"}).click();
+      assert.match(await page.getByTestId("time-message").innerText(),/INVALID_EDIT/);
+      await page.getByLabel("Window 1 end (minutes after midnight)").fill("1080");
+      await page.getByRole("button",{name:"Simulate busy import"}).click();
+      await page.getByLabel("Artist booking slug").fill("grove-renamed");
+      await page.getByLabel("Offering 1 price (USD cents)").fill("20000");
+      await page.getByRole("button",{name:"Review Time Garden changes"}).click();
+      assert.equal(await page.getByTestId("time-review-conflicts").innerText(),"1 proposed conflicts");
+      assert.equal(await page.getByTestId("time-revision").innerText(),"0");
+      assert.equal(await page.getByTestId("time-appointment").innerText(),appointmentBefore);
+      await page.getByRole("button",{name:"Commit Time Garden changes"}).click();
+      assert.equal(await page.getByTestId("time-revision").innerText(),"1");
+      assert.equal(await page.getByTestId("time-conflicts").innerText(),"1 saved conflicts");
+      assert.equal(await page.getByTestId("time-link").innerText(),"/book/grove-renamed");
+      assert.equal(await page.getByTestId("time-appointment").innerText(),appointmentBefore);
+      await page.getByRole("button",{name:"Check saved sample availability"}).click();
+      assert.match(await page.getByTestId("time-slots").innerText(),/available sample starts/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-time-garden.png",fullPage:true});
       await page.getByLabel("Fictional session").selectOption("visiting");
       assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist B");
+      assert.equal(await page.getByTestId("time-revision").innerText(),"0");
       assert.equal(await page.getByTestId("grove-revision").innerText(),"0");
       await page.getByRole("button",{name:"End sample session"}).click();
       assert.equal(await page.getByLabel("Artist display name").count(),0);
@@ -255,7 +277,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
