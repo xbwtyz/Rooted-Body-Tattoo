@@ -215,6 +215,28 @@ try {
       assert.match(await page.getByTestId("time-slots").innerText(),/available sample starts/);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-time-garden.png",fullPage:true});
+      await page.getByRole("button",{name:"Review sample request"}).click();
+      assert.match(await page.getByTestId("tending-request-status").innerText(),/under_review/);
+      await page.getByRole("button",{name:"Issue sample quote"}).click();
+      assert.match(await page.getByTestId("tending-offer").innerText(),/Awaiting explicit customer acceptance/);
+      await page.getByRole("button",{name:"Propose sample price change"}).click();
+      assert.equal(await page.getByTestId("tending-final-price").innerText(),"Agreed price: 15000 cents");
+      await page.getByLabel("Fictional session").selectOption("customer-a");
+      await page.getByRole("button",{name:"Accept exact sample quote"}).click();
+      assert.ok(await page.getByTestId("tending-customer-accepted").isVisible());
+      await page.getByRole("button",{name:"Accept exact sample price change"}).click();
+      await page.getByLabel("Fictional session").selectOption("resident");
+      assert.equal(await page.getByTestId("tending-final-price").innerText(),"Agreed price: 17500 cents");
+      assert.match(await page.getByTestId("tending-offer").innerText(),/Customer accepted/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-tending-hands.png",fullPage:true});
+      await page.getByLabel("Fictional session").selectOption("management");
+      await page.getByLabel("Shared chair capacity").fill("1");
+      await page.getByRole("button",{name:"Save shared capacity"}).click();
+      assert.match(await page.getByTestId("tending-message").innerText(),/RESOURCE_CONFLICT/);
+      await page.getByLabel("Shared chair capacity").fill("3");
+      await page.getByRole("button",{name:"Save shared capacity"}).click();
+      assert.equal(await page.getByTestId("tending-capacity").innerText(),"shared-chair: 3 units");
+      assert.equal(await page.getByLabel("Artist display name").count(),0);
       await page.getByLabel("Fictional session").selectOption("visiting");
       assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist B");
       assert.equal(await page.getByTestId("time-revision").innerText(),"0");
@@ -277,7 +299,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

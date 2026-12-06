@@ -2,12 +2,14 @@
 import {useEffect,useState} from "react";
 import type {GroveEdit,GroveRecord} from "../../domain/artist-grove.ts";
 import {groveDraft,groveProjection} from "../../domain/artist-grove.ts";
-import {createGrovePreview,groveNow,scenarios,parseGroveDeposit} from "../../demo/grove-preview.ts";
+import {createGroveEnvironment,groveNow,scenarios,parseGroveDeposit} from "../../demo/grove-preview.ts";
 import type {Scenario} from "../../demo/grove-preview.ts";
 import {DemoNotice,DemoStatus,LeafSample,Metric} from "./demo-shell";
 import {Surface} from "../ui/surface";
 import {createTimePreview} from "../../demo/time-preview.ts";
 import {TimePreview} from "./time-preview";
+import {createTendingPreview} from "../../demo/tending-preview.ts";
+import {TendingPreview} from "./tending-preview";
 type Kind="none"|"amount"|"percentage";
 const money=(n:number)=>"$"+(n/100).toFixed(2);
 function describe(r:GroveRecord){
@@ -15,8 +17,8 @@ function describe(r:GroveRecord){
  return d===null?"Not configured":d.kind==="amount"?money(d.amount.minor):(d.basisPoints/100)+"%";
 }
 export function GrovePreview(){
- const [store,setStore]=useState(createGrovePreview);
- const [timeStore,setTimeStore]=useState(()=>createTimePreview(store));
+ const [environment,setEnvironment]=useState(()=>{const e=createGroveEnvironment(),time=createTimePreview(e.grove);return {...e,time,tending:createTendingPreview(e.directory,time)};});
+ const store=environment.grove,timeStore=environment.time;
  const [scenario,setScenario]=useState<Scenario>("anonymous");
  const [ready,setReady]=useState(false);
  const [record,setRecord]=useState<GroveRecord|null>(null);
@@ -32,7 +34,7 @@ export function GrovePreview(){
   const r=source.read(next,s.artistId,groveNow);
   setScenario(next);setRecord(r);setDraft(r?groveDraft(r):null);setReview(null);setReviewedEdit(null);
   const d=r?.artist.deposit;setKind(d?.kind??"none");setValue(d?String(d.kind==="amount"?d.amount.minor/100:d.basisPoints/100):"");
-  setMessage(r?"Fictional artist session verified.":next==="anonymous"?"Choose a fictional session to begin.":"Artist access denied.");
+  setMessage(r?"Fictional artist session verified.":next==="anonymous"?"Choose a fictional session to begin.":next.startsWith("customer-")?"Fictional customer session selected.":"Artist access denied.");
  }
  function change(patch:Partial<GroveEdit>){if(draft&&!review)setDraft({...draft,...patch});}
  function reviewChanges(){
@@ -53,11 +55,11 @@ export function GrovePreview(){
  const projected=record?groveProjection(record):null;
  return <>
   <DemoNotice>All accounts and artwork are fictional. This client-only scenario tests our authorization rules; it is not a real login or a protected production route. No real uploads or live changes.</DemoNotice>
-  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGrovePreview();setStore(fresh);setTimeStore(createTimePreview(fresh));load("anonymous",fresh);}}>Reset Grove</button></Surface></div>
+  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGroveEnvironment(),time=createTimePreview(fresh.grove);setEnvironment({...fresh,time,tending:createTendingPreview(fresh.directory,time)});load("anonymous",fresh.grove);}}>Reset Grove</button></Surface></div>
   <DemoStatus>{message}</DemoStatus>
   {record&&draft&&<>
    <div className="demo-metrics"><Metric label="Artist" value={record.artist.displayName}/><Metric label="Engagement" value={record.artist.engagement}/><Metric label="Saved revision" value={<span data-testid="grove-revision">{record.revision}</span>}/></div>
-   <nav className="grove-nav" aria-label="Artist portal sections"><a href="#grove-profile">Profile</a><a href="#grove-portfolio">Portfolio</a><a href="#grove-booking">Booking settings</a><a href="#grove-review">Review and commit</a><a href="#time-garden-heading">Time Garden</a></nav>
+   <nav className="grove-nav" aria-label="Artist portal sections"><a href="#grove-profile">Profile</a><a href="#grove-portfolio">Portfolio</a><a href="#grove-booking">Booking settings</a><a href="#grove-review">Review and commit</a><a href="#time-garden-heading">Time Garden</a><a href="#tending-heading">Consultations</a></nav>
    <div className="demo-grid">
     <Surface><h2 id="grove-profile">Profile</h2><fieldset disabled={!!review} className="demo-fields"><label>Artist display name<input maxLength={100} value={draft.name} onChange={e=>change({name:e.target.value})}/></label><label>Artist biography<textarea maxLength={1000} rows={4} value={draft.biography} onChange={e=>change({biography:e.target.value})}/></label><label className="demo-check"><input type="checkbox" checked={draft.published} onChange={e=>change({published:e.target.checked})}/>Publish artist profile</label><label className="demo-check"><input type="checkbox" checked={draft.publicPricing} onChange={e=>change({publicPricing:e.target.checked})}/>Display starting price</label></fieldset></Surface>
     <Surface><h2 id="grove-portfolio">Portfolio</h2><fieldset disabled={!!review} className="demo-fields">{draft.portfolio.map((item,i)=><div key={item.id} className="demo-inset grove-art"><LeafSample/><label>Artwork {i+1} description<input maxLength={300} value={item.alt} onChange={e=>change({portfolio:draft.portfolio.map(x=>x.id===item.id?{...x,alt:e.target.value}:x)})}/></label><label className="demo-check"><input type="checkbox" checked={item.published} onChange={e=>change({portfolio:draft.portfolio.map(x=>x.id===item.id?{...x,published:e.target.checked}:x)})}/>Publish artwork {i+1}</label></div>)}</fieldset><p>Existing abstract samples only. Uploads and removal are not enabled.</p></Surface>
@@ -67,5 +69,6 @@ export function GrovePreview(){
    </div>
    <TimePreview key={scenario+"-"+record.revision} store={timeStore} reference={scenario} artistId={target.artistId}/>
   </>}
+  <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId}/>
  </>;
 }

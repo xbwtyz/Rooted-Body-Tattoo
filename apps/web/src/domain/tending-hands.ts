@@ -1,0 +1,173 @@
+// LC-07–09: synthetic consultation, shared capacity and own-appointment workspace.
+// Private in-memory ports only. Never expose fixture references as authentication.
+import {isId,isInstant,isMoney,isTimeRange} from "./contracts.ts";
+import type {Money,TimeRange} from "./contracts.ts";
+import {decide} from "./authorization.ts";
+import {artistQueueSummary,isAppointmentRequest,reviewRequest,issueOffer,acceptOffer} from "./requests.ts";
+import type {AppointmentRequest,RequestResult} from "./requests.ts";
+import {isResourceConfig,capacityAvailable} from "./resources.ts";
+import type {ResourceConfig,ResourceUse} from "./resources.ts";
+import {reservationBooking,reservationOccupancy} from "./reservations.ts";
+import type {SyntheticReservationLedger} from "./reservations.ts";
+import {customerAppointmentProjection} from "./guest-access.ts";
+import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
+import type {TimeGarden,TimeRecord} from "./time-garden.ts";
+import type {OccupiedInterval} from "./calendar.ts";
+import {denseArray} from "./intake.ts";
+type Obj=Record<string,unknown>;
+const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
+const copy=<T>(v:T):T=>structuredClone(v);
+const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+const fail=(reason:string)=>({ok:false as const,reason});
+type Success=Readonly<{ok:true;revision:number}>;
+type Result=Success|Readonly<{ok:false;reason:string}>;
+const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0;
+function occupied(t:TimeRecord):OccupiedInterval[]{
+ const artistId=t.catalog.artist.id;
+ return [...t.appointments.map(a=>({artistId,kind:"confirmed" as const,range:a.occupied})),...t.busy.map(b=>({artistId,kind:"external-busy" as const,range:b.range}))];
+}
+function requestView(r:AppointmentRequest){
+ return {id:r.id,status:r.status,revision:r.revision,preferred:copy(r.preferred),durationMinutes:r.selection.duration.minutes,
+  intake:r.intake.answers.map(a=>({fieldId:a.fieldId,value:copy(a.value)})),
+  offer:r.offer?{id:r.offer.id,price:copy(r.offer.price),session:copy(r.offer.candidate.session),durationMinutes:r.offer.selection.duration.minutes,expiresAt:r.offer.expiresAt,acceptedAt:r.offer.acceptedAt}:null};
+}
+export class TendingHands {
+ private requests:AppointmentRequest[];
+ private resources:ResourceConfig;
+ private ledger:SyntheticReservationLedger;
+ private revision=0;
+ private clock:string;
+ private readonly directory:TrustedIdentityDirectory;
+ private readonly time:TimeGarden;
+ private readonly offeringOwners:Readonly<Record<string,string>>;
+ constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string){
+  if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
+   !isResourceConfig(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
+   !requests.every(r=>r.updatedAt<=now&&offeringOwners[r.selection.offeringId]===r.artistId&&directory.snapshot().customers.some(c=>c.id===r.customerId)))throw Error("INVALID_TENDING_SEED");
+  this.directory=directory;this.time=time;this.ledger=ledger.fork();this.requests=copy(requests);this.resources=copy(resources);this.offeringOwners=copy(offeringOwners);this.clock=now;
+ }
+ private stamp(){return {revision:this.revision,authority:this.directory.snapshot().revision,ledger:this.ledger.snapshot().revision};}
+ private actor(reference:unknown,now:string){
+  if(!isId(reference)||!isInstant(now)||now<this.clock)return null;
+  const s=this.stamp(),p=this.directory.resolve(reference,now);
+  return p&&same(s,this.stamp())?p:null;
+ }
+ private check(expected:unknown,now:string){
+  return !isInstant(now)||now<this.clock?"INVALID_TIME":expected!==this.revision||this.revision===Number.MAX_SAFE_INTEGER?"STALE_WORKSPACE":null;
+ }
+ private live(reference:unknown,artistId:string,now:string){
+  const p=this.actor(reference,now),t=this.time.trustedRecord(artistId,now);
+  if(!p||!t||p.kind!=="artist"||decide(p,"artist.profile.edit",{kind:"artist",artist:t.catalog.artist},now)!=="allow-intent")return null;
+  return {p,t};
+ }
+ private customer(reference:unknown,customerId:string,now:string){
+  const p=this.actor(reference,now),c=this.directory.snapshot().customers.find(x=>x.id===customerId);
+  return p?.kind==="customer"&&c&&c.accountId===p.accountId&&p.customerId===c.id?{p,c}:null;
+ }
+ private manager(reference:unknown,now:string){const p=this.actor(reference,now);return p?.kind==="management"&&p.status==="active"?p:null;}
+ private finish(now:string){this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};}
+ private resourceCheck(offeringId:string,range:TimeRange){
+  const needs=this.resources.rules.find(r=>r.offeringId===offeringId)?.needs??[];
+  return capacityAvailable(this.resources,needs,range,[]);
+ }
+ artistView(reference:unknown,artistId:unknown,now:string){
+  if(!isId(artistId))return null;
+  const s=this.stamp(),ctx=this.live(reference,artistId,now);if(!ctx||!same(s,this.stamp()))return null;
+  const {p,t}=ctx;
+  const requests=artistQueueSummary(p,t.catalog.artist,this.requests).map(q=>requestView(this.requests.find(r=>r.id===q.id)!));
+  const appointments=this.ledger.snapshot().reservations.filter(r=>r.artistId===artistId&&decide(p,"booking.read",{kind:"booking",booking:reservationBooking(r),artist:t.catalog.artist},now)==="allow-intent").map(r=>({
+   ...customerAppointmentProjection(r),customer:{reference:r.customerId},priceProposals:copy(r.priceProposals),occupied:copy(r.candidate.occupied)
+  }));
+  return copy({revision:this.revision,requests,appointments,resources:this.resources.resources,rules:this.resources.rules.filter(r=>this.offeringOwners[r.offeringId]===artistId),offerings:t.catalog.offerings.map(o=>({id:o.id,name:o.name})),conflicts:t.conflicts});
+ }
+ customerView(reference:unknown,now:string){
+  const s=this.stamp(),p=this.actor(reference,now);if(p?.kind!=="customer"||!this.customer(reference,p.customerId,now)||!same(s,this.stamp()))return null;
+  return copy({revision:this.revision,requests:this.requests.filter(r=>r.customerId===p.customerId).map(r=>{
+   const v=requestView(r);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
+  }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...customerAppointmentProjection(r),priceProposals:copy(r.priceProposals)}))});
+ }
+ managementView(reference:unknown,now:string){
+  const s=this.stamp(),p=this.manager(reference,now);if(!p||!same(s,this.stamp()))return null;
+  const state=this.directory.snapshot(),inactive=new Set(state.artists.filter(a=>a.status==="deactivated").map(a=>a.id));
+  // Derive from current authoritative synthetic records, not stale directory seed bookings.
+  const resolutionFlags=[...this.requests.filter(r=>inactive.has(r.artistId)&&!["declined","expired"].includes(r.status)).map(r=>({id:r.id,artistId:r.artistId,status:r.status})),
+   ...this.ledger.snapshot().reservations.filter(r=>inactive.has(r.artistId)&&r.status!=="expired").map(r=>({id:r.id,artistId:r.artistId,status:r.status}))];
+  return copy({revision:this.revision,resources:this.resources.resources,artists:state.artists.map(a=>({id:a.id,name:a.displayName,status:a.status})),resolutionFlags});
+ }
+ requestAction(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,action:unknown,proposal:unknown,now:string):Result{
+  const error=this.check(expected,now);if(error)return fail(error);
+  const r=this.requests.find(r=>r.id===id);if(!r)return fail("DENIED");
+  const stamp=this.stamp(),ctx=this.live(reference,r.artistId,now);
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  const {p,t}=ctx;let result:RequestResult;
+  if(action==="review"||action==="decline")result=reviewRequest(r,p,t.catalog.artist,requestRevision,now,action);
+  else if(action==="quote")result=issueOffer(r,p,[t.catalog],requestRevision,now,copy(proposal),occupied(t));
+  else return fail("DENIED");
+  if(!result.ok)return result;
+  if(action==="quote"&&result.request.offer&&!this.resourceCheck(result.request.offer.selection.offeringId,result.request.offer.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  const final=this.live(reference,r.artistId,now);
+  if(!final||!same(stamp,this.stamp())||!same(final,ctx))return fail("STALE_AUTHORITY");
+  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
+ }
+ accept(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,terms:unknown,now:string):Result{
+  const error=this.check(expected,now);if(error)return fail(error);
+  const r=this.requests.find(r=>r.id===id);if(!r)return fail("DENIED");
+  const stamp=this.stamp(),ctx=this.customer(reference,r.customerId,now),t=this.time.trustedRecord(r.artistId,now);
+  if(!ctx||!t||!same(stamp,this.stamp()))return fail("DENIED");
+  const result=acceptOffer(r,ctx.p,ctx.c,[t.catalog],requestRevision,now,copy(terms),occupied(t));
+  if(!result.ok)return result;
+  const o=result.request.offer!;
+  if(!this.resourceCheck(o.selection.offeringId,o.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
+ }
+ setCapacity(reference:unknown,expected:unknown,id:unknown,capacity:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  const stamp=this.stamp(),p=this.manager(reference,now);
+  if(!p||!same(stamp,this.stamp()))return fail("DENIED");
+  if(!isId(id)||!positive(capacity)||!this.resources.resources.some(r=>r.id===id))return fail("INVALID_RESOURCE");
+  const candidate={...this.resources,resources:this.resources.resources.map(r=>r.id===id?{...r,capacity}:r)};
+  if(!isResourceConfig(candidate))return fail("INVALID_RESOURCE");
+  // Every accepted allocation must fit concurrently. Never delete or rewrite uses.
+  if(!candidate.occupied.every((u,i)=>capacityAvailable({...candidate,occupied:[]},[u],u.range,candidate.occupied.filter((_,j)=>i!==j))))return fail("RESOURCE_CONFLICT");
+  if(!same(p,this.manager(reference,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.resources=copy(candidate);return this.finish(now);
+ }
+ setNeed(reference:unknown,expected:unknown,artistId:unknown,offeringId:unknown,resourceId:unknown,units:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  if(!isId(artistId)||!isId(offeringId)||!isId(resourceId)||this.offeringOwners[offeringId]!==artistId)return fail("DENIED");
+  const stamp=this.stamp(),ctx=this.live(reference,artistId,now);
+  if(!ctx||!ctx.t.catalog.offerings.some(o=>o.id===offeringId)||!same(stamp,this.stamp()))return fail("DENIED");
+  if(typeof units!=="number"||!Number.isSafeInteger(units)||units<0||!this.resources.resources.some(r=>r.id===resourceId))return fail("INVALID_RESOURCE");
+  const old=this.resources.rules.find(r=>r.offeringId===offeringId)?.needs??[];
+  const needs=[...old.filter(n=>n.resourceId!==resourceId),...(units?[{resourceId,units}]:[])];
+  const candidate={...this.resources,rules:[...this.resources.rules.filter(r=>r.offeringId!==offeringId),{offeringId,needs}]};
+  if(!isResourceConfig(candidate))return fail("INVALID_RESOURCE");
+  if(!same(ctx,this.live(reference,artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.resources=copy(candidate);return this.finish(now);
+ }
+ priceAction(reference:unknown,expected:unknown,id:unknown,action:unknown,input:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  const r=this.ledger.snapshot().reservations.find(r=>r.id===id);if(!r)return fail("DENIED");
+  const stamp=this.stamp(),draft=this.ledger.fork(),version=draft.snapshot().revision;
+  if(action==="propose"){
+   const ctx=this.live(reference,r.artistId,now);if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+   const result=draft.proposePrice(version,now,ctx.p,r.id,copy(input));if(!result.ok)return result;
+   if(!same(ctx,this.live(reference,r.artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  }else if(action==="accept"){
+   const ctx=this.customer(reference,r.customerId,now);if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+   const result=draft.acceptPrice(version,now,ctx.p,ctx.c,r.id,copy(input));if(!result.ok)return result;
+   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  }else return fail("DENIED");
+  this.ledger=draft;return this.finish(now);
+ }
+ deactivate(reference:unknown,expected:unknown,artistId:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  const stamp=this.stamp(),p=this.manager(reference,now);
+  if(!p||!same(stamp,this.stamp()))return fail("DENIED");
+  const result=this.directory.deactivateArtist(stamp.authority,now,reference,artistId);
+  if(!result.ok)return result;
+  // Directory transition is already committed, never mutate historical records.
+  return this.finish(now);
+ }
+}

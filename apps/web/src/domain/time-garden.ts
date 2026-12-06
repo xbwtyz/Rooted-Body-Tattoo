@@ -78,6 +78,13 @@ export class TimeGarden {
   const catalog=this.catalogFor(row,profile),appointments=this.appointments.filter(a=>a.artistId===catalog.artist.id);
   return copy({revision:row.revision,profileRevision:profile.revision,catalog,busy:row.busy,appointments,conflicts:conflicts(catalog.calendar,appointments,row.busy)});
  }
+ // Internal synthetic catalog port, not a visitor-facing API. Caller must
+ // authenticate and scope each operation independently.
+ trustedRecord(id:unknown,now:string):TimeRecord|null{
+  if(!isId(id)||!isInstant(now)||now<this.clock)return null;
+  const row=this.rows.get(id),profile=this.grove.trustedRecord(id,now);
+  return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?this.snapshot(row,profile):null;
+ }
  read(reference:unknown,id:unknown,now:string):TimeRecord|null{
   const c=this.resolve(reference,id,now);return c?this.snapshot(c.row,c.profile):null;
  }

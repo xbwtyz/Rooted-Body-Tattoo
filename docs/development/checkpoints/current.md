@@ -1,7 +1,7 @@
 # Current cultivation checkpoint
 
-Cycle IV — The Living Roots, operation 06 The Living Calendar, Batch II Time Garden. Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
+Cycle IV — The Living Roots, operation 06 The Living Calendar, Batch III Tending Hands. Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
 
-Last qualified head af71334bc72ff5f6ffd9bfa2f2c2cecfd9e8df26, Seed Checks 47695123620 all 22 passed; 346 Node tests. LC-01–03 qualified synthetic preview.
+Last qualified head aa58d15d797f7bfd217864b7a455248a86ca804d, Seed Checks 47696552524 all 22 passed; 360 Node tests. LC-01–06 qualified synthetic scope.
 
-D-048 approved LC-04–06. See ../time-garden.md. Shared Grove session, local versioned schedule and offerings, exceptions/busy simulation, immutable appointment conflict flags, safe personal link projection, 14 new Node tests and expanded existing browser witness. Existing tests/limits unchanged. No live auth, durable writer or active catalog integration, actual calendar, hosted changes, credentials, emails/payments, charges, Root Audit, deployment, merge or production. Candidate CI pending, no polling. Next verify exact head and propose LC-07–09 separately.
+D-049 approved LC-07–09. See ../tending-hands.md. Shared fictional identity, current schedule and consultation state, quote/explicit acceptance, case-scoped customer projection, shared capacity/own resource needs, price proposals and deactivation flags. 11 new Node tests, previous tests and limits unchanged; expanded browser journey. No live authentication, durable booking handoff, actual payments, emails, hosted changes, credentials, charges, Root Audit, deployment, merge or production. Candidate routine CI pending, no polling. Next verify exact head and propose LC-10.

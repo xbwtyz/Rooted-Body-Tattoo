@@ -56,6 +56,15 @@ export class ArtistGrove {
    decide(principal,"artist.profile.edit",{kind:"artist",artist:live},now)!=="allow-intent")return null;
   return {row,principal,authorityRevision:after.revision};
  }
+ // Internal synthetic authority adapter only, not a client-facing read. The
+ // consumer must authenticate/authorize its own operation before using it.
+ trustedRecord(id:unknown,now:string):GroveRecord|null{
+  if(!isId(id)||!isInstant(now)||now<this.clock)return null;
+  const state=this.directory.snapshot(),row=this.rows.get(id),artist=state.artists.find(a=>a.id===id);
+  if(now<state.now||!row||!artist||artist.status!=="active"||artist.accountId!==row.artist.accountId||
+   !state.accounts.some(a=>a.id===artist.accountId&&a.status==="active"&&a.binding.kind==="artist"&&a.binding.artistId===id))return null;
+  return copy(row);
+ }
  read(reference:unknown,id:unknown,now:string):GroveRecord|null{
   const r=this.resolve(reference,id,now);return r?copy(r.row):null;
  }
