@@ -1,0 +1,183 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {GuardianVines} from "../apps/web/src/domain/guardian-vines.ts";
+import {TrustedIdentityDirectory} from "../apps/web/src/domain/trusted-identity.ts";
+import {PrivatePassage} from "../apps/web/src/domain/private-passage.ts";
+import {repo,access,other,guestCustomer,account,command,secondInput,event,t1,t2,t3,usd} from "./fixtures/bloom.ts";
+import {clock,instantInput,acceptedRequest} from "./fixtures/reservations.ts";
+import {catalog} from "./fixtures/offerings.ts";
+import {customer,resident,guest,confirmed} from "./fixtures/studio.ts";
+const end="2030-01-08T00:01:00.000Z";
+const request=acceptedRequest();
+const guestBooking={...confirmed,id:"bloom-guest-booking",customerId:guestCustomer.id};
+const guestInput=instantInput(catalog,guestBooking.id);
+const grant=(purpose,id="instant-a",accountId="manager-a")=>({id:"grant-"+purpose+"-"+id,accountId,bookingId:id,purpose,issuedAt:clock,expiresAt:end});
+const proof=subject=>({subject,email:"fixture@example.invalid",emailVerified:true,issuedAt:clock,expiresAt:end,sessionId:"session-"+subject,purpose:"session",targetId:null});
+const ok=r=>assert.equal(r.ok,true,JSON.stringify(r));
+function fixture(opts={}){
+ const r=repo({requests:[request],verifiedEvents:[event()]});
+ const refs=new Map([["manager-proof",proof("manager-subject")],["artist-proof",proof("artist-subject")],["guest-artist-proof",proof("guest-artist-subject")],["client-proof",proof("client-subject")],["other-proof",proof("other-subject")]]);
+ let verifyHook;
+ const ids=new TrustedIdentityDirectory({now:clock,accounts:[
+  {id:"manager-a",subject:"manager-subject",status:"active",binding:{kind:"management"}},
+  {id:resident.accountId,subject:"artist-subject",status:"active",binding:{kind:"artist",artistId:resident.id}},
+  {id:guest.accountId,subject:"guest-artist-subject",status:"active",binding:{kind:"artist",artistId:guest.id}},
+  {id:customer.accountId,subject:"client-subject",status:"active",binding:{kind:"customer",customerId:customer.id}},
+  {id:other.accountId,subject:"other-subject",status:"active",binding:{kind:"customer",customerId:other.id}}],
+  artists:[resident,guest],customers:access.customers,bookings:[guestBooking,{...confirmed,id:"instant-a"}, {...confirmed,id:request.id}]},
+  {verify(ref){const value=refs.get(ref)??null;verifyHook?.(ref);return value;}});
+ const proofs=new Map();
+ const passage=new PrivatePassage({now:clock,access,bookings:[guestBooking,{...confirmed,id:"instant-a"}],
+  entitlements:[{bookingId:guestBooking.id,scopes:["view","retry","cancel"]},{bookingId:"instant-a",scopes:["view"]}],
+  policy:{sessionMinutes:1440,recoveryCooldownMinutes:5}},{verify:ref=>proofs.get(ref)??null},ids);
+ const g=new GuardianVines(r,ids,passage,opts.grants??[grant("booking-support"),grant("financial-reconciliation"),grant("deposit-waiver")]);
+ return {r,ids,passage,refs,proofs,g,hook(fn){verifyHook=fn;}};
+}
+const checkout={kind:"instant",input:instantInput()};
+const start=f=>ok(f.g.transact(0,clock,"client-proof",checkout));
+const confirm=f=>{start(f);ok(f.r.transact(1,t1,[{kind:"verified-event",eventId:"bloom-event"}]));};
+function guestReady(f){
+ ok(f.r.transact(0,clock,[command(guestInput,{kind:"grant",grantId:"bloom-grant"},guestCustomer.id)]));
+ f.passage.requestRecovery(0,clock,{bookingId:guestBooking.id,email:guestCustomer.email},"link-a");
+ const p={kind:"link",recordId:"link-a",linkId:"link-a",bookingId:guestBooking.id,customerId:guestCustomer.id,verified:true,issuedAt:clock,expiresAt:end};
+ f.proofs.set("link-proof",p);ok(f.passage.redeem(1,clock,"link-proof","session-a"));
+ f.proofs.set("guest-proof",{...p,kind:"session",recordId:"session-a"});
+}
+test("verified account checkout derives customer and actor, ignoring forged fields",()=>{
+ const f=fixture();ok(f.g.transact(0,clock,"client-proof",{...checkout,actor:{kind:"account",accountId:other.accountId},customerId:other.id,principal:{kind:"management"}}));
+ assert.equal(f.r.snapshot().ledger.reservations[0].customerId,customer.id);
+});
+test("raw account IDs, grant IDs, and principal objects cannot authenticate",()=>{
+ const f=fixture(),before=f.r.snapshot();
+ for(const ref of [customer.accountId,"bloom-grant","missing",{kind:"customer",accountId:customer.accountId}])assert.equal(f.g.transact(0,clock,ref,checkout).ok,false);
+ assert.deepEqual(f.r.snapshot(),before);
+});
+test("customer and artist ownership on reads, no raw intake or financial events",()=>{
+ const f=fixture();confirm(f);const v=f.g.appointment("client-proof","instant-a",t1);
+ assert.equal(v.status,"confirmed");assert.ok(!("intake" in v)&&!("intent" in v));
+ assert.equal(f.g.appointment("other-proof","instant-a",t1),null);
+ assert.equal(f.g.appointment("guest-artist-proof","instant-a",t1),null);
+ assert.equal(f.g.appointment("artist-proof","instant-a",t1).id,"instant-a");
+ assert.equal(f.g.appointment("manager-proof","instant-a",t1),null);
+ assert.equal(f.g.history("client-proof",t1).length,1);assert.deepEqual(f.g.history("other-proof",t1),[]);
+});
+test("approval target is authoritative, other customer cannot consume it",()=>{
+ const f=fixture();const input={requestId:request.id,requestRevision:request.revision,offerId:request.offer.id,acceptedPrice:request.offer.price};
+ assert.equal(f.g.transact(0,clock,"other-proof",{kind:"approval",input,customerId:customer.id}).ok,false);
+ ok(f.g.transact(0,clock,"client-proof",{kind:"approval",input}));
+ assert.equal(f.r.snapshot().ledger.reservations[0].id,request.id);
+});
+test("trusted artist queue excludes another artist and management",()=>{
+ const f=fixture();assert.equal(f.g.artistQueue("artist-proof",clock).length,1);
+ assert.deepEqual(f.g.artistQueue("guest-artist-proof",clock),[]);
+ assert.deepEqual(f.g.artistQueue("manager-proof",clock),[]);
+});
+test("deactivation blocks new bookings and artist access while preserving customer history",()=>{
+ const f=fixture();confirm(f);const before=f.r.snapshot();
+ ok(f.ids.deactivateArtist(0,t2,"manager-proof",resident.id));
+ assert.equal(f.g.appointment("artist-proof","instant-a",t2),null);
+ assert.deepEqual(f.g.artistQueue("artist-proof",t2),[]);
+ assert.equal(f.g.transact(2,t2,"client-proof",{kind:"instant",input:instantInput(catalog,"new-booking")}).ok,false);
+ assert.equal(f.g.appointment("client-proof","instant-a",t2).status,"confirmed");assert.deepEqual(f.r.snapshot(),before);
+});
+test("deactivated artist denies previously valid retry and price proposal paths",()=>{
+ const f=fixture();start(f);ok(f.ids.deactivateArtist(0,t1,"manager-proof",resident.id));
+ for(const [ref,req] of [["client-proof",{kind:"retry",bookingId:"instant-a"}],["artist-proof",{kind:"propose-price",bookingId:"instant-a",proposal:{id:"p",price:usd(19000)}}]])
+  assert.equal(f.g.transact(1,t1,ref,req).ok,false);
+ assert.equal(f.r.snapshot().revision,1);
+});
+test("revoked provider evidence is rejected on every request",()=>{
+ const f=fixture();start(f);f.refs.delete("client-proof");
+ assert.equal(f.g.appointment("client-proof","instant-a",clock),null);assert.deepEqual(f.g.history("client-proof",clock),[]);
+ assert.equal(f.g.transact(1,clock,"client-proof",{kind:"retry",bookingId:"instant-a"}).ok,false);
+});
+test("guest session reads only its exact booking; no legacy or account bypass",()=>{
+ const f=fixture();guestReady(f);
+ assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,clock).id,guestBooking.id);
+ assert.equal(f.g.guestAppointment("guest-proof","instant-a",clock),null);
+ assert.equal(f.g.guestAppointment("bloom-grant",guestBooking.id,clock),null);
+ assert.equal(f.g.appointment("guest-proof",guestBooking.id,clock),null);
+ assert.deepEqual(f.g.history("guest-proof",clock),[]);
+ assert.equal(f.g.transact(1,clock,"guest-proof",{kind:"retry",bookingId:guestBooking.id}).ok,false);
+});
+test("guest logout and emergency revocation propagate immediately",()=>{
+ const f=fixture();guestReady(f);ok(f.passage.revokeSession(2,t1,"guest-proof"));
+ assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,t1),null);
+ const second=fixture();guestReady(second);ok(second.passage.revokeBooking(2,t1,"manager-proof",guestBooking.id));
+ assert.equal(second.g.guestAppointment("guest-proof",guestBooking.id,t1),null);
+});
+test("guest proof expiration and cross-customer substitution fail closed",()=>{
+ const f=fixture();guestReady(f);const p=f.proofs.get("guest-proof");
+ f.proofs.set("guest-proof",{...p,customerId:customer.id});assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,clock),null);
+ f.proofs.set("guest-proof",p);assert.equal(f.g.guestAppointment("guest-proof",guestBooking.id,end),null);
+});
+test("management case grants permit minimal audited purpose-specific reads",()=>{
+ const f=fixture();start(f);const b=f.g.operationalRead("manager-proof","instant-a","booking-support",clock);
+ assert.equal(b.id,"instant-a");assert.ok(!("finalPrice" in b)&&!("intake" in b)&&!("customerId" in b));
+ const finance=f.g.operationalRead("manager-proof","instant-a","financial-reconciliation",clock);
+ assert.deepEqual(finance.finalPrice,usd(18000));assert.ok(!("intent" in finance)&&!("intake" in finance));
+ assert.deepEqual(f.g.auditSnapshot().map(a=>[a.action,a.purpose,a.actorAccountId]),[["read","booking-support","manager-a"],["read","financial-reconciliation","manager-a"]]);
+});
+test("management grant cannot expand purpose, case, caller or expiration",()=>{
+ const f=fixture({grants:[grant("booking-support")]});start(f);
+ for(const [ref,id,p,at] of [["manager-proof","instant-a","financial-reconciliation",clock],["manager-proof","other","booking-support",clock],["artist-proof","instant-a","booking-support",clock],["manager-proof","instant-a","booking-support",end],["manager-proof","instant-a","raw-intake",clock]])
+  assert.equal(f.g.operationalRead(ref,id,p,at),null);
+ assert.deepEqual(f.g.auditSnapshot(),[]);
+});
+test("invalid and duplicate operational grants are rejected",()=>{
+ for(const grants of [[{...grant("booking-support"),purpose:"anything"}],[grant("booking-support"),grant("booking-support")]])assert.throws(()=>fixture({grants}),/INVALID_OPERATIONAL_GRANTS/);
+});
+test("management waiver requires case grant and retains engine audit",()=>{
+ const denied=fixture({grants:[]});start(denied);assert.equal(denied.g.transact(1,clock,"manager-proof",{kind:"waive",bookingId:"instant-a",reason:"fixture"}).ok,false);
+ const f=fixture();start(f);ok(f.g.transact(1,clock,"manager-proof",{kind:"waive",bookingId:"instant-a",reason:"fixture"}));
+ const r=f.r.snapshot().ledger.reservations[0];assert.equal(r.status,"confirmed");assert.equal(r.waiver.accountId,"manager-a");
+ assert.equal(f.g.auditSnapshot()[0].action,"waive");
+});
+test("artist proposes and customer explicitly accepts; management cannot substitute",()=>{
+ const f=fixture();confirm(f);const p={kind:"propose-price",bookingId:"instant-a",proposal:{id:"price",price:usd(19000)}};
+ assert.equal(f.g.transact(2,t1,"manager-proof",p).ok,false);assert.equal(f.g.transact(2,t1,"guest-artist-proof",p).ok,false);
+ ok(f.g.transact(2,t1,"artist-proof",p));const a={kind:"accept-price",bookingId:"instant-a",acceptance:{id:"price",price:usd(19000)}};
+ assert.equal(f.g.transact(3,t1,"other-proof",a).ok,false);ok(f.g.transact(3,t1,"client-proof",a));
+ assert.deepEqual(f.r.snapshot().ledger.reservations[0].finalPrice,usd(19000));
+});
+test("public authority boundary rejects event confirmation, expiry, grant mutation and schedule override",()=>{
+ const f=fixture();start(f);const before=f.r.snapshot();
+ for(const kind of ["verified-event","expire","revoke-grant","availability.edit","payment.confirm","booking.confirm","refund"])
+  assert.equal(f.g.transact(1,clock,"manager-proof",{kind,eventId:"bloom-event",bookingId:"instant-a"}).ok,false);
+ assert.deepEqual(f.r.snapshot(),before);
+});
+test("revalidate provider session before publication; revoked second proof rolls draft back",()=>{
+ const f=fixture();let calls=0;f.hook(ref=>{if(ref==="client-proof"&&++calls===1)f.refs.delete(ref);});
+ const before=f.r.snapshot();assert.equal(f.g.transact(0,clock,"client-proof",checkout).reason,"STALE_AUTHORITY");
+ assert.deepEqual(f.r.snapshot(),before);
+});
+test("authority revision changing during guard prevents stale draft commit",()=>{
+ const f=fixture();let calls=0;f.hook(ref=>{if(ref==="client-proof"&&++calls===2)ok(f.ids.deactivateArtist(0,clock,"manager-proof",resident.id));});
+ const before=f.r.snapshot();assert.equal(f.g.transact(0,clock,"client-proof",checkout).reason,"STALE_AUTHORITY");
+ assert.deepEqual(f.r.snapshot(),before);
+});
+test("repository reentrant commit cannot be overwritten by stale guarded draft",()=>{
+ const f=fixture();const result=f.r.transact(0,clock,[command()],()=>{ok(f.r.transact(0,clock,[{kind:"expire"}]));return true;});
+ assert.equal(result.reason,"STALE_REPOSITORY");assert.equal(f.r.snapshot().revision,1);assert.equal(f.r.snapshot().ledger.reservations.length,0);
+});
+test("false/throwing precommit guard preserves ledger, history and revision",()=>{
+ const f=fixture(),before=f.r.snapshot();
+ for(const guard of [()=>false,()=>{throw Error("fixture");}])assert.equal(f.r.transact(0,clock,[command()],guard).reason,"STALE_AUTHORITY");
+ assert.deepEqual(f.r.snapshot(),before);
+});
+test("stale expected revisions and invalid time fail without audit or mutation",()=>{
+ const f=fixture();assert.equal(f.g.transact(1,clock,"client-proof",checkout).reason,"STALE_REPOSITORY");
+ assert.equal(f.g.transact(0,"bad","client-proof",checkout).ok,false);assert.equal(f.r.snapshot().revision,0);assert.deepEqual(f.g.auditSnapshot(),[]);
+});
+test("customer intent remains governed by existing policy and ownership",()=>{
+ const f=fixture();confirm(f);
+ assert.equal(f.g.changeIntent("client-proof","instant-a","cancel",t1),"review-intent");
+ assert.equal(f.g.changeIntent("other-proof","instant-a","cancel",t1),"denied");
+ assert.equal(f.g.changeIntent("manager-proof","instant-a","reschedule",t1),"denied");
+});
+test("audits and returned projections are detached; denial adds no successful-read audit",()=>{
+ const f=fixture();start(f);const v=f.g.operationalRead("manager-proof","instant-a","booking-support",clock);v.status="confirmed";
+ const a=f.g.auditSnapshot();a[0].purpose="other";a.length=0;
+ assert.equal(f.g.auditSnapshot()[0].purpose,"booking-support");
+ assert.equal(f.g.appointment("client-proof","instant-a",clock).status,"awaiting_deposit");
+});

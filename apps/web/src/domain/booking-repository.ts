@@ -65,7 +65,7 @@ export class SyntheticBookingRepository implements BookingRepository{
  }
  // Each command is evaluated against the current transaction draft. Staff and
  // system commands are supplied by trusted test adapters, not public clients.
- transact(expected:unknown,now:string,commands:unknown):TransactionResult{
+ transact(expected:unknown,now:string,commands:unknown,beforeCommit?:()=>boolean):TransactionResult{
   if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock)return fail("INVALID_TIME");
   if(expected!==this.revision||this.revision===Number.MAX_SAFE_INTEGER)return fail("STALE_REPOSITORY");
   if(!denseArray(commands)||commands.length===0)return fail("INVALID_TRANSACTION");
@@ -114,6 +114,12 @@ export class SyntheticBookingRepository implements BookingRepository{
    }
    return reject("INVALID_COMMAND");
   }
+  // Trusted synchronous boundary: revalidate authority immediately before publishing
+  // the draft. A failed or reentrant guard cannot commit a stale draft.
+  if(beforeCommit){
+   try{if(!beforeCommit())return fail("STALE_AUTHORITY");}catch{return fail("STALE_AUTHORITY");}
+   if(expected!==this.revision)return fail("STALE_REPOSITORY");
+  }
   this.ledger=draft;this.access=access;this.clock=now;this.revision++;
   return {ok:true,revision:this.revision,applied:commands.length};
  }
@@ -141,6 +147,11 @@ export class SyntheticBookingRepository implements BookingRepository{
   if(!r)return "denied";
   const ctx=this.context(actor,r.id,r.customerId,action,now);
   return appointmentIntent(ctx,reservationBooking(r),action,this.policies.find(p=>p.artistId===r.artistId),now);
+ }
+ // Trusted adapter metadata only; do not expose raw request/intake to clients.
+ authorizationTarget(id:unknown){
+  const r=this.requests.find(x=>x.id===id);
+  return r?{id:r.id,artistId:r.artistId,customerId:r.customerId}:null;
  }
  // Consumed approval requests remain historical but are not actionable queue entries.
  artistQueue(principal:unknown,artist:unknown,now:string=this.clock){
