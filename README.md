@@ -52,3 +52,7 @@ Local synthetic previews: `/preview/artist` and `/preview/management`. These are
 ## Public Garden
 
 [Batch scope](docs/development/public-garden.md). Original approved logo/portrait transfer is required at apps/web/public/brand. Garden Guard checks exact bytes before qualification; no unqualified deployment.
+
+## Living Content
+
+[Batch scope](docs/development/living-content.md). Education placeholders and synthetic booking journey only. Automatic Git deployment disabled in app-root configuration; protected staging after qualification only.

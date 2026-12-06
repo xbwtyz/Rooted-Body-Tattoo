@@ -1,6 +1,6 @@
 # 🌿 Cultivation II — The Living Gallery (proposed)
 
-First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes operations 01–02 and D-017 authorizes 03–05 with supplied logo/portrait and otherwise synthetic preview; protected staging after qualification. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
+First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes operations 01–02 and D-017 authorizes 03–05 with supplied logo/portrait and otherwise synthetic preview; protected staging after qualification. D-018 authorizes 06–08 with placeholder guidance and synthetic booking interaction. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
 
 | Operation | Scope | Exit witness / dependency |
 |---|---|---|
@@ -17,4 +17,6 @@ First Leaves was the foundation shell operation; this next cultivation expands t
 
 Recommended batching: 01–02 inventory and visual decisions first; 03–05 public experience; 06–08 content and entry contracts; 09–10 review and qualification. No real upload, authentication, database provisioning, booking engine, payment or production deployment. Protected Vercel staging only for explicitly approved qualified candidates. The public gallery is not a substitute for the later authenticated artist portal. Parallel planning for Booking Grove may resolve R01–R04 before transaction work. Real data and provider setup need separately approved environment/role model and cost ceiling.
 
-First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and portrait supplied and approved; binary transfer pending. Other rights-cleared content pending. Qualification and staging must be verified before advancing.
+First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and portrait supplied, uploaded and verified. Other rights-cleared content pending. Qualification and staging must be verified before advancing.
+
+Living Content: see [batch scope](../development/living-content.md). Actual content and policy approval pending; operations 09–10 not authorized.

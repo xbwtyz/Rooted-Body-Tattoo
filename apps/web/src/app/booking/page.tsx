@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { PageIntro } from "../../components/site/page-intro";
+import { BookingEntry } from "../../components/site/booking-entry";
+import { publicContent } from "../../content/public-repository";
 import { Surface } from "../../components/ui/surface";
 
 export const metadata: Metadata = { title: "Booking" };
@@ -12,6 +14,7 @@ export default function Booking() {
         <Surface><h2>Appointment requests</h2><p>Submit a concept for artist review when approval is required.</p></Surface>
       </section>
       <aside className="notice" aria-label="Booking availability"><strong>Booking is not available in this preview.</strong><p>No appointment form, account, deposit or payment collection is connected.</p></aside>
+      <BookingEntry artists={publicContent.artists().map(a=>({slug:a.slug,name:a.name}))}/>
     </>
   );
 }

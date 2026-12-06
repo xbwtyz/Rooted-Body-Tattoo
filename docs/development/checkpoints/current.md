@@ -1,12 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle: Cultivation II — The Living Gallery, Public Garden (03–05)
-Version: 0.1.0-dev
-Branch: feature/studio-foundation
-PR #1 draft; base main.
+Cycle II — Living Gallery, Living Content (06–08). Version 0.1.0-dev. Branch feature/studio-foundation; PR #1 draft.
 
-Botanical Identity qualified at 8bc2480c2ea9cc7059a62035b3378eb8c70bf96e, run 47602883470 all five jobs passed. Vercel project protected; latest reported deployment dpl_EDU51rcyv4aWZj5oJz5ipDkj86cx READY, source not yet verified. Prior verified staging dpl_W3pzDzprCWr83eCLe6XfJx7LVo68 on e7381c2. Always explicit staging target; no production or auto Git deploy.
+Public Garden qualified at 8b0099745d4fea5e69f1d69629c480b5e43681de, run 47604394472, 62/62 tests, 54 page witnesses, five jobs, original assets verified. Vercel dpl_27mAk8GS7J66JnUK21NFmjZ1uMCP READY for that SHA, git-triggered protected preview, no custom domains. Automatic Git previews detected; requested skip setting and added app-root vercel.json git.deploymentEnabled false. Setting not echoed; verify effect. Never omit explicit staging target (first deployment was canceled after unexpected production classification).
 
-D-017 approved corrected transparent original logo and owner/lead artist portrait; implemented homepage, directory, individual profile, public projection, responsive illustrative gallery and tests. No real tattoos, biography, prices, auth, customer records, booking or DB. Binary transfer pending: exact originals must be uploaded to apps/web/public/brand as specified in README and checked against manifest. Garden Guard intentionally blocks full qualification without originals; no staging publication until all exact-head checks pass. Current candidate not qualified. See public-garden.md and asset README.
+D-018 owner approved operations 06–08. Four guidance routes, read-only content repository and synthetic booking scenario choices. No real booking, data, pricing, policy or aftercare copy. 9 new Node tests (71 planned), 78 page witnesses, 36 screenshots. No dependencies changed.
 
-Next: obtain exact binaries in branch, verify SHA-256 and qualification. Publish exact qualified source (including apps/web/public/brand originals) to protected staging only, confirm target and protection. No production, merge, subscription, database or other changes. Remaining 06–10 require approval.
+Next: verify exact-head CI; only green source may be deployed to existing protected Vercel staging. Confirm SHA, target, state and protection. No production, merge or DB provisioning. 09–10 require separate approval.

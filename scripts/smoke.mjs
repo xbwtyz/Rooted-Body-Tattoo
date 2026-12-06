@@ -21,6 +21,7 @@ try {
     ["/gallery", "Gallery"],
     ["/booking", "Booking"],
     ["/information", "Information"],
+    ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"],
     ["/design-preview", "Root System Foundation"],
     ["/preview/artist", "Artist portal preview"],
     ["/preview/management", "Management preview"],
@@ -46,9 +47,10 @@ try {
     }
   }
   assert.equal((await fetch("http://127.0.0.1:"+port+"/artists/unknown-artist")).status,404);
+  assert.equal((await fetch("http://127.0.0.1:"+port+"/information/unknown")).status,404);
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (nine routes, security headers, noindex, booking guard, missing route)");
+  console.log("Production HTTP smoke: passed (thirteen routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

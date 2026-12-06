@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -43,7 +43,8 @@ try {
         assert.ok(await page.getByText("Development preview · Not accepting bookings or payments", { exact: true }).isVisible());
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), route + " overflows " + profile);
         if(route === "/artists/sara-berlin") { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/artists"); }
-        if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin") {
+        if(route.startsWith("/information/")) { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/information"); assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible()); }
+        if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin" && !route.startsWith("/information/")) {
           const current = page.locator('nav [aria-current="page"]');
           assert.equal(await current.count(), 1);
           assert.equal(await current.getAttribute("href"), route);
@@ -76,6 +77,29 @@ try {
         }
         if (profile !== "narrow" && (route === "/" || route === "/booking")) await page.screenshot({ path: dir + "/" + profile + (route === "/" ? "-home" : "-booking") + ".png", fullPage: true });
       }
+      assert.equal((await page.goto(origin+"/information/unknown")).status(),404);
+      await page.goto(origin+"/information");
+      await page.getByRole("link",{name:"Explore tattoo aftercare"}).click();
+      await page.waitForURL(origin+"/information/aftercare");
+      assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible());
+      await page.goto(origin+"/booking");
+      assert.equal(await page.getByRole("radio",{name:"Artist approval example"}).isDisabled(),true);
+      await page.getByRole("radio",{name:"Sara Berlin",exact:true}).check();
+      await page.getByRole("radio",{name:"Artist approval example"}).check();
+      await page.getByRole("radio",{name:"Client-selected duration"}).check();
+      assert.match(await page.getByTestId("booking-example-summary").innerText(),/Deposit after artist approval/);
+      await page.getByRole("radio",{name:"Instant booking example"}).check();
+      assert.equal(await page.getByRole("radio",{name:"Client-selected duration"}).isChecked(),false);
+      await page.getByRole("radio",{name:"Artist-defined session"}).check();
+      assert.match(await page.getByTestId("booking-example-summary").innerText(),/30-minute payment hold/);
+      assert.equal(await page.getByRole("button",{name:"Reservations unavailable"}).isDisabled(),true);
+      assert.equal(await page.locator("form, input[type=file], input[type=email], input[type=text]").count(),0);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-booking-example.png",fullPage:true});
+      await page.reload();
+      assert.equal(await page.getByRole("radio",{name:"Sara Berlin",exact:true}).isChecked(),false);
+      await page.getByRole("radio",{name:"Sara Berlin",exact:true}).check();
+      await page.getByRole("button",{name:"Reset booking example"}).click();
+      assert.equal(await page.getByRole("radio",{name:"Sara Berlin",exact:true}).isChecked(),false);
       assert.equal((await page.goto(origin+"/artists/unknown-artist")).status(),404);
       await page.goto(origin + "/artists");
       await page.getByRole("link",{name:"View Sara Berlin's profile"}).click();
@@ -165,14 +189,14 @@ try {
       assert.deepEqual(errors, [], "uncaught browser errors");
       assert.deepEqual(external, [], "unexpected external network requests");
       assert.deepEqual(writes, [], "prototype must not send mutation requests");
-      console.log(engine + " " + profile + ": nine routes, public profile/gallery and artist/management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
+      console.log(engine + " " + profile + ": thirteen routes, booking/education/public profile/gallery and artist/management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
     } catch (error) {
       await page.screenshot({ path: dir + "/" + profile + "-failure.png", fullPage: true }).catch(() => {});
       throw error;
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
