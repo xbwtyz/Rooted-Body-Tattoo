@@ -104,6 +104,22 @@ export class SyntheticReservationLedger{
   for(const r of this.records){const occupied=reservationOccupancy(r,now);if(occupied)result.push(occupied);}
   return result;
  }
+ private resourceAvailable(offeringId:string,candidate:Candidate,now:string):boolean{
+  const config=this.seed.resources;
+  if(!config)return true;
+  const needs=config.rules.find(r=>r.offeringId===offeringId)?.needs??[];
+  const occupied:ResourceUse[]=[];
+  for(const r of this.records){const use=reservationOccupancy(r,now);if(use)for(const n of r.resourceNeeds)occupied.push({...n,range:use.range});}
+  return capacityAvailable(config,needs,candidate.occupied,occupied);
+ }
+ // Internal advisory projection, using the same resource predicate as acquisition.
+ // Does not expose price, internal selection, resource identity or occupancy.
+ availableSessions(selection:unknown,now:string,window:unknown){
+  if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock)return {ok:false as const,reason:"INVALID_TIME"};
+  const result=availabilityForOffering(this.seed.catalog,selection,now,window,this.occupancy(now));
+  if(!result.ok)return result;
+  return {ok:true as const,sessions:result.slots.filter(c=>this.resourceAvailable(result.selection.offeringId,c,now)).map(c=>copy(c.session))};
+ }
  private expired(now:string):{records:Reservation[];ids:string[]}{
   const ids:string[]=[];
   const records=this.records.map(r=>{
@@ -119,13 +135,8 @@ export class SyntheticReservationLedger{
  private reserve(id:string,customerId:string,selection:PreparedOffering,candidate:Candidate,price:Money,intake:ValidatedIntake,source:ReservationSource,now:string):ReservationResult{
   const artist=this.seed.catalog.find(a=>a.artist.id===selection.artistId)?.artist;
   if(!artist)return fail("OFFERING_UNAVAILABLE");
-  const config=this.seed.resources;
-  const needs=config?.rules.find(r=>r.offeringId===selection.offeringId)?.needs??[];
-  if(config){
-   const occupied:ResourceUse[]=[];
-   for(const r of this.records){const use=reservationOccupancy(r,now);if(use)for(const n of r.resourceNeeds)occupied.push({...n,range:use.range});}
-   if(!capacityAvailable(config,needs,candidate.occupied,occupied))return fail("RESOURCE_UNAVAILABLE");
-  }
+  const needs=this.seed.resources?.rules.find(r=>r.offeringId===selection.offeringId)?.needs??[];
+  if(!this.resourceAvailable(selection.offeringId,candidate,now))return fail("RESOURCE_UNAVAILABLE");
   const due=depositAmount(price,artist.deposit);
   if(!due)return fail("DEPOSIT_POLICY_PENDING");
   const deposit=due.minor>0?"required":"not-required";
@@ -245,6 +256,10 @@ export class SyntheticReservationLedger{
    disposition="reconcile-additional";
   }else if(!active){
    disposition="reconcile-delayed";
+  }else if(this.receipts.some(x=>x.event.bookingId===r.id&&x.event.outcome==="succeeded")){
+   // A distinct collection is already known and unresolved. Do not select a
+   // deposit credit or confirm automatically while reconciliation is outstanding.
+   disposition="reconcile-additional";
   }else if(e.attempt!==i.attempt||i.state!=="pending"){
    disposition="reconcile-stale-attempt";
   }else{

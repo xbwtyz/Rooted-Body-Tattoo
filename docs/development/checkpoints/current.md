@@ -1,9 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle III — The Booking Grove, Guest Passage and Woven Garden (08–09). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
+Cycle III — The Booking Grove, Booking Bloom (10). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
 
-Last qualified head 787be99af1497f1507c4741d6f0994247377b244, run 47619374683: five jobs, 217/217 Node tests, 13.175s Node suite. Payment Bud corrective qualification complete. Second Bloom protected staging unchanged.
+Last qualified head 499909b6c1c628861d341604fc8675a8d6026563, run 47620030197, five jobs, 243/243 Node tests, 15.283s suite. Second Bloom protected staging unchanged.
 
-D-029 approved GP-01–WG-05: optional customer accounts, scoped synthetic grants, per-operation expiry and revocation, customer-only summaries, policy-gated change intents, isolated transaction drafts, atomic synthetic booking/payment/grant commits, request consumption and shared resource capacity. See woven-garden.md. 26 new tests (243 planned). Actual authentication, secure tokens, delivery, privacy/retention, live data, transactional DB enforcement, provider integrations, payment collection, deployment, merge and production remain gated. No dependency or CI changes.
+D-030 approved BB-01–BB-10 final synthetic qualification. See booking-bloom.md, booking-bloom-audit.md, and proposed ../../planning/cultivation-iv.md. Scoped fixes: resource-aware advisory slots, authoritative artist queue and expiry, conflicting grant ownership, additional collection reconciliation. 16 new tests (259 planned), routine timing diagnostics in Node logs, no workflow changes or deep Root Audit. No live routes, providers, actual transactions, database provisioning, deployment, merge or production. All unresolved privacy, policy, provider and persistence gates preserved.
 
-Next: verify exact candidate CI after owner signal. Propose Booking Bloom separately after qualification. No waiting/polling.
+Next: verify exact-head CI and capture measured performance on owner signal; correct failures before declaring Cultivation III qualified. Then present separate Cultivation IV authorization proposal. No waiting/polling.

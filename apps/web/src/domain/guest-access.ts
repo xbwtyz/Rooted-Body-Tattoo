@@ -32,6 +32,12 @@ export function isCustomerAccessSeed(v:unknown):v is CustomerAccessSeed{
  if(typeof max!=="number"||!Number.isSafeInteger(max)||max<1||!Number.isSafeInteger(max*60000))return false;
  const customers=new Map(v.customers.map(c=>[c.id,c])),accounts=new Map(v.accounts.map(a=>[a.accountId,a]));
  if(customers.size!==v.customers.length||accounts.size!==v.accounts.length||new Set(v.grants.map(g=>g.id)).size!==v.grants.length)return false;
+ const bindings=new Map<string,string>();
+ for(const g of v.grants){
+  const owner=bindings.get(g.bookingId);
+  if(owner!==undefined&&owner!==g.customerId)return false;
+  bindings.set(g.bookingId,g.customerId);
+ }
  return v.accounts.every(a=>customers.get(a.customerId)?.accountId===a.accountId)&&
  v.customers.every(c=>c.accountId===null||accounts.get(c.accountId)?.customerId===c.id)&&
  v.grants.every(g=>customers.has(g.customerId)&&Date.parse(g.expiresAt)-Date.parse(g.issuedAt)<=max*60000);

@@ -72,3 +72,8 @@ Owner authorized PB-01–PB-10 as one pure synthetic batch. See [Payment Bud](..
 ## Guest Passage and Woven Garden authorization (D-029)
 
 Owner approved GP-01–WG-05 as one synthetic batch. See [Guest Passage and Woven Garden](../development/woven-garden.md). No actual authentication, token generation, email, provider integration, provisioning, live booking, merge or deployment. Booking Bloom separately gated.
+
+
+## Booking Bloom authorization (D-030)
+
+Owner approved BB-01–BB-10 as final bounded synthetic qualification. See [Booking Bloom](../development/booking-bloom.md), [constitutional audit](../development/booking-bloom-audit.md) and [proposed Cultivation IV](cultivation-iv.md). No deep Root Audit, provider actions, live booking, provisioning, production, merge or deployment. Exact-head qualification required; next cultivation separately authorized.

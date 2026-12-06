@@ -2,7 +2,8 @@
 // One repository revision per successful batch, isolated drafts, rollback on failure.
 import {SyntheticReservationLedger,reservationBooking} from "./reservations.ts";
 import type {ReservationSnapshot} from "./reservations.ts";
-import {isId,isInstant,isCustomer} from "./contracts.ts";
+import {isId,isInstant,isArtist} from "./contracts.ts";
+import type {Artist} from "./contracts.ts";
 import {isCustomerAccessSeed,isChangePolicy,resolveCustomerAccess,revokeGrant,customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
 import type {CustomerAccessSeed,ChangePolicy,ManagementIntent,GuestScope} from "./guest-access.ts";
 import {denseArray} from "./intake.ts";
@@ -25,6 +26,7 @@ export class SyntheticBookingRepository implements BookingRepository{
  private access:CustomerAccessSeed;
  private readonly policies:readonly ChangePolicy[];
  private readonly requests:readonly AppointmentRequest[];
+ private readonly artists:readonly Artist[];
  private revision=0;
  private clock:string;
  constructor(seed:unknown){
@@ -37,7 +39,7 @@ export class SyntheticBookingRepository implements BookingRepository{
   // synthetic instant IDs may exist before checkout.
   const requests=seed.requests;
   if(seed.access.grants.some(g=>requests.some(r=>r.id===g.bookingId&&r.customerId!==g.customerId)))throw new Error("INVALID_REPOSITORY_SEED");
-  this.ledger=new SyntheticReservationLedger(seed);this.access=copy(seed.access);this.policies=copy(seed.policies);this.requests=copy(requests);this.clock=seed.now;
+  this.ledger=new SyntheticReservationLedger(seed);this.access=copy(seed.access);this.policies=copy(seed.policies);this.requests=copy(requests);this.artists=copy(seed.catalog.map(a=>a.artist));this.clock=seed.now;
  }
  snapshot():RepositorySnapshot{
   const ledger=this.ledger.snapshot();
@@ -100,6 +102,10 @@ export class SyntheticBookingRepository implements BookingRepository{
   this.ledger=draft;this.access=access;this.clock=now;this.revision++;
   return {ok:true,revision:this.revision,applied:commands.length};
  }
+ availableSessions(selection:unknown,now:string,window:unknown){
+  if(!isInstant(now)||now<this.clock)return fail("INVALID_TIME");
+  return this.ledger.availableSessions(selection,now,window);
+ }
  customerAppointment(actor:unknown,id:unknown,now:string){
   if(!isInstant(now)||now<this.clock)return null;
   const r=this.ledger.snapshot().reservations.find(r=>r.id===id);
@@ -122,8 +128,11 @@ export class SyntheticBookingRepository implements BookingRepository{
   return appointmentIntent(ctx,reservationBooking(r),action,this.policies.find(p=>p.artistId===r.artistId),now);
  }
  // Consumed approval requests remain historical but are not actionable queue entries.
- artistQueue(principal:unknown,artist:unknown){
+ artistQueue(principal:unknown,artist:unknown,now:string=this.clock){
+  if(!isArtist(artist)||!isInstant(now)||now<this.clock)return [];
+  const current=this.artists.find(a=>a.id===artist.id);
+  if(!current)return [];
   const consumed=new Set(this.snapshot().consumedRequestIds);
-  return artistQueueSummary(principal,artist,this.requests.filter(r=>!consumed.has(r.id)));
+  return artistQueueSummary(principal,current,this.requests.filter(r=>!consumed.has(r.id)&&!(r.status==="approved_offer"&&r.offer&&now>=r.offer.expiresAt)));
  }
 }
