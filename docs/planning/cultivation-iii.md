@@ -37,3 +37,8 @@ See [owner responses](../operations/seed-of-time.md). S01/S03–S20/S22/S24–S2
 ## Final Seed of Time ratification (D-022)
 
 [Final owner ratification and Calendar Roots proposal](../operations/seed-of-time-ratification.md) closes S02/S21/S23 clarification gates. All 25 ballot items settled at product-direction level. Operation 01 requirements ratified, not an implementation or deployment authorization. Operation 02 is now proposed as a bounded provider-independent time/availability contract and test batch; await explicit approval. All remaining dependent business decisions and operations 03–10 stay separately gated.
+
+
+## Calendar Roots authorization (D-023)
+
+Owner approved CR-01–CR-10 as a bounded pure-engine batch. See [Calendar Roots](../development/calendar-roots.md). No booking activation, integrations, provisioning, production, merge or deployment. Exact-head qualification required; subsequent operations remain separately gated.

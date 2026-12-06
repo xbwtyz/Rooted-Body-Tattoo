@@ -1,3 +1,4 @@
+import {isCalendarConfig} from "./calendar.ts";
 import { isId, isInstant, isArtist, isPortfolioItem, isAvailabilityBlock, isBooking, isCustomer, publicArtist, publicPortfolio } from "./contracts.ts";
 
 // These are verified-context contracts, NOT authentication. Future server adapters must
@@ -11,7 +12,7 @@ export type Principal =
 export type Decision = "allow-intent" | "deny" | "policy-pending";
 export type Action =
   | "artist.public.read" | "portfolio.public.read" | "artist.profile.edit" | "artist.pricing.edit"
-  | "artist.deposit.edit" | "portfolio.edit" | "availability.edit" | "artist.booking-mode.edit"
+  | "artist.deposit.edit" | "portfolio.edit" | "availability.edit" | "availability.schedule.edit" | "artist.booking-mode.edit"
   | "artist.invite" | "artist.deactivate" | "booking.request.review" | "booking.read"
   | "booking.change.request" | "booking.deposit.waive" | "booking.refund.request"
   | "customer.profile.read" | "customer.history.read" | "studio.dashboard.read"
@@ -63,6 +64,8 @@ export function decide(principal: unknown, action: unknown, target: unknown, now
     case "portfolio.edit":
       return t.kind === "portfolio" && isPortfolioItem(t.item) && isArtist(t.artist) &&
         t.item.artistId === t.artist.id && artistOwns(p, t.artist) ? "allow-intent" : "deny";
+    case "availability.schedule.edit":
+      return t.kind === "schedule" && isCalendarConfig(t.schedule) && isArtist(t.artist) && t.schedule.artistId === t.artist.id && artistOwns(p,t.artist) ? "allow-intent" : "deny";
     case "availability.edit":
       return t.kind === "availability" && isAvailabilityBlock(t.block) && isArtist(t.artist) &&
         t.block.artistId === t.artist.id && t.block.kind !== "external-busy" &&
