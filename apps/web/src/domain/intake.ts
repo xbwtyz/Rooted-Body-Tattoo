@@ -15,7 +15,7 @@ const imageTypes=["image/jpeg","image/png","image/webp"];
 const fieldValid=(v:unknown):v is Field=>obj(v)&&isId(v.id)&&typeof v.label==="string"&&!!v.label.trim()&&typeof v.required==="boolean"&&
  ((v.kind==="text"&&integer(v.maxLength,1))||v.kind==="budget");
 export function isPrivateReference(v:unknown):v is PrivateReference{
- return obj(v)&&isReferenceAsset(v)&&typeof v.contentType==="string"&&imageTypes.includes(v.contentType)&&integer(v.bytes,1);
+ return obj(v)&&typeof v.contentType==="string"&&imageTypes.includes(v.contentType)&&integer(v.bytes,1)&&isReferenceAsset(v);
 }
 export function isIntakeConfig(v:unknown):v is IntakeConfig{
  if(!obj(v)||!isId(v.artistId)||!isId(v.revision)||!denseArray(v.studioFields)||!v.studioFields.every(fieldValid)||!denseArray(v.artistFields)||!v.artistFields.every(fieldValid)||!obj(v.references))return false;
