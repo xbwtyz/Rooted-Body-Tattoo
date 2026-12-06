@@ -9,3 +9,6 @@ RV-09 adds label-associated control, focus/keyboard and live feedback checks plu
 
 ## D-054 browser correction
 Run 47703556317: both browsers stopped at the required-field assertion because two consultation status elements existed. Identical sibling React keys introduced by the appointment identity-reset change are the concrete reconciliation defect. Use component-specific identity keys and require one status region per panel after identity switches. Preserve all original assertions and privacy reset behavior. Engine timing from failed head is diagnostic only; repeat on corrected candidate.
+
+## Second browser correction
+Run 47704179663 reached the final keyboard accessibility witness in both browsers; duplicate-key correction passed. The failure was an incorrect input-modality assumption in the test: base.css defines a 3px solid :focus-visible outline, not an unconditional :focus outline. The witness now focuses the preceding appointment reference field and uses actual Tab navigation to reach recovery; assert focused target, :focus-visible, solid outline, minimum 3px width and existing Enter/acknowledgement. Preserve keyboard behavior and CSS; no test relaxation or application change.

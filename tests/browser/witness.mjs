@@ -448,9 +448,16 @@ try {
       });
       assert.deepEqual(visitorControls,[],"Visitor controls must have accessible names");
       for(const id of ["visitor-message","consultation-message","appointment-message"])assert.equal(await page.getByTestId(id).getAttribute("aria-live"),"polite");
-      await page.getByRole("button",{name:"Request sample guest recovery"}).focus();
-      assert.ok(await page.getByRole("button",{name:"Request sample guest recovery"}).evaluate(el=>document.activeElement===el));
-      assert.ok(await page.getByRole("button",{name:"Request sample guest recovery"}).evaluate(el=>getComputedStyle(el).outlineStyle==="solid"));
+      // The global focus ring intentionally uses :focus-visible. Programmatic
+      // button.focus() after pointer interaction need not enter keyboard modality.
+      // Reach the button through the actual keyboard tab order from its input.
+      const recoveryButton=page.getByRole("button",{name:"Request sample guest recovery"});
+      await page.getByLabel("Sample appointment reference").focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await recoveryButton.evaluate(el=>document.activeElement===el));
+      assert.ok(await recoveryButton.evaluate(el=>el.matches(":focus-visible")));
+      assert.ok(await recoveryButton.evaluate(el=>getComputedStyle(el).outlineStyle==="solid"));
+      assert.ok(await recoveryButton.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth)>=3));
       await page.keyboard.press("Enter");
       assert.match(await page.getByTestId("appointment-message").innerText(),/If access is available/);
       returningStart=performance.now();
