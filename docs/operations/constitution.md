@@ -88,7 +88,11 @@ This is authoritative product-direction documentation, not implementation, archi
 | D48 | No | No studio supply inventory management. |
 | D49 | Yes | Eventual Google Calendar integration. |
 
-## Interpretation boundaries
+## Current decision authority
+
+All 16 follow-up questions were answered on 2026-12-05 Pacific. Read [Strengthening the Roots](constitutional-follow-up.md) for the operative refinements and remaining decisions. Original D01–D49 responses and the original queue below are retained as historical evidence; where wording conflicts, the later follow-up takes precedence subject to explicitly identified ambiguities. No implementation authorization.
+
+## Original interpretation boundaries (historical)
 
 - No general-purpose website builder. Content editing is scoped to structured studio/artist content. Wix hosting retirement and domain cutover require separate approval.
 - Artist self-management is central. Management financial powers do not imply scheduling override. Guest and resident accounts share the same artist account type; engagement dates, status and offboarding are separate unresolved lifecycle questions.
@@ -97,7 +101,7 @@ This is authoritative product-direction documentation, not implementation, archi
 - Rejected features are excluded from roadmap unless explicitly revisited. Future SMS, consent forms and calendar integration are accepted directions, not initial-release commitments.
 - Brand direction is approved at the level of color families and existing logo preservation, not final colors, copy, layouts or assets.
 
-## Follow-up decision queue (all open)
+## Original follow-up decision queue (answered; historical)
 
 | ID | Question | Why it matters |
 |---|---|---|
@@ -118,4 +122,4 @@ This is authoritative product-direction documentation, not implementation, archi
 | F15 | Will the existing Wix-hosted website be fully replaced after approval; what content, domain/DNS and redirect migration is needed? | D01; no live change |
 | F16 | Which capabilities are launch-critical versus later, and what recurring cost ceiling is acceptable? | D02/D06; avoid premature expansion |
 
-No follow-up answer has been assumed. Before implementation approve a bounded scope, role/state model and relevant policies. Privacy, accessibility, authorization, concurrency, payment verification and backup/recovery remain required engineering safeguards.
+All follow-up answers are recorded in the linked follow-up document; consult its remaining decision queue for current open questions. Before implementation approve a bounded scope, role/state model and relevant policies. Privacy, accessibility, authorization, concurrency, payment verification and backup/recovery remain required engineering safeguards.

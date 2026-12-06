@@ -1,0 +1,49 @@
+# 🌿 Strengthening the Roots — Constitutional follow-up
+
+Owner responses received 2026-12-05 Pacific. All 16 follow-up choices answered. This record refines the [original constitution](constitution.md); original D01–D49 responses remain historical evidence. Implementation, architecture/toolchain approval, merge and deployment are not authorized. Financial details are summarized at the architectural level only; confidential compensation terms, settlement records, and account information must remain private.
+
+| ID | Owner decision |
+|---|---|
+| F01 | Artists may choose instant booking, approval-based booking, or both. |
+| F02 | Support artist-defined services with duration and price, and client-selected duration with estimated price. |
+| F03 | Collect deposits for approval-based appointments after artist approval. |
+| F04 | Temporarily reserve the slot for 30 minutes during deposit payment. |
+| F05 | Permit booking and appointment management without an account via secure emailed links; accounts remain optional. |
+| F06 | Fixed settings per artist (configuration scope, not necessarily a fixed-dollar deposit). D30 still allows amount or percentage. |
+| F07 | Studio-wide minimum cancellation, rescheduling, no-show and refund rules with artist customization. |
+| F08 | Centralized payment collection and internal artist accounting; automated split payouts are not required. Private commercial and settlement details deliberately omitted. |
+| F09 | Management invites and deactivates artists. |
+| F10 | Artists publish their own profile and portfolio changes without management preapproval. |
+| F11 | Support optional shared physical resource constraints. |
+| F12 | Studio-wide required intake fields plus artist-customizable fields. |
+| F13 | Export appointments to Google Calendar and import busy periods; no full two-way appointment editing. |
+| F14 | Studio communication defaults with artist customization. |
+| F15 | Retire Wix website hosting after readiness approval; migrate website to Vercel and retain existing domain. No cutover authorized. |
+| F16 | Initial public launch waits for website, booking, artist portal and payments to be ready. Other feature timing remains open; no release authorization. |
+
+## Reconciliation
+
+- D01 is clarified by F15: a purpose-built site, no website builder, with eventual Wix hosting retirement.
+- D15/D19/D30/D41 are reconciled by F01–F05: dual booking paths, approval before deposit on request path, 30-minute payment hold, optional accounts.
+- D31 originally allowed artist or appointment deposit settings; F06 narrows this to artist-level settings. Working interpretation: no artist-side per-appointment override, amount or percentage still selectable at artist level. D32 management waiver remains approved. Confirm whether exceptional overrides other than management waivers are intended before schema or implementation.
+- D25/D27 remain intact with F09/F11/F13: management controls account lifecycle, not artist schedules. Resource capacity checks and imported busy periods affect bookability, not permission to edit confirmed appointments or artist calendars.
+- F10 permits self-publication, not bypassing upload security, image rights, account authorization or incident response.
+- F07/F14 establish policy hierarchy but not exact policy values or which fields are customizable. Required legal, consent and transactional information cannot be silently disabled.
+
+## Remaining decisions — all open unless specified
+
+| ID | Open design/policy question |
+|---|---|
+| R01 | Booking mode granularity: per artist, service or both; duration choices, pricing estimation and service buffers; whether client-selected duration may qualify for instant booking. |
+| R02 | Percentage deposit price basis for estimated/hourly work; whether exact quote is mandatory, estimated-price deposit with later balance reconciliation, or fixed amount for unquoted work. Confirm F06/D31 interpretation and waiver scope. |
+| R03 | Approved-request offer expiry versus 30-minute checkout hold: when hold begins, competing slot claims, unpaid offers, late payment, failed payment, retries and expired holds. |
+| R04 | Exact studio policy floor, permitted artist variations, refunds/no-shows/reschedules, remaining balance and any price changes. Keep actual confidential terms private. |
+| R05 | Private settlement/reporting design: reconciliation, fees/refunds, accounting responsibility and jurisdiction/contract review as applicable. No automated payout requirement; no private financial arrangements in Git. |
+| R06 | Role matrix, guest/resident lifecycle, existing bookings on deactivation, customer access, public studio-wide content ownership and resource capacity configuration. |
+| R07 | Required intake fields and validation; image/consent/eligibility requirements, secure link expiry/revocation, data access and retention. |
+| R08 | Google Calendar conflict handling, sync frequency and failure recovery; imported busy blocks never silently cancel or move confirmed bookings. |
+| R09 | Notification timing, editable content, mandatory templates, sender, opt-in/SMS/marketing consent and unsubscribe rules. |
+| R10 | Initial launch support scope: minimum management tools, transactional emails, optional client accounts, education, resource constraints, consent, and calendar integration timing; cost ceiling, domain migration, rollback and staging. |
+| R11 | Approve actual framework/runtime, deployment and data environment boundaries, role/state model, and bounded implementation scope. |
+
+These are design questions, not an additional mandatory ballot before any approved independent work. Resolve the affected questions before implementing each dependent capability. Preserve privacy, accessibility, transactional integrity and payment verification.

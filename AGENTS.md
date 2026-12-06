@@ -2,7 +2,7 @@
 
 > Cultivate deliberately. Protect the roots. Grow only what has been approved.
 
-Read [Development & Communication Policy](docs/contributing/development-rules.md), [Security & Privacy](docs/contributing/security-privacy.md), and [Current Checkpoint](docs/development/checkpoints/current.md) and [Owner Requirements Constitution](docs/operations/constitution.md) before implementation. These policies are proposed for owner review on the foundation PR; explicit owner directions remain authoritative.
+Read [Development & Communication Policy](docs/contributing/development-rules.md), [Security & Privacy](docs/contributing/security-privacy.md), and [Current Checkpoint](docs/development/checkpoints/current.md) and [Owner Requirements Constitution](docs/operations/constitution.md) and [Constitutional Follow-up](docs/operations/constitutional-follow-up.md) before implementation. These policies are proposed for owner review on the foundation PR; explicit owner directions remain authoritative.
 
 ## Authority and continuity
 
@@ -14,7 +14,7 @@ Read [Development & Communication Policy](docs/contributing/development-rules.md
 
 ## Product direction (owner ballot, 2026-12-05)
 
-Follow the constitution's accepted requirements, exclusions and conditional decisions. Artist schedule autonomy is required: no management schedule override. Guest artists use the same artist account type. Do not create a website builder, tattoo-style gallery filters, private staff notes or inventory management. Pricing visibility is artist-controlled. Use rich greens, lavenders and teals, preserve the logo, and avoid the rejected beige/pastel wellness aesthetic. Booking/payment routing remains unresolved; do not convert the ballot into implementation permission.
+Follow the constitution's accepted requirements, exclusions and conditional decisions. Artist schedule autonomy is required: no management schedule override. Guest artists use the same artist account type. Do not create a website builder, tattoo-style gallery filters, private staff notes or inventory management. Pricing visibility is artist-controlled. Use rich greens, lavenders and teals, preserve the logo, and avoid the rejected beige/pastel wellness aesthetic. Follow-up F01–F16 refines the original ballot: artist-controlled dual booking modes, post-approval deposits on request path, 30-minute payment hold, optional client accounts via secure email links, artist-level deposit settings (amount or percentage; management waiver retained, D31 ambiguity flagged), centralized payment collection/internal accounting, self-publication, optional capacity constraints, management account invitations/deactivation, studio defaults with artist customization, calendar export/busy import. Eventual Wix-to-Vercel migration retains domain; initial launch requires website, booking, artist portal and payments ready. No confidential compensation details in Git. Remaining design questions and separate approval gates apply; do not convert ballots into implementation permission.
 
 ## Engineering invariants
 

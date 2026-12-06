@@ -1,15 +1,13 @@
-# Booking flow — owner direction and open design
+# Booking flow — confirmed direction, detailed design pending
 
-See [the constitution](../operations/constitution.md), D15–D28, D29–D32 and F01–F13. The owner rejected a mandatory request-only model but also wants artists to accept/decline requests. The precise routing is not approved.
+Read [constitutional follow-up](../operations/constitutional-follow-up.md), F01–F07 and remaining R01–R04. Both instant and approval-based booking are supported, configurable by artist; both predefined service/duration/price and client-selected duration/estimated-price models are supported. Per-service routing and price basis still need definition.
 
-Proposed hybrid for discussion only:
-- Direct-bookable offering: artist-controlled availability and defined duration/price → intake → provisional slot hold → deposit when required → confirmed booking only after authoritative conditions are met.
-- Custom request: intake and reference images → artist accepts/declines or proposes a session → agreed price/duration and slot → deposit when required → confirmation. Whether deposit is required before acceptance is unresolved.
+- Instant path: artist-enabled offering and available time → intake → provisional payment hold → required deposit → authoritative confirmation.
+- Approval path: request/intake → artist accepts or declines → proposed/accepted session → payment hold → required deposit → authoritative confirmation. Deposit is collected only after artist approval.
+- Payment hold duration: 30 minutes. Exact start trigger, approved offer expiry, concurrent requests, failed/late payments and recovery remain open. Do not equate artist acceptance with confirmed paid booking.
+- Optional client accounts; guest clients may book/manage through secure emailed links. Secure token lifetime, scope and revocation pending.
+- Intake: studio-required fields plus artist-customizable fields; placement, size, concept, budget and references; field specifics and privacy/consent rules pending.
+- Artist-controlled availability and blocks; no management overrides. Optional shared resource constraints. Management invites/deactivates artist accounts; guest accounts use same type. Calendar exports appointments and imports busy periods, not external appointment edits.
+- Studio-wide cancellation/reschedule/no-show/refund minimum rules plus artist customization; actual rules pending.
 
-Client selects artist and sees available dates; intake covers placement, approximate size, concept, budget and reference uploads. Clients can request rescheduling/cancellation. Optional accounts must not be silently turned into mandatory sign-up; anonymous booking and secure retrieval remain a decision.
-
-Artists manage their own schedule and blocks, with no management schedule override. Guest artists use the same account type. Shared resource conflicts and offboarding are unresolved. Management financial authority is separate from schedule authority.
-
-Possible conceptual states (not schema): requested, under_review, provisional_hold, awaiting_deposit, confirmed, declined, canceled, completed, expired. Resolve explicit transitions and timing before implementation.
-
-Require transactional conflict prevention, signed/idempotent payment events, clear status, recoverable notifications, concurrency tests, input/privacy review and cancellation/refund decisions. No implementation or production authorization.
+Possible conceptual states (not schema): requested, under_review, approved_offer, provisional_hold, awaiting_deposit, confirmed, declined, canceled, completed, expired. Explicit transition design still requires approval. Ensure transactional conflict prevention, signed/idempotent payment events, recoverable notifications, clear status, privacy and concurrency tests. No implementation or production authorization.
