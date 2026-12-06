@@ -1,0 +1,10 @@
+# Security, privacy and operational boundaries
+
+- Public repository: no private studio/customer/artist information, photographs without approved rights, API keys, consent records, real appointment exports, or financial terms not cleared for publication. Synthetic fixtures only.
+- Separate development, staging and production credentials/databases. Never connect or mutate production without explicit authorization. No secret values in browser bundles, logs or screenshots; only explicitly public configuration may reach the browser.
+- Require server-side authorization and database row-level controls; deny by default. Document staff roles and access matrix before implementing them. Use private storage and time-limited access for approved uploads; define retention and deletion.
+- Validate input, rate-limit public forms and protect against abuse, CSRF where relevant and unsafe redirects. Do not store card details; use hosted payment collection with server-verified, signed, idempotent webhook events.
+- Appointment changes must use transactional conflict prevention, explicit state transitions, audit trails and timezone-aware timestamps. Test simultaneous requests and stale availability.
+- Limit transactional email contents; use approved templates and test recipients only until live sending is separately approved.
+- Obtain owner and appropriate professional review of privacy notices, eligibility, consent, retention, deposits, cancellation and refund terms before collecting data. No claim of legal or regulatory compliance based on scaffold.
+- Incident response: restrict affected access, preserve sanitized evidence, notify owner, fix and test root cause. No silent data repair, destructive migrations or production rollbacks without authorization.

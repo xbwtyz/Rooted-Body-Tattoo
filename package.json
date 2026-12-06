@@ -1,0 +1,12 @@
+{
+  "name": "rooted-body-tattoo",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "Foundation scaffold; application runtime pending approval",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/foundation.test.mjs"
+  }
+}

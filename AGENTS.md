@@ -1,0 +1,34 @@
+# 🌿 Rooted Body Tattoo — Agent Instructions
+
+> Cultivate deliberately. Protect the roots. Grow only what has been approved.
+
+Read [Development & Communication Policy](docs/contributing/development-rules.md), [Security & Privacy](docs/contributing/security-privacy.md), and [Current Checkpoint](docs/development/checkpoints/current.md) before implementation. These policies are proposed for owner review on the foundation PR; explicit owner directions remain authoritative.
+
+## Authority and continuity
+
+- The project owner approves direction, scope, significant architecture, business policies, external integrations, schema changes, merge, release and production cutover. Each is a distinct approval boundary.
+- Analysis and planning are read-only unless a write is requested. Within an explicitly approved batch, make focused changes without asking per file or commit. Do not infer approval for unrelated work.
+- Read the current branch, PR and exact head before changes. GitHub is the project source of truth for Chat and Work. One writer per branch; use independent branches for parallel work. No force pushes, history rewriting, unapproved merges or production deployments.
+- Update the checkpoint when handing off. A checkpoint is evidence, not authority. Recheck live status and disclose stale or contradictory information.
+- Surface restrictions with meaningful costs and alternatives before seeking approval to change them. Never weaken safeguards or tests to make a result appear green.
+
+## Engineering invariants
+
+- Client privacy and consent, secure staff access, appointment integrity, accessibility and reliable payments are core requirements.
+- Server-authoritative booking, authorization and payment state. Prevent conflicting bookings transactionally; verify webhook signatures and replay/idempotency behavior; do not trust client-reported payments or roles.
+- Keep secrets and real customer records out of GitHub, logs, screenshots, fixtures and previews. Use isolated test systems, synthetic data, least privilege and explicit production approval.
+- Keep the system modular but small; avoid premature service splitting, duplicate logic and speculative abstractions. Prefer reusable components and authoritative data contracts.
+- Mobile-first, keyboard accessible, responsive, readable, restrained public presentation. Organic editorial design is an internal direction, not approval of final brand assets or public claims.
+- Never silently invent business rules (pricing, deposits, refund terms, availability, eligibility, consent, policies). Record unresolved decisions and get owner approval.
+- Use GitHub Actions for authoritative CI evidence. Verify exact-head results. Routine Seed Checks first; Garden Guard for security; deeper Root Audit only with explicit permission. Never invent coverage, results or durations. Do not poll waiting for CI unless requested; report the run and let the owner signal completion.
+- For failures, stop affected promotion, investigate logs and fix the cause; retain meaningful regression coverage. Report any unverified repository protection.
+
+## Communication — adaptive
+
+Use the same clear, evidence-led campaign identity as Mappo, translated to botanical language. Be warm, specific and concise where appropriate. Use charts, compact tables, progress indicators and diagrams when useful, not decorative statistics.
+
+Planning: outcome, proposed approach, tradeoffs, acceptance criteria, approval boundary. Implementation: status, before/after, changed behavior, exact evidence, limitations and next action. Short questions: direct answers. Green means independently verified against the relevant head; Red/Fire means failed, not merely pending. A successful check is not permission to merge or deploy.
+
+Cultivation = campaign; Seed Checks = routine CI; Garden Guard = security gate; Root Audit = opt-in deep qualification; Studio Review = owner approval; Canopy = release readiness. Do not claim any named gate exists until implemented and verified.
+
+The live studio website and production systems must remain untouched until separately approved.
