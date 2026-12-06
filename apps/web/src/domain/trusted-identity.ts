@@ -73,8 +73,11 @@ export class TrustedIdentityDirectory {
  private verify(reference:unknown,now:string,purpose:IdentityEvidence["purpose"],target:string|null):IdentityEvidence|null{
   if(!isId(reference)||!isInstant(now)||now<this.state.now)return null;
   try{
+   const revision=this.state.revision;
    const proof=this.verifier.verify(reference,now);
-   return evidence(proof,now,purpose,target)?copy(proof):null;
+   // A trusted adapter callback may be reentrant; never use evidence from a
+   // different authority revision or a clock that advanced during verification.
+   return revision===this.state.revision&&now>=this.state.now&&evidence(proof,now,purpose,target)?copy(proof):null;
   }catch{return null;}
  }
  private sessionAccount(reference:unknown,now:string):IdentityAccount|null{

@@ -99,7 +99,7 @@ export class PrivatePassage {
   // IDs are metadata, even if a broken test verifier maps one to valid evidence.
   if(this.state.links.some(l=>l.id===reference)||this.state.sessions.some(s=>s.id===reference)||
    this.seed.access.grants.some(g=>g.id===reference))return null;
-  try{const p=this.verifier.verify(reference,now);return proofValid(p,now,kind)?copy(p):null;}
+  try{const revision=this.state.revision;const p=this.verifier.verify(reference,now);return revision===this.state.revision&&now>=this.state.now&&proofValid(p,now,kind)?copy(p):null;}
   catch{return null;}
  }
  // The trusted adapter allocates linkId and supplies revision/clock. The public
@@ -176,6 +176,7 @@ export class PrivatePassage {
   const err=this.preflight(expected,now);if(err)return err;
   let manager;
   try{manager=this.identities.resolve(managerReference,now);}catch{return fail("DENIED");}
+  if(this.preflight(expected,now))return fail("STALE_PASSAGE");
   if(!manager||manager.kind!=="management"||manager.status!=="active"||!isId(bookingId)||
    this.state.blockedBookings.includes(bookingId)||!this.seed.entitlements.some(e=>e.bookingId===bookingId))return fail("DENIED");
   return this.commit(now,{
