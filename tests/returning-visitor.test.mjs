@@ -281,3 +281,93 @@ test("MV-03 delivery rechecks assigned artist identity and refuses deactivated o
  assert.equal(simulateNoticeDelivery(wrong,wrong[0].key,1,now,identity,"deliver").ok,false);
  assert.equal(failed.outbox[0].state,"failed");
 });
+
+import {appointmentNotices,reminderDueAt,revalidateScheduledNotices,optionalMessagePlan,optionalDefaults} from "../apps/web/src/domain/whispering-vines.ts";
+test("MV-04 integrated reminder is queued exactly once on confirmation, not a hold or failed payment",()=>{
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+ const id=r.appointment.id,read=()=>h.notificationView("customer-a",now).filter(n=>n.kind==="appointment-reminder");
+ assert.deepEqual(read(),[]);ok(h.simulateDepositFailure("customer-a",own(h).revision,id,now));assert.deepEqual(read(),[]);
+ ok(h.retrySampleDeposit("customer-a",own(h).revision,id,now));ok(h.simulateDeposit("customer-a",own(h).revision,id,now));
+ assert.equal(read().length,1);assert.equal(read()[0].dueAt,"2030-01-05T22:00:00.000Z");
+ assert.equal(read()[0].state,"pending");assert.match(read()[0].rendered.body,/Session \(UTC\)/);
+ assert.equal(h.simulateDeposit("customer-a",own(h).revision,id,now).ok,false);assert.equal(read().length,1);
+ assert.equal(h.notificationView("customer-b",now).length,0);
+});
+test("MV-04 reminder is exactly 48 elapsed hours across spring/fall DST and fails outside supported instants",()=>{
+ assert.equal(reminderDueAt("2030-03-11T17:00:00.000Z"),"2030-03-09T17:00:00.000Z");
+ assert.equal(reminderDueAt("2030-11-04T18:00:00.000Z"),"2030-11-02T18:00:00.000Z");
+ assert.equal(reminderDueAt("2030-03-11T10:00:00-07:00"),null);
+ assert.equal(reminderDueAt("0001-01-03T00:00:00.000Z"),null);
+});
+function reminderFixture(){
+ const f=fixture(),identity=f.directory.snapshot(),customerId=identity.customers[0].id;
+ const booking={id:"sample-reminder",artistId:a,customerId,mode:"instant",status:"confirmed",slot:session};
+ const notice={kind:"appointment-reminder",bookingId:booking.id,artistId:a,recipient:{kind:"customer",id:customerId},at:now,version:0,session,dueAt:reminderDueAt(session.start)};
+ const queue=stageNotices([], [notice],notificationDefaults);
+ return {...f,identity,booking,notice,queue,key:queue[0].key};
+}
+test("MV-04 worker requires authoritative booking and exact due boundary; deduplicates retries",()=>{
+ const {identity,booking,notice,queue,key}=reminderFixture(),due=notice.dueAt;
+ const before=new Date(Date.parse(due)-1).toISOString();
+ assert.equal(simulateNoticeDelivery(queue,key,1,due,identity,"deliver").reason,"AUTHORITATIVE_BOOKING_REQUIRED");
+ assert.equal(simulateNoticeDelivery(queue,key,1,before,identity,"deliver",[booking]).reason,"NOT_DUE");
+ assert.equal(stageNotices([], [{...notice,dueAt:before}],notificationDefaults),null);
+ assert.deepEqual(stageNotices(queue,[notice],notificationDefaults),queue);
+ const failed=simulateNoticeDelivery(queue,key,1,due,identity,"fail",[booking]);ok(failed);
+ const retried=simulateNoticeDelivery(failed.outbox,key,1,due,identity,"retry",[booking]);ok(retried);
+ assert.equal(simulateNoticeDelivery(retried.outbox,key,1,due,identity,"deliver",[booking]).reason,"STALE_ATTEMPT");
+ const delivered=simulateNoticeDelivery(retried.outbox,key,2,due,identity,"deliver",[booking]);ok(delivered);
+ assert.equal(simulateNoticeDelivery(delivered.outbox,key,2,due,identity,"deliver",[booking]).changed,false);
+ assert.deepEqual(revalidateScheduledNotices(delivered.outbox,[],session.end),delivered.outbox);
+});
+test("MV-04 short-notice confirmation retains policy-pending schedule and cannot auto-send",()=>{
+ const {notice,booking,identity}=reminderFixture(),at=new Date(Date.parse(notice.dueAt)+1).toISOString();
+ const q=stageNotices([], [{...notice,at}],notificationDefaults);
+ assert.equal(q[0].state,"policy-pending");
+ assert.equal(simulateNoticeDelivery(q,q[0].key,1,at,identity,"deliver",[booking]).reason,"TIMING_POLICY_PENDING");
+});
+test("MV-05 optional communications are own-artist configurable and cannot disable required reminder",()=>{
+ const {h}=fixture();
+ ok(h.setOptionalCommunications("management",own(h).revision,null,{preparation:false,aftercare:true},now));
+ assert.equal(h.setOptionalCommunications("management",own(h).revision,a,{preparation:true,aftercare:true},now).ok,false);
+ assert.equal(h.setOptionalCommunications("resident",own(h).revision,b,{preparation:true,aftercare:true},now).ok,false);
+ assert.equal(h.setOptionalCommunications("customer-a",own(h).revision,a,{preparation:true,aftercare:true},now).ok,false);
+ assert.equal(h.setOptionalCommunications("resident",own(h).revision,a,{preparation:true,aftercare:false,reminder:false},now).ok,false);
+ ok(h.setOptionalCommunications("resident",own(h).revision,a,{preparation:true,aftercare:false},now));
+ const c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ const view=h.optionalCommunications("customer-a",r.appointment.id,now);
+ assert.equal(view.preparation,"timing-content-policy-pending");assert.equal(view.aftercare,"disabled");
+ assert.deepEqual(h.optionalCommunications("resident",r.appointment.id,now),view);
+ assert.equal(h.optionalCommunications("customer-b",r.appointment.id,now),null);
+ assert.equal(h.optionalCommunications("management",r.appointment.id,now),null);
+ assert.equal(h.notificationView("customer-a",now).filter(n=>n.kind==="appointment-reminder").length,1);
+});
+test("MV-05 aftercare needs authoritative completion and is never queued by elapsed time",()=>{
+ const {booking}=reminderFixture();
+ assert.equal(optionalMessagePlan(booking,optionalDefaults).aftercare,"completion-evidence-required");
+ assert.equal(optionalMessagePlan({...booking,status:"completed"},optionalDefaults).aftercare,"timing-content-policy-pending");
+ assert.equal(optionalMessagePlan({...booking,status:"canceled"},optionalDefaults).aftercare,"appointment-ineligible");
+});
+test("MV-06 obsolete reminders are suppressed without deleting history and cannot revive",()=>{
+ const {booking,notice,queue,key,identity}=reminderFixture(),due=notice.dueAt;
+ for(const bookings of [[],[{...booking,status:"canceled"}],[{...booking,status:"expired"}],[{...booking,customerId:"other"}],[{...booking,slot:{start:session.start,end:"2030-01-07T23:30:00.000Z"}}]]){
+  assert.equal(simulateNoticeDelivery(queue,key,1,due,identity,"deliver",bookings).reason,"NOTIFICATION_OBSOLETE");
+  const suppressed=revalidateScheduledNotices(queue,bookings,due);
+  assert.equal(suppressed.length,1);assert.equal(suppressed[0].state,"suppressed");assert.equal(suppressed[0].suppression,"appointment-obsolete");
+  assert.deepEqual(suppressed[0].notice,notice);assert.deepEqual(revalidateScheduledNotices(suppressed,[booking],due),suppressed);
+  assert.equal(simulateNoticeDelivery(suppressed,key,1,due,identity,"deliver",[booking]).reason,"NOTIFICATION_SUPPRESSED");
+ }
+ assert.equal(revalidateScheduledNotices(queue,[booking],session.start)[0].suppression,"appointment-started");
+ assert.equal(queue[0].state,"pending");
+});
+test("MV-06 deactivated artist blocks reminder delivery but preserves confirmed appointment and review intents do not cancel it",()=>{
+ const f=reminderFixture(),{booking,queue,key,notice}=f;
+ ok(f.h.deactivate("management",own(f.h).revision,a,now));
+ assert.equal(simulateNoticeDelivery(queue,key,1,notice.dueAt,f.directory.snapshot(),"deliver",[booking]).reason,"ARTIST_INACTIVE");
+ assert.equal(revalidateScheduledNotices(queue,[booking],notice.dueAt)[0].state,"pending");
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ ok(h.appointmentChange("customer-a",own(h).revision,r.appointment.id,"cancel",now));
+ assert.equal(h.notificationView("customer-a",now).find(n=>n.kind==="appointment-reminder").state,"pending");
+ assert.deepEqual(h.notificationView("customer-a",session.start),[]); // expired fictional login cannot read history
+ assert.equal(revalidateScheduledNotices(queue,[booking],session.start)[0].suppression,"appointment-started");
+});

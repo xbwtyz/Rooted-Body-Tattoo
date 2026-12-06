@@ -29,3 +29,7 @@ Last qualified exact head b26cce55eafc4dd06a930e2bb1b1f194575cafc4, Seed Checks 
 
 ## D-059 / D-060 — The Viewing Garden / The Whispering Vines
 Last qualified exact head ca276bdc7d740df21502474f034042bdac42edd0, Seed Checks 47709838521 all 22 passed. D-058 qualified. D-059 protected preview ready at same SHA; owner completed manual QA and identified UI/UX refinement need. Preview remains pinned; no new deployment authorized. D-060 owner approved MV-01–03. See ../whispering-vines.md. Six added routine cases, no tests/limits removed. Synthetic workspace outbox and disposable worker only; durable persistence, actual contact/delivery, editable copy and consent gates remain. Candidate CI pending; do not poll. No hosted changes, credentials, emails, SMS, charges, Root Audit, deployment, merge or production.
+
+
+## D-061 — The Timely Blossom
+Last qualified exact head 8a2a2737c3910ef28301c6916753de4ffbe1dd3b, Seed Checks 47713792947 all 22 passed. D-060 qualified. Owner approved MV-04–06. See ../timely-blossom.md. Eight added deterministic routine cases. Synthetic 48h reminder, optional preparation/aftercare planning, lifecycle suppression; short-notice catch-up, actual content/timing/completion, durable delivery and provider remain gated. Preview unchanged; candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.

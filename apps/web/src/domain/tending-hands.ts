@@ -11,8 +11,8 @@ import type {ResourceConfig,ResourceUse} from "./resources.ts";
 import {reservationBooking,reservationOccupancy} from "./reservations.ts";
 import {hasUnresolvedCollection} from "./payment-events.ts";
 import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
-import {requestNotices,confirmationNotices,stageNotices,notificationDefaults,isCourtesy,recipientEligible} from "./whispering-vines.ts";
-import type {Outbox,TemplateSettings} from "./whispering-vines.ts";
+import {requestNotices,appointmentNotices,stageNotices,notificationDefaults,isCourtesy,recipientEligible,revalidateScheduledNotices,optionalDefaults,isOptionalChoices,optionalMessagePlan} from "./whispering-vines.ts";
+import type {Outbox,TemplateSettings,OptionalSettings} from "./whispering-vines.ts";
 import type {SyntheticReservationLedger,Reservation} from "./reservations.ts";
 import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
 import type {ChangePolicy} from "./guest-access.ts";
@@ -66,6 +66,7 @@ export class TendingHands {
  private readonly guestWorkspaces=new Map<string,GuestWorkspace>();
  private outbox:Outbox=[];
  private templates:TemplateSettings=notificationDefaults;
+ private optionalMessages:OptionalSettings=optionalDefaults;
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
@@ -100,8 +101,10 @@ export class TendingHands {
   const stamp=this.stamp(),p=this.actor(reference,now),identity=this.directory.snapshot();
   if(!p||!same(stamp,this.stamp())||(p.kind!=="customer"&&p.kind!=="artist"))return [];
   const id=p.kind==="customer"?p.customerId:p.artistId;
-  return copy(this.outbox.filter(x=>x.notice.recipient.kind===p.kind&&x.notice.recipient.id===id&&recipientEligible(x.notice,identity)).map(x=>({
-   kind:x.notice.kind,bookingId:x.notice.bookingId,at:x.notice.at,rendered:x.rendered,state:x.state
+  const current=revalidateScheduledNotices(this.outbox,this.ledger.snapshot().reservations.map(reservationBooking),now);
+  return copy(current.filter(x=>x.notice.recipient.kind===p.kind&&x.notice.recipient.id===id&&recipientEligible(x.notice,identity)).map(x=>({
+   kind:x.notice.kind,bookingId:x.notice.bookingId,at:x.notice.at,rendered:x.rendered,state:x.state,
+   ...(x.notice.dueAt?{dueAt:x.notice.dueAt}:{}),...(x.suppression?{suppression:x.suppression}:{})
   })));
  }
  // Only a fixed synthetic courtesy choice may be edited. Required content,
@@ -120,7 +123,35 @@ export class TendingHands {
   }
   return this.finish(now);
  }
- private finish(now:string){this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};}
+ // Studio defaults and own-artist choices only. No reminder toggle, marketing,
+ // health instructions or actual delivery scheduling authorized by these fields.
+ setOptionalCommunications(reference:unknown,expected:unknown,artistId:unknown,choice:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  let input:unknown;try{input=copy(choice);}catch{return fail("INVALID_TEMPLATE");}
+  if(!isOptionalChoices(input))return fail("INVALID_TEMPLATE");
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(!p||!same(stamp,this.stamp()))return fail("DENIED");
+  if(artistId===null){
+   if(p.kind!=="management")return fail("DENIED");
+   this.optionalMessages={...this.optionalMessages,studio:input};
+  }else{
+   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!this.live(reference,artistId,now)||!same(stamp,this.stamp()))return fail("DENIED");
+   this.optionalMessages={...this.optionalMessages,artists:{...this.optionalMessages.artists,[artistId]:input}};
+  }
+  return this.finish(now);
+ }
+ optionalCommunications(reference:unknown,id:unknown,now:string){
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r)return null;
+  const authorized=this.customer(reference,r.customerId,now)||this.live(reference,r.artistId,now);
+  if(!authorized||!same(stamp,this.stamp()))return null;
+  return copy(optionalMessagePlan(reservationBooking(r),this.optionalMessages));
+ }
+ private finish(now:string){
+  if(this.outbox.some(x=>x.notice.kind==="appointment-reminder"&&x.state!=="simulated-delivered"&&x.state!=="suppressed"))
+   this.outbox=revalidateScheduledNotices(this.outbox,this.ledger.snapshot().reservations.map(reservationBooking),now);
+  this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};
+ }
  private currentOccupancy(t:TimeRecord,now:string):OccupiedInterval[]{
   return [...occupied(t),...this.ledger.snapshot().reservations.flatMap(r=>{const i=reservationOccupancy(r,now);return i?[i]:[];})];
  }
@@ -189,7 +220,7 @@ export class TendingHands {
   const result=draft.beginApproval(draft.snapshot().revision,now,ctx.p,ctx.c,{requestId:r.id,requestRevision:r.revision,offerId:handoff.offerId,acceptedPrice:handoff.acceptedPrice});
   if(!result.ok)return result;
   if(!same(stamp,this.stamp())||!this.validateCheckoutHandoff(reference,handoff,now).ok)return fail("STALE_AUTHORITY");
-  const notices=stageNotices(this.outbox,confirmationNotices(null,result.reservation),this.templates);
+  const notices=stageNotices(this.outbox,appointmentNotices(null,result.reservation),this.templates);
   if(!notices)return fail("NOTIFICATION_CONFLICT");
   this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
@@ -223,7 +254,7 @@ export class TendingHands {
   if(!result.ok)return result;
   if(!same(stamp,this.stamp())||!same(ctx,this.checkoutActor(reference,id,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
     input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
-  const notices=stageNotices(this.outbox,confirmationNotices(null,result.reservation),this.templates);
+  const notices=stageNotices(this.outbox,appointmentNotices(null,result.reservation),this.templates);
   if(!notices)return fail("NOTIFICATION_CONFLICT");
   this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
@@ -251,7 +282,7 @@ export class TendingHands {
   const draft=this.ledger.forkVerifiedFixture(event),result=draft.applyVerifiedEvent(draft.snapshot().revision,now,event.id);
   if(!result.ok)return result;
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
-  const notices=stageNotices(this.outbox,confirmationNotices(r,result.reservation),this.templates);
+  const notices=stageNotices(this.outbox,appointmentNotices(r,result.reservation),this.templates);
   if(!notices)return fail("NOTIFICATION_CONFLICT");
   this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
