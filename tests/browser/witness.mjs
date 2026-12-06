@@ -338,12 +338,15 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-welcoming-gate.png",fullPage:true});
       // VP-04–06: new synthetic request moves across the existing shared workspaces.
+      // Each identity remount must retain exactly one consultation and appointment panel.
       await page.reload();
       await page.getByRole("button",{name:"Open visitor preview"}).click();
       await page.getByLabel("Fictional session").selectOption("customer-a");
       await page.getByLabel("Sample booking link").fill("/book/sample-artist-1/fixed-session");
       await page.getByRole("button",{name:"Resolve sample booking link"}).click();
       await page.getByLabel("Visitor booking method").selectOption("approval");
+      assert.equal(await page.getByTestId("consultation-message").count(),1);
+      assert.equal(await page.getByTestId("appointment-message").count(),1);
       await page.getByRole("button",{name:"Submit sample consultation"}).click();
       assert.match(await page.getByTestId("consultation-message").innerText(),/REQUIRED_FIELD/);
       await page.getByLabel("Sample concept (required)").fill("Fictional fern");
@@ -428,6 +431,8 @@ try {
       assert.match(await page.getByTestId("appointment-message").innerText(),/Additional guest verification/);
       await page.getByRole("button",{name:"Link optional sample account"}).click();
       await page.getByLabel("Fictional session").selectOption("guest-linked");
+      assert.equal(await page.getByTestId("consultation-message").count(),1);
+      assert.equal(await page.getByTestId("appointment-message").count(),1);
       const guestBooking=page.getByTestId("visitor-appointment-"+guestId);
       assert.match(await guestBooking.innerText(),/awaiting_deposit/);
       await page.getByRole("button",{name:"Advance fictional clock 30 minutes"}).click();

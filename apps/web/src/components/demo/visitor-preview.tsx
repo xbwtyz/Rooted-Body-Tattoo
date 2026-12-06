@@ -92,7 +92,7 @@ export function VisitorPreview({store,reference,now,onAdvance,onCommit}:{store:T
     <p data-testid="visitor-message" aria-live="polite">{message}</p>
    </Surface>
   </div>
-  <ConsultationPreview key={reference} store={store} reference={reference} now={now} acceptedPrice={current?found?.price??null:null} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
-  <AppointmentPreview key={reference} store={store} reference={reference} now={now} onAdvance={onAdvance} onCommit={onCommit}/>
+  <ConsultationPreview key={"consultation-"+reference} store={store} reference={reference} now={now} acceptedPrice={current?found?.price??null:null} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
+  <AppointmentPreview key={"appointment-"+reference} store={store} reference={reference} now={now} onAdvance={onAdvance} onCommit={onCommit}/>
  </section>;
 }
