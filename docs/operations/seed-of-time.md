@@ -48,3 +48,7 @@ Received 2026-12-05 Pacific. All 25 responses received: 22 Yes, 3 Modify, 0 No. 
 4. R04 exact studio floor, deadlines, refund/no-show and price-change values not supplied. R01 remaining scheduling defaults and slug lifecycle mechanics, R02 rounding/waiver timing, R03 event race/retry/expiry details, R06–R11 applicable design questions remain open. R05 financial reporting, R07 intake/privacy, R08 calendar, R09 messaging, R10 release scope/cost, R11 environment/state/implementation authorization remain separately gated. Do not invent operational values.
 
 Independent provider-neutral time/interval work may be proposed after approval; no engine implementation authorized by recording this ballot.
+
+## Final clarification — D-022 (2026-12-05 Pacific)
+
+The original responses above are preserved as historical evidence. Owner subsequently ratified S02: Artist choice; S21: Yes; S23A: Yes; S23B: Artist configurable. All four clarification questions are closed. See [final ratification](seed-of-time-ratification.md) for operative rules and remaining implementation/policy details; the earlier OPEN/pending descriptions for these four questions are superseded. Other outstanding questions remain gated.

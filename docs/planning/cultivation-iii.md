@@ -32,3 +32,8 @@ Recommended first batch 01 planning and 02 time-contract design once approved. T
 ## Seed of Time ballot (D-021)
 
 See [owner responses](../operations/seed-of-time.md). S01/S03–S20/S22/S24–S25 accepted as recorded, except S02/S21 pending and S23 modified. Artist-optional online cancellation/rescheduling replaces universal self-service interpretation. Independent toggles and automatic vs reviewed change details remain proposed. Booking engine operations remain unapproved for implementation. Resolve affected remaining questions before dependent work; next gate is clarification of S02/S21/S23 detail and scoped authorization for Calendar Roots.
+
+
+## Final Seed of Time ratification (D-022)
+
+[Final owner ratification and Calendar Roots proposal](../operations/seed-of-time-ratification.md) closes S02/S21/S23 clarification gates. All 25 ballot items settled at product-direction level. Operation 01 requirements ratified, not an implementation or deployment authorization. Operation 02 is now proposed as a bounded provider-independent time/availability contract and test batch; await explicit approval. All remaining dependent business decisions and operations 03–10 stay separately gated.

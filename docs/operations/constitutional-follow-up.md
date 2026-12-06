@@ -57,3 +57,8 @@ Personalized shareable booking URLs and appointment-specific deep links; the pub
 ## The Seed of Time (D-021, 2026-12-05 Pacific)
 
 See [Seed of Time ballot](seed-of-time.md) for all 25 owner responses and reconciliation. 22 approved as written, three modified. S02 and S21 require explanation and ratification; S23 establishes optional per-artist online cancellation/rescheduling, with detailed behavior pending. This refines D21, R01–R04 and R06 without reopening accepted artist autonomy, guest account parity, optional customer accounts, 30-minute payment holds, studio policy floor or other constitutional requirements. S15 resolves F06/D31 deposit-scope ambiguity (artist-level amount/percentage; management-only audited appointment waiver). S13 adopts accepted estimate as percentage-deposit basis. Remaining design/implementation questions in the new record govern dependent work; no implementation or release authorization.
+
+
+## Final Seed of Time ratification (D-022)
+
+[Final ratification](seed-of-time-ratification.md) supersedes the pending S02/S21/S23 detail descriptions above. Artist choice for custom-duration instant/approval routing; failed payment retry within original hold and late-payment reconciliation; separate per-artist self-service switches and configurable automatic/review changes subject to studio policy floor. All Seed of Time ballot clarifications resolved, but remaining implementation/policy values and R05–R11 dependencies are not automatically approved. No authorization to implement or deploy.
