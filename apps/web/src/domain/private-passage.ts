@@ -24,6 +24,7 @@ const addMinutes=(now:string,n:number):string|null=>{
 export const GUEST_LINK_MINUTES=30;
 export const GUEST_SESSION_MAX_MINUTES=1440;
 type Entitlement=Readonly<{bookingId:string;scopes:readonly GuestScope[]}>;
+const isEntitlement=(v:unknown):v is Entitlement=>obj(v)&&isId(v.bookingId)&&scopes(v.scopes);
 export type PassageSeed=Readonly<{now:string;access:CustomerAccessSeed;bookings:readonly Booking[];entitlements:readonly Entitlement[];
  policy:Readonly<{sessionMinutes:number;recoveryCooldownMinutes:number}>}>;
 export type LinkRecord=Readonly<{id:string;bookingId:string;customerId:string;email:string;scopes:readonly GuestScope[];issuedAt:string;expiresAt:string;usedAt:string|null;revokedAt:string|null}>;
@@ -46,7 +47,7 @@ const ack=()=>({accepted:true as const,message:"If access is available, recovery
 const denied=():Gate=>({kind:"denied"});
 function validSeed(v:unknown):v is PassageSeed{
  if(!obj(v)||!isInstant(v.now)||!isCustomerAccessSeed(v.access)||!denseArray(v.bookings)||!v.bookings.every(isBooking)||
-  !denseArray(v.entitlements)||!v.entitlements.every(e=>obj(e)&&isId(e.bookingId)&&scopes(e.scopes))||
+  !denseArray(v.entitlements)||!v.entitlements.every(isEntitlement)||
   !obj(v.policy)||!minutes(v.policy.sessionMinutes,GUEST_SESSION_MAX_MINUTES)||
   !minutes(v.policy.recoveryCooldownMinutes,GUEST_LINK_MINUTES)||v.policy.sessionMinutes>v.access.policy.maximumGrantMinutes)return false;
  const bookings=v.bookings,access=v.access;
