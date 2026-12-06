@@ -27,3 +27,8 @@ Recommended first batch 01 planning and 02 time-contract design once approved. T
 - Define slug stability, renamed/deactivated links, service-specific routing and actual duration/price/buffer rules before implementation. Preserve R01–R04 and R06–R07; no example service names, prices or durations become studio policy.
 - Distinguish public entry links from private expiring guest appointment-management grants (operation 08). Public links are not bearer authorization credentials.
 - Witness both link types across mobile/desktop, configurable offering visibility and disabled/unknown/cross-artist cases. No actual reservation or provider connection until separately approved.
+
+
+## Seed of Time ballot (D-021)
+
+See [owner responses](../operations/seed-of-time.md). S01/S03–S20/S22/S24–S25 accepted as recorded, except S02/S21 pending and S23 modified. Artist-optional online cancellation/rescheduling replaces universal self-service interpretation. Independent toggles and automatic vs reviewed change details remain proposed. Booking engine operations remain unapproved for implementation. Resolve affected remaining questions before dependent work; next gate is clarification of S02/S21/S23 detail and scoped authorization for Calendar Roots.

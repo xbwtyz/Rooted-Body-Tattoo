@@ -52,3 +52,8 @@ These are design questions, not an additional mandatory ballot before any approv
 ## Additional owner-approved requirement (D-020, 2026-12-05 Pacific)
 
 Personalized shareable booking URLs and appointment-specific deep links; the public page adapts to the artist's own enabled predefined appointment types, customer-selected duration options/increments, pricing visibility, instant/approval modes and calendar settings. Both session models F01–F02 remain intact. No change to deposit scope, management waiver authority, studio policy floor or secure private guest links. Exact link format and lifecycle, booking mode granularity, allowable duration/pricing/buffers and other unresolved policies remain open. See [Booking Grove](../planning/cultivation-iii.md). This records product direction only; no implementation, provisioning, merge or deployment authorization.
+
+
+## The Seed of Time (D-021, 2026-12-05 Pacific)
+
+See [Seed of Time ballot](seed-of-time.md) for all 25 owner responses and reconciliation. 22 approved as written, three modified. S02 and S21 require explanation and ratification; S23 establishes optional per-artist online cancellation/rescheduling, with detailed behavior pending. This refines D21, R01–R04 and R06 without reopening accepted artist autonomy, guest account parity, optional customer accounts, 30-minute payment holds, studio policy floor or other constitutional requirements. S15 resolves F06/D31 deposit-scope ambiguity (artist-level amount/percentage; management-only audited appointment waiver). S13 adopts accepted estimate as percentage-deposit basis. Remaining design/implementation questions in the new record govern dependent work; no implementation or release authorization.
