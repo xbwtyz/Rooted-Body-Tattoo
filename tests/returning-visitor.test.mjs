@@ -155,3 +155,51 @@ test("RV-08 measured integrated engine operations, three independent synthetic s
  const result=Object.fromEntries(Object.entries(samples).map(([key,values])=>{const sorted=values.sort((a,b)=>a-b);return [key,{samples:sorted.length,minMs:sorted[0],medianMs:sorted[1],maxMs:sorted[2]}];}));
  console.log("RETURNING_ENGINE "+JSON.stringify(result));
 });
+
+test("GV-02–05 integrated approval payment failure, retry, isolation and receipt",()=>{
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+ const id=r.appointment.id,revision=own(h).revision,expires=r.appointment.holdExpiresAt;
+ assert.equal(h.paymentView("customer-b",id,now),null);
+ assert.equal(h.paymentView("resident",id,now),null);
+ assert.equal(h.paymentView("guest-checkout",id,now),null);
+ assert.equal(h.simulateDepositFailure("customer-b",revision,id,now).ok,false);
+ ok(h.simulateDepositFailure("customer-a",revision,id,now));
+ assert.equal(h.paymentView("customer-a",id,now).state,"retry-required");
+ assert.equal(h.simulateDeposit("customer-a",own(h).revision,id,now).ok,false);
+ ok(h.retrySampleDeposit("customer-a",own(h).revision,id,plus(1)));
+ assert.equal(h.retrySampleDeposit("customer-a",own(h,plus(1)).revision,id,plus(1)).ok,false);
+ assert.equal(h.paymentView("customer-a",id,plus(1)).attempt,2);
+ assert.equal(own(h,plus(1)).appointments.find(x=>x.id===id).holdExpiresAt,expires);
+ ok(h.simulateDeposit("customer-a",own(h,plus(1)).revision,id,plus(1)));
+ const p=h.paymentView("customer-a",id,plus(1));assert.equal(p.state,"paid");assert.equal(p.receipt.amount.minor,5000);
+ assert.equal(h.simulateDeposit("customer-a",own(h,plus(1)).revision,id,plus(1)).ok,false);
+ assert.ok(!JSON.stringify(p).includes("fixture-charge")&&!JSON.stringify(p).includes("fixture-event"));
+});
+test("GV-04 expired instant checkout revalidation is advisory and preserves history",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("customer-a",own(h).revision,instantPayload(h),now);ok(r);const id=r.appointment.id;
+ ok(h.simulateDepositFailure("customer-a",own(h).revision,id,now));
+ ok(h.expireCheckoutHolds(own(h).revision,plus(30)));
+ const before=own(h,plus(30));
+ assert.equal(h.retrySampleDeposit("customer-a",before.revision,id,plus(30)).ok,false);
+ assert.equal(h.sampleRestartEligibility("customer-b",id,plus(30)),null);
+ assert.equal(h.sampleRestartEligibility("customer-a",id,plus(30)).kind,"identity-policy-pending");
+ assert.deepEqual(own(h,plus(30)),before);
+});
+test("GV-06 fresh integrated timing harvest, three independent synthetic samples",()=>{
+ const samples={};
+ const measure=(key,fn)=>{const t=performance.now(),r=fn(),ms=performance.now()-t;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;};
+ for(let i=0;i<3;i++){
+  const {h}=fixture(),c=handoff(h);
+  const r=measure("checkout",()=>h.acquireApproval("customer-a",c,now));ok(r);const id=r.appointment.id;
+  ok(measure("failure",()=>h.simulateDepositFailure("customer-a",own(h).revision,id,now)));
+  ok(measure("retry",()=>h.retrySampleDeposit("customer-a",own(h).revision,id,now)));
+  ok(measure("deposit",()=>h.simulateDeposit("customer-a",own(h).revision,id,now)));
+  assert.equal(measure("receipt",()=>h.paymentView("customer-a",id,now)).state,"paid");
+  const f=fixture();visible(f);const j=f.h.acquireInstant("customer-a",own(f.h).revision,instantPayload(f.h),now);ok(j);
+  ok(f.h.simulateDepositFailure("customer-a",own(f.h).revision,j.appointment.id,now));
+  ok(f.h.expireCheckoutHolds(own(f.h).revision,plus(30)));
+  assert.equal(measure("restartAdvisory",()=>f.h.sampleRestartEligibility("customer-a",j.appointment.id,plus(30))).kind,"identity-policy-pending");
+ }
+ console.log("GOLDEN_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
+});

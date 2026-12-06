@@ -21,3 +21,7 @@ Last qualified exact head 4e2ade643c181e9daa0a7f3c3b9d8a1c28698cc4, Seed Checks 
 
 ## D-057 — The Balanced Harvest
 Last qualified exact head 105f462908a45a63841a6b0010e65b2a4a781ebd, Seed Checks 47707665271 all 22 successful. D-056 qualified. Owner approved SV-07–09. See ../balanced-harvest.md. Ten new routine deterministic cases. Policy-pending private synthetic review only; durable persistence, actual refunds, reconciliation resolution and settlement remain gated. Candidate CI pending; do not poll. Next verify exact head and propose SV-10. All existing tests and limits preserved. No actual provider, hosted changes, credentials, payments, refunds, emails, charges, Root Audit, deployment, merge or production.
+
+
+## D-058 — The Golden Vault
+Last qualified exact head b26cce55eafc4dd06a930e2bb1b1f194575cafc4, Seed Checks 47708670025 all 22 passed. D-057 qualified. Owner approved SV-10/GV-01–10. See ../golden-vault.md. Three new deterministic tests and expanded browser journey; GOLDEN_ENGINE/BROWSER pending. Existing tests, limits and gates preserved. Next verify exact head and timing; propose separately authorized protected preview update per ../../planning/protected-preview-qa.md before Messenger Vines. No actual provider, hosted changes, credentials, payments, refunds, emails, charges, Root Audit, deployment, merge or production. Do not poll CI.

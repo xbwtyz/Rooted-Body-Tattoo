@@ -391,11 +391,25 @@ try {
       const booked=page.getByTestId("visitor-appointment-visitor-request-1");
       assert.match(await booked.innerText(),/awaiting_deposit/);
       assert.match(await booked.innerText(),/Hold expires: 2030-01-01T12:30:00.000Z/);
+      const goldenTimes={};let goldenStart=performance.now();
+      await booked.getByRole("button",{name:"Simulate deposit failure"}).click();
+      goldenTimes.failureMs=performance.now()-goldenStart;
+      assert.match(await booked.innerText(),/retry-required/);
+      assert.match(await booked.innerText(),/Hold expires: 2030-01-01T12:30:00.000Z/);
+      assert.equal(await booked.getByRole("button",{name:"Simulate deposit confirmation"}).count(),0);
+      goldenStart=performance.now();
+      await booked.getByRole("button",{name:"Retry sample deposit"}).click();
+      goldenTimes.retryMs=performance.now()-goldenStart;
+      assert.match(await booked.innerText(),/Attempt: 2/);
+      assert.match(await booked.innerText(),/Hold expires: 2030-01-01T12:30:00.000Z/);
       returningStart=performance.now();
       await booked.getByRole("button",{name:"Simulate deposit confirmation"}).click();
       returningTimes.depositMs=performance.now()-returningStart;
       assert.match(await booked.innerText(),/confirmed/);
       assert.match(await booked.innerText(),/credited deposit: \$50\.00/);
+      assert.match(await booked.innerText(),/Sample deposit receipt: \$50\.00/);
+      assert.equal(await booked.getByRole("button",{name:"Simulate deposit confirmation"}).count(),0);
+      goldenTimes.depositMs=returningTimes.depositMs;
       await booked.getByRole("button",{name:"Request sample cancellation"}).click();
       assert.match(await booked.innerText(),/cancel · awaiting review/);
       returningStart=performance.now();
@@ -437,6 +451,11 @@ try {
       assert.match(await guestBooking.innerText(),/awaiting_deposit/);
       await page.getByRole("button",{name:"Advance fictional clock 30 minutes"}).click();
       assert.match(await guestBooking.innerText(),/expired/);
+      goldenStart=performance.now();
+      await guestBooking.getByRole("button",{name:"Check sample restart eligibility"}).click();
+      goldenTimes.restartAdvisoryMs=performance.now()-goldenStart;
+      assert.match(await page.getByTestId("appointment-message").innerText(),/payment-evidence-pending.*No booking created/);
+      assert.equal(await guestBooking.getByRole("button",{name:"Simulate deposit confirmation"}).count(),0);
       assert.equal(await page.getByTestId("visitor-appointment-visitor-request-1").count(),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-reserved-seed.png",fullPage:true});
@@ -469,6 +488,9 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       for(const ms of Object.values(returningTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
       console.log("RETURNING_BROWSER "+JSON.stringify({engine,profile,...returningTimes}));
+      for(const ms of Object.values(goldenTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
+      console.log("GOLDEN_BROWSER "+JSON.stringify({engine,profile,...goldenTimes}));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-golden-vault.png",fullPage:true});
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-returning-visitor.png",fullPage:true});
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
@@ -522,7 +544,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

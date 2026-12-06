@@ -10,6 +10,7 @@ import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceUse} from "./resources.ts";
 import {reservationBooking,reservationOccupancy} from "./reservations.ts";
 import {hasUnresolvedCollection} from "./payment-events.ts";
+import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
 import type {SyntheticReservationLedger,Reservation} from "./reservations.ts";
 import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
 import type {ChangePolicy} from "./guest-access.ts";
@@ -192,21 +193,59 @@ export class TendingHands {
     input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
   this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
- // Fixed synthetic provider witness only; no external payment, amount override,
- // card input, additional charge, user-supplied event or guest sensitive action.
- simulateDeposit(reference:unknown,expected:unknown,id:unknown,now:string){
+ // Owner-only synthetic payment projection. No provider IDs or private event data.
+ paymentView(reference:unknown,id:unknown,now:string){
+  const stamp=this.stamp(),snapshot=this.ledger.snapshot(),r=snapshot.reservations.find(r=>r.id===id);
+  if(!r||!this.customer(reference,r.customerId,now)||!same(stamp,this.stamp()))return null;
+  const contract=checkoutContract(r,now,snapshot.receipts);
+  return {state:contract.kind,amount:contract.kind==="payment-required"?copy(contract.amount):null,
+   receipt:privateDepositReceipt(r,snapshot.receipts),attempt:r.intent?.attempt??null};
+ }
+ // Fixed synthetic provider witness only. Callers cannot choose event fields,
+ // charge amount, provider IDs or arbitrary payment status. Guest actions gated.
+ private simulatePayment(reference:unknown,expected:unknown,id:unknown,now:string,outcome:"succeeded"|"failed"){
   const error=this.check(expected,now);if(error)return fail(error);
-  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  const stamp=this.stamp(),snapshot=this.ledger.snapshot(),r=snapshot.reservations.find(r=>r.id===id);
   if(!r)return fail("DENIED");
   const ctx=this.customer(reference,r.customerId,now),i=r.intent;
   if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
   if(!i||r.status!=="awaiting_deposit"||now>=i.holdEnd||now>=r.candidate.session.start)return fail("HOLD_INACTIVE");
+  if(hasUnresolvedCollection(r.id,snapshot.receipts))return fail("RECONCILIATION_REQUIRED");
   if(i.state!=="pending")return fail("INVALID_TRANSITION");
-  const event={id:"fixture-event-"+(this.revision+1),bookingId:r.id,intentId:i.id,attempt:i.attempt,occurredAt:now,amount:i.amount,outcome:"succeeded" as const,chargeId:"fixture-charge-"+(this.revision+1)};
+  const event={id:"fixture-event-"+(this.revision+1),bookingId:r.id,intentId:i.id,attempt:i.attempt,occurredAt:now,amount:i.amount,outcome,
+   chargeId:outcome==="succeeded"?"fixture-charge-"+(this.revision+1):null};
   const draft=this.ledger.forkVerifiedFixture(event),result=draft.applyVerifiedEvent(draft.snapshot().revision,now,event.id);
   if(!result.ok)return result;
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
   this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+ }
+ simulateDeposit(reference:unknown,expected:unknown,id:unknown,now:string){
+  return this.simulatePayment(reference,expected,id,now,"succeeded");
+ }
+ simulateDepositFailure(reference:unknown,expected:unknown,id:unknown,now:string){
+  return this.simulatePayment(reference,expected,id,now,"failed");
+ }
+ retrySampleDeposit(reference:unknown,expected:unknown,id:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r)return fail("DENIED");
+  const ctx=this.customer(reference,r.customerId,now),artist=this.time.trustedRecord(r.artistId,now);
+  if(!ctx||!artist||artist.catalog.artist.status!=="active"||!same(stamp,this.stamp()))return fail("DENIED");
+  const draft=this.ledger.fork(),result=draft.retryPayment(draft.snapshot().revision,now,ctx.p,ctx.c,id);
+  if(!result.ok)return result;
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(artist,this.time.trustedRecord(r.artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+ }
+ // Read-only revalidation on current schedule/catalog, no new booking identity.
+ sampleRestartEligibility(reference:unknown,id:unknown,now:string){
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r)return null;
+  const ctx=this.customer(reference,r.customerId,now);
+  if(!ctx||!same(stamp,this.stamp()))return null;
+  const draft=this.checkoutDraft(now);
+  if(!draft)return null;
+  const result=draft.restartEligibility(ctx.p,ctx.c,id,now);
+  return same(ctx,this.customer(reference,r.customerId,now))&&same(stamp,this.stamp())?result:null;
  }
  // Trusted simulated clock; no customer-supplied extension.
  expireCheckoutHolds(expected:unknown,now:string){

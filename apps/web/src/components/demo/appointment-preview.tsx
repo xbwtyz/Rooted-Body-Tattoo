@@ -13,15 +13,23 @@ export function AppointmentPreview({store,reference,now,onAdvance,onCommit}:{sto
  return <section aria-labelledby="appointment-heading"><h2 id="appointment-heading">Sample appointment management</h2>
   <div className="demo-grid">
    <Surface><h3>My sample appointments</h3>
-    {customer?customer.appointments.map(r=><div key={r.id} className="demo-inset" data-testid={"visitor-appointment-"+r.id}>
+    {customer?customer.appointments.map(r=>{const payment=store.paymentView(reference,r.id,now);return <div key={r.id} className="demo-inset" data-testid={"visitor-appointment-"+r.id}>
      <p>{r.id} · {r.status}</p><p>{r.session.start} — {r.session.end} (UTC)</p>
      <p>Agreed price: {money(r.finalPrice.minor)} · credited deposit: {money(r.creditedDeposit.minor)}</p>
      <p>Balance: {money(r.balance?.due.minor??0)}</p>
-     {r.holdExpiresAt&&<><p>Hold expires: {r.holdExpiresAt}</p><button type="button" onClick={()=>apply(store.simulateDeposit(reference,customer.revision,r.id,now),"Synthetic provider confirmation recorded — no actual payment.")}>Simulate deposit confirmation</button></>}
+     {payment&&<div data-testid={"sample-payment-"+r.id}><p>Sample payment: {payment.state}</p>{payment.attempt!==null&&<p>Attempt: {payment.attempt}</p>}
+      {payment.receipt&&<p>Sample deposit receipt: {money(payment.receipt.amount.minor)} · {payment.receipt.creditedAt}</p>}
+      {payment.state==="reconciliation-required"&&<p>Payment review required. No new collection is permitted.</p>}
+     </div>}
+     {r.holdExpiresAt&&<p>Hold expires: {r.holdExpiresAt}</p>}
+     {payment?.state==="payment-required"&&<><p>Sample deposit due: {money(payment.amount?.minor??0)}</p><button type="button" onClick={()=>apply(store.simulateDeposit(reference,customer.revision,r.id,now),"Synthetic provider confirmation recorded — no actual payment.")}>Simulate deposit confirmation</button><button type="button" onClick={()=>apply(store.simulateDepositFailure(reference,customer.revision,r.id,now),"Synthetic payment failure recorded. Original hold remains.")}>Simulate deposit failure</button></>}
+     {payment?.state==="retry-required"&&<button type="button" onClick={()=>apply(store.retrySampleDeposit(reference,customer.revision,r.id,now),"Synthetic retry prepared. Original hold remains.")}>Retry sample deposit</button>}
+     {r.status==="expired"&&payment?.attempt!==null&&payment&&<button type="button" onClick={()=>{const result=store.sampleRestartEligibility(reference,r.id,now);setMessage(result?"Restart review: "+result.kind+". No booking created.":"Restart review unavailable.");}}>Check sample restart eligibility</button>}
+     {(r.balance?.overpaid.minor??0)>0&&<p>Overpayment to review: {money(r.balance!.overpaid.minor)}. No refund executed.</p>}
      {r.status==="confirmed"&&<><button type="button" onClick={()=>apply(store.appointmentChange(reference,customer.revision,r.id,"cancel",now),"Cancellation review intent saved; appointment unchanged.")}>Request sample cancellation</button><button type="button" onClick={()=>apply(store.appointmentChange(reference,customer.revision,r.id,"reschedule",now),"Rescheduling review intent saved; appointment unchanged.")}>Request sample rescheduling</button></>}
      {r.priceProposals.slice(-1).filter(p=>!p.acceptedAt&&r.status==="confirmed").map(p=><div key={p.id}><p>Proposed price: {money(p.proposed.minor)}</p><button type="button" onClick={()=>apply(store.priceAction(reference,customer.revision,r.id,"accept",{id:p.id,price:p.proposed},now),"Exact price change accepted.")}>Accept visitor appointment price</button></div>)}
      {changes.filter(c=>c.bookingId===r.id).map(c=><p key={c.id}>{c.action} · awaiting review</p>)}
-    </div>):<p>Use a verified fictional account or guest recovery.</p>}
+    </div>}):<p>Use a verified fictional account or guest recovery.</p>}
     {store.visitorCanCheckout(reference,now)&&<button type="button" onClick={onAdvance}>Advance fictional clock 30 minutes</button>}
     <p>Fictional time: {now}</p>
    </Surface>
