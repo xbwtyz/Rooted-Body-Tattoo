@@ -57,3 +57,8 @@ Owner approved RB-01–RB-10 as one provider-independent request batch. See [Req
 ## Reservation Vine and Twin Paths authorization (D-026)
 
 Owner approved operations 05–06 as one synthetic batch. See [Reservation Vine](../development/reservation-vine.md). No payment processing or client-reported payment confirmation, live booking, integration, provisioning, production, merge or deployment. Payment Bud and Woven Garden remain separate gates.
+
+
+## Payment Bud policies ratified (D-027)
+
+All five P01–P05 approved. See [operative policy and proposed PB-01–PB-10 batch](../operations/payment-bud-ratification.md). Operation 07 implementation awaits separate authorization; no actual payment processing, deployment or integration. Operations 08–10 remain separately gated.

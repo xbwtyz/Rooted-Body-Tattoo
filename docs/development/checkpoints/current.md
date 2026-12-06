@@ -1,9 +1,7 @@
 # Current cultivation checkpoint
 
-Cycle III — The Booking Grove, Reservation Vine and Twin Paths (05–06). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
+Cycle III — The Booking Grove, Payment Bud policy review (07). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
 
-Last qualified head 0da0a122cfd1de0213b53e956ecdf8f0f1803147, run 47616539355: all five jobs, 154/154 Node tests, 4.589s Node suite. Prior Request Bud TypeScript failure corrected and qualified. Second Bloom protected staging unchanged; no deployment authorized.
+Last qualified head b466d34218268ef3cfbe19f424f20070def2a9e3, run 47617337346: all five jobs, 186/186 Node tests, 11.031s Node suite. Operations 01–06 ratified/qualified. Second Bloom protected staging unchanged; no deployment authorized.
 
-D-026 approved bounded synthetic reservation/lifecycle batch. See reservation-vine.md. Both booking paths converge on exclusive buffered calendar occupation, exact 30-minute hold for positive deposit requirement or confirmation for zero due, explicit expiry, detached snapshots, synchronous revision-based competition. 32 new Node tests (186 planned). Actual payments, retry/late events, rounding/waivers, DB-level atomicity, request-consumption persistence, live authentication, external providers, booking activation, merge and deployment remain gated. Existing application, CI and dependency locks unchanged.
-
-Next: verify exact head CI after owner green; propose separate Payment Bud and remaining policy decisions only after qualification. No waiting/polling.
+D-027 owner approved all five Payment Bud policy proposals P01–P05. See ../../operations/payment-bud-ratification.md for operative decisions and reconciliation. This documentation-only successor preserves the qualified application; no payment or reservation code changes. Remaining refund/cancellation/accounting, provider races, persistence and access/notification policies separately gated. Next: verify exact current head qualification and obtain explicit PB-01–PB-10 implementation authorization. No waiting/polling, external integrations, live booking, payment processing, provisioning, merge or deployment.

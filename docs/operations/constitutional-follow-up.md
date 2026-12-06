@@ -62,3 +62,8 @@ See [Seed of Time ballot](seed-of-time.md) for all 25 owner responses and reconc
 ## Final Seed of Time ratification (D-022)
 
 [Final ratification](seed-of-time-ratification.md) supersedes the pending S02/S21/S23 detail descriptions above. Artist choice for custom-duration instant/approval routing; failed payment retry within original hold and late-payment reconciliation; separate per-artist self-service switches and configurable automatic/review changes subject to studio policy floor. All Seed of Time ballot clarifications resolved, but remaining implementation/policy values and R05–R11 dependencies are not automatically approved. No authorization to implement or deploy.
+
+
+## Payment Bud ratification (D-027)
+
+[Payment Bud owner ballot](payment-bud-ratification.md) records all five Yes responses. P01–P05 refine R02–R04, D32/D33, S13/S15/S16/S20/S21 and the temporary D-026 deposit classification: nearest-cent half-up rounding; fixed deposit capped at accepted price; management-only audited waiver of unpaid deposit before confirmation; collected funds require separate refund; late payments reconciled without automatic slot reclaim; deposits credited toward final agreed price, material changes explicitly accepted. Earlier pending descriptions superseded only in these respects. No implementation, provider or launch authorization.
