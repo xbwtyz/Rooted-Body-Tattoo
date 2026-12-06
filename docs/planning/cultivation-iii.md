@@ -67,3 +67,8 @@ All five P01–P05 approved. See [operative policy and proposed PB-01–PB-10 ba
 ## Payment Bud implementation authorization (D-028)
 
 Owner authorized PB-01–PB-10 as one pure synthetic batch. See [Payment Bud](../development/payment-bud.md). No actual payment or refund execution, providers, provisioning, deployment, production, merge or live activation. Later operations separately gated.
+
+
+## Guest Passage and Woven Garden authorization (D-029)
+
+Owner approved GP-01–WG-05 as one synthetic batch. See [Guest Passage and Woven Garden](../development/woven-garden.md). No actual authentication, token generation, email, provider integration, provisioning, live booking, merge or deployment. Booking Bloom separately gated.

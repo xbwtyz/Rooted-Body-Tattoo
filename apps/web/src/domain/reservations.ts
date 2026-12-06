@@ -3,6 +3,8 @@
 import {isId,isInstant,isMoney,isCustomer,isTimeRange,isBooking,isCheckoutHold,CHECKOUT_HOLD_MINUTES} from "./contracts.ts";
 import type {Booking,CheckoutHold,DepositSetting,Money,TimeRange} from "./contracts.ts";
 import {decide} from "./authorization.ts";
+import {isResourceConfig,capacityAvailable} from "./resources.ts";
+import type {ResourceConfig,ResourceNeed,ResourceUse} from "./resources.ts";
 import {depositAmount,calculateBalance} from "./money.ts";
 import {isSyntheticPaymentEvent} from "./payment-events.ts";
 import type {PaymentIntent,PaymentReceipt,SyntheticPaymentEvent,WaiverAudit,PriceProposal,EventDisposition} from "./payment-events.ts";
@@ -26,7 +28,7 @@ export type Reservation=Readonly<{
  status:"awaiting_deposit"|"confirmed"|"expired";createdAt:string;updatedAt:string;
  selection:PreparedOffering;candidate:Candidate;acceptedPrice:Money;intake:ValidatedIntake;
  source:ReservationSource;deposit:"required"|"not-required";hold:CheckoutHold|null;
- depositBasis:DepositSetting|null;depositDue:Money;creditedDeposit:Money;finalPrice:Money;intent:PaymentIntent|null;waiver:WaiverAudit|null;priceProposals:readonly PriceProposal[];
+ resourceNeeds:readonly ResourceNeed[];depositBasis:DepositSetting|null;depositDue:Money;creditedDeposit:Money;finalPrice:Money;intent:PaymentIntent|null;waiver:WaiverAudit|null;priceProposals:readonly PriceProposal[];
 }>;
 export function reservationBalance(r:Reservation){return calculateBalance(r.finalPrice,r.creditedDeposit);}
 export type ReservationSnapshot=Readonly<{revision:number;now:string;reservations:readonly Reservation[];receipts:readonly PaymentReceipt[]}>;
@@ -53,7 +55,7 @@ function startWindow(session:TimeRange):TimeRange|null{
 function sameCandidate(a:Candidate,b:unknown):boolean{
  return obj(b)&&a.artistId===b.artistId&&a.revision===b.revision&&isTimeRange(b.session)&&isTimeRange(b.occupied)&&rangeEqual(a.session,b.session)&&rangeEqual(a.occupied,b.occupied);
 }
-type LedgerSeed=Readonly<{catalog:BookingCatalog;intakeConfigs:readonly IntakeConfig[];requests:readonly AppointmentRequest[];occupancy:readonly OccupiedInterval[];now:string;verifiedEvents?:readonly SyntheticPaymentEvent[]}>;
+type LedgerSeed=Readonly<{catalog:BookingCatalog;intakeConfigs:readonly IntakeConfig[];requests:readonly AppointmentRequest[];occupancy:readonly OccupiedInterval[];now:string;verifiedEvents?:readonly SyntheticPaymentEvent[];resources?:ResourceConfig}>;
 function validSeed(v:unknown):v is LedgerSeed{
  if(!obj(v)||!isInstant(v.now)||!isSupportedEpoch(Date.parse(v.now))||!isBookingCatalog(v.catalog)||
  !denseArray(v.intakeConfigs)||!v.intakeConfigs.every(isIntakeConfig)||!denseArray(v.requests)||!v.requests.every(isAppointmentRequest)||
@@ -61,6 +63,12 @@ function validSeed(v:unknown):v is LedgerSeed{
  const events=v.verifiedEvents;
  if(events!==undefined&&(!denseArray(events)||!events.every(isSyntheticPaymentEvent)||new Set(events.map(e=>e.id)).size!==events.length))return false;
  const artistIds=new Set(v.catalog.map(a=>a.artist.id)),now=v.now;
+ const config=v.resources;
+ if(config!==undefined){
+  if(!isResourceConfig(config))return false;
+  const ids=new Set(v.catalog.flatMap(a=>a.offerings.map(o=>o.id)));
+  if(!config.rules.every(r=>ids.has(r.offeringId)))return false;
+ }
  return new Set(v.intakeConfigs.map(c=>c.artistId)).size===v.intakeConfigs.length&&v.intakeConfigs.every(c=>artistIds.has(c.artistId))&&
  new Set(v.requests.map(r=>r.id)).size===v.requests.length&&v.requests.every(r=>artistIds.has(r.artistId)&&r.updatedAt<=now);
 }
@@ -80,6 +88,12 @@ export class SyntheticReservationLedger{
   this.seed=copy(seed);this.clock=this.seed.now;
  }
  snapshot():ReservationSnapshot{return copy({revision:this.revision,now:this.clock,reservations:this.records,receipts:this.receipts});}
+ // Internal detached transaction draft. No live repository or public mutation access.
+ fork():SyntheticReservationLedger{
+  const next=new SyntheticReservationLedger(this.seed);
+  next.records=copy(this.records);next.receipts=copy(this.receipts);next.clock=this.clock;next.revision=this.revision;
+  return next;
+ }
  private check(expected:unknown,now:unknown):string|null{
   if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock)return "INVALID_TIME";
   if(expected!==this.revision||this.revision===Number.MAX_SAFE_INTEGER)return "STALE_LEDGER";
@@ -105,6 +119,13 @@ export class SyntheticReservationLedger{
  private reserve(id:string,customerId:string,selection:PreparedOffering,candidate:Candidate,price:Money,intake:ValidatedIntake,source:ReservationSource,now:string):ReservationResult{
   const artist=this.seed.catalog.find(a=>a.artist.id===selection.artistId)?.artist;
   if(!artist)return fail("OFFERING_UNAVAILABLE");
+  const config=this.seed.resources;
+  const needs=config?.rules.find(r=>r.offeringId===selection.offeringId)?.needs??[];
+  if(config){
+   const occupied:ResourceUse[]=[];
+   for(const r of this.records){const use=reservationOccupancy(r,now);if(use)for(const n of r.resourceNeeds)occupied.push({...n,range:use.range});}
+   if(!capacityAvailable(config,needs,candidate.occupied,occupied))return fail("RESOURCE_UNAVAILABLE");
+  }
   const due=depositAmount(price,artist.deposit);
   if(!due)return fail("DEPOSIT_POLICY_PENDING");
   const deposit=due.minor>0?"required":"not-required";
@@ -116,7 +137,7 @@ export class SyntheticReservationLedger{
    if(!isCheckoutHold(hold))return fail("INVALID_HOLD");
   }
   const reservation:Reservation={id,artistId:selection.artistId,customerId,mode:selection.mode,status:hold?"awaiting_deposit":"confirmed",
-   createdAt:now,updatedAt:now,selection,candidate,acceptedPrice:{currency:"USD",minor:price.minor},intake,source,deposit,hold,depositBasis:copy(artist.deposit),depositDue:due,creditedDeposit:{currency:"USD",minor:0},finalPrice:{currency:"USD",minor:price.minor},waiver:null,priceProposals:[],
+   createdAt:now,updatedAt:now,selection,candidate,acceptedPrice:{currency:"USD",minor:price.minor},intake,source,deposit,hold,resourceNeeds:copy(needs),depositBasis:copy(artist.deposit),depositDue:due,creditedDeposit:{currency:"USD",minor:0},finalPrice:{currency:"USD",minor:price.minor},waiver:null,priceProposals:[],
    intent:hold?{id,bookingId:id,amount:due,holdStart:hold.range.start,holdEnd:hold.range.end,attempt:1,attemptStartedAt:now,attemptStarts:[now],state:"pending"}:null};
   if(!isBooking(reservationBooking(reservation)))return fail("INVALID_RESERVATION");
   this.commit([...this.expired(now).records,reservation],now);
