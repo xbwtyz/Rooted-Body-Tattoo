@@ -1,29 +1,35 @@
+import Link from "next/link";
 import { Surface } from "../components/ui/surface";
-import { Palette } from "../components/ui/palette";
 
 export default function Home() {
   return (
-    <main id="main-content" className="foundation">
-      <div className="preview-label">Development preview · 0.1.0-dev</div>
-      <header className="intro">
-        <p className="eyebrow">Rooted Body Tattoo</p>
-        <h1>Root System Foundation</h1>
-        <p className="intro-copy">A botanical design foundation for the studio website and artist experience. This is an internal preview, not the live website.</p>
-      </header>
-      <div className="foundation-grid">
-        <Surface>
-          <h2>Green palette</h2>
-          <p>Deep greens, teals and lavender. Proposed colors for review.</p>
-          <Palette />
-        </Surface>
-        <Surface>
-          <h2>Typography &amp; surfaces</h2>
-          <p className="type-sample">Organic forms. Clear intent.</p>
-          <p>Editorial headings, readable body text and spacious, responsive layouts.</p>
-          <a className="sample-link" href="#preview-note">Preview information</a>
-        </Surface>
-      </div>
-      <footer id="preview-note" className="preview-note">No appointments, payments, accounts or external services are available in this preview. Existing studio website remains unchanged.</footer>
-    </main>
+    <>
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Rooted Body Tattoo</p>
+          <h1>Art with roots.</h1>
+          <p className="intro-copy">A preview of the new studio website, where artists, portfolios and the booking experience will come together.</p>
+          <div className="hero-actions">
+            <Link className="primary-link" href="/artists">Explore artists</Link>
+            <Link className="secondary-link" href="/booking">Booking preview</Link>
+          </div>
+        </div>
+        <div className="botanical-panel" aria-hidden="true">
+          <svg viewBox="0 0 280 260" focusable="false">
+            <path d="M140 246 Q122 155 160 18 M147 189 Q74 132 37 124 M146 148 Q199 101 243 85 M151 99 Q98 57 65 45" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+            <path d="M136 182 Q46 191 37 124 Q106 115 136 182 M146 148 Q164 74 243 85 Q225 146 146 148 M151 99 Q68 109 65 45 Q133 38 151 99 M157 65 Q133 28 160 18 Q190 49 157 65" fill="currentColor" opacity=".36"/>
+            <circle cx="188" cy="171" r="62" fill="none" stroke="currentColor" opacity=".25"/>
+          </svg>
+        </div>
+      </section>
+      <section aria-labelledby="explore-heading" className="home-explore">
+        <h2 id="explore-heading">Explore the studio</h2>
+        <div className="section-grid">
+          <Surface><h3>Artists</h3><p>Individual profiles and portfolios will be available here.</p><Link href="/artists">Meet the artists</Link></Surface>
+          <Surface><h3>Gallery</h3><p>A space for approved tattoo photography.</p><Link href="/gallery">Explore gallery</Link></Surface>
+          <Surface><h3>Information</h3><p>Preparation, aftercare and frequently asked questions.</p><Link href="/information">Studio information</Link></Surface>
+        </div>
+      </section>
+    </>
   );
 }

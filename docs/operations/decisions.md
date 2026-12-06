@@ -15,7 +15,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 | D-009 | Product direction: 49-answer Seeds of Intent constitution | Owner stated; conditional details and implementation gates retained |
 | D-010 | 16-answer constitutional follow-up: booking, artist controls, payments, integrations and launch direction | Owner stated; remaining design decisions and implementation gates retained |
 | D-011 | Implement The Seedbed, The Living Soil and The Green Palette as one bounded batch; launch qualification | Approved 2026-12-05; no provisioning, subscriptions, merge or deployment |
+| D-012 | Implement First Leaves and Garden Guard as bounded batch including desktop/mobile browser witnesses | Approved 2026-12-05; no external provisioning, merge or deployment |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-011 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-012 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

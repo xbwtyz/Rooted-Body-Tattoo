@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { PageIntro } from "../../components/site/page-intro";
+import { Surface } from "../../components/ui/surface";
+
+export const metadata: Metadata = { title: "Booking" };
+export default function Booking() {
+  return (
+    <>
+      <PageIntro eyebrow="Appointments" title="Booking">The future booking experience will support artist-controlled direct booking and appointment requests.</PageIntro>
+      <section aria-label="Booking options" className="section-grid two-columns">
+        <Surface><h2>Direct booking</h2><p>Choose an available session when the artist enables instant booking.</p></Surface>
+        <Surface><h2>Appointment requests</h2><p>Submit a concept for artist review when approval is required.</p></Surface>
+      </section>
+      <aside className="notice" aria-label="Booking availability"><strong>Booking is not available in this preview.</strong><p>No appointment form, account, deposit or payment collection is connected.</p></aside>
+    </>
+  );
+}

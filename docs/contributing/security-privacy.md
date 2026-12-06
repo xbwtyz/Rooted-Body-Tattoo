@@ -8,3 +8,7 @@
 - Limit transactional email contents; use approved templates and test recipients only until live sending is separately approved.
 - Obtain owner and appropriate professional review of privacy notices, eligibility, consent, retention, deposits, cancellation and refund terms before collecting data. No claim of legal or regulatory compliance based on scaffold.
 - Incident response: restrict affected access, preserve sanitized evidence, notify owner, fix and test root cause. No silent data repair, destructive migrations or production rollbacks without authorization.
+
+## Initial implementation boundary
+
+Garden Guard is a partial security foundation: tracked-file secret heuristics, locked dependency audits, baseline response headers and same-run qualification. It does not inspect Git history, binary assets, all credential types, authentication, RLS, actual integrations or production settings. Full script CSP, transport policy and protected deployment are separately reviewed. Never claim production security from these checks alone.

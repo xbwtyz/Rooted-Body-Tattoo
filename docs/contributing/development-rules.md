@@ -23,7 +23,7 @@ Status: proposed foundation policy; owner approval pending.
 | Root Audit | Deeper adversarial, concurrency, fault recovery, payment replay and load tests | Explicit owner authorization |
 | Studio Review | Owner review of evidence, policies, UX and release readiness | Explicit gate |
 
-The initial scaffold only implements structural checks if CI is successfully installed; other tiers are plans, not active checks. Start small and expand with real risk, not Mappo's runner count. Never silently change thresholds or test scope to pass.
+Seed Checks now includes application build, types, design and HTTP checks. The Emerging Garden adds initial Garden Guard (tracked-file heuristic, dependency audits and baseline headers tested by HTTP smoke) and Canopy Witness Chromium/Firefox viewport coverage plus same-run aggregate. Root Audit and full authorization/integration/security coverage remain future work; exact-head success must be verified. Start small and expand with real risk, not Mappo's runner count. Never silently change thresholds or test scope to pass.
 
 ## Reports
 

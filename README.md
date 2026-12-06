@@ -3,7 +3,7 @@
 Independent public website, artist portal, booking system, and staff console for Rooted Body Tattoo.
 
 **Development:** 0.1.0-dev · Cultivation I — Root System Foundation  
-**Status:** ratified architecture and initial internal application preview; no live deployment.
+**Status:** ratified architecture, public route shells and internal application preview; no live deployment.
 
 ## Begin here
 
@@ -28,3 +28,7 @@ Use Node.js 22. `npm test` runs structural and design-token checks without insta
 The current public website stays live until explicit, separately approved cutover. This public repository must never contain private customer or artist records, booking exports, consent forms, secret keys, private business terms or payment details.
 
 All rights reserved unless a separate license is approved.
+
+## Emerging Garden qualification
+
+Seed Checks builds and exercises the six preview routes; Garden Guard checks dependency advisories and tracked-file credential heuristics; Canopy Witness runs locked Playwright Chromium and Firefox at desktop and two narrow viewports. Qualification requires all jobs on the exact candidate. Browser screenshots contain preview-only content. No booking, account, payment or external service is connected. See [batch scope](docs/development/emerging-garden.md).

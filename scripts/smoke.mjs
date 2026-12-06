@@ -14,16 +14,37 @@ try {
   }
   assert.ok(response, "Preview server did not become ready");
   assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.match(html, /<html[^>]*lang="en"/);
-  assert.match(html, /<h1[^>]*>Root System Foundation<\/h1>/);
-  assert.match(html, /Development preview/);
-  assert.match(html, /name="robots"[^>]*content="noindex, nofollow"/);
-  assert.match(html, /No appointments, payments, accounts or external services/);
-  assert.match(html, /id="preview-note"/);
+  const routes = [
+    ["/", "Art with roots."],
+    ["/artists", "Artists"],
+    ["/gallery", "Gallery"],
+    ["/booking", "Booking"],
+    ["/information", "Information"],
+    ["/design-preview", "Root System Foundation"],
+  ];
+  for (const [route, heading] of routes) {
+    const page = await fetch("http://127.0.0.1:" + port + route);
+    assert.equal(page.status, 200, route);
+    const html = await page.text();
+    assert.match(html, /<html[^>]*lang="en"/);
+    assert.ok(html.includes(heading), route + " missing heading");
+    assert.match(html, /name="robots"[^>]*content="noindex, nofollow"/);
+    assert.ok(html.includes("Not accepting bookings or payments"));
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(page.headers.get("x-frame-options"), "DENY");
+    assert.equal(page.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(page.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    assert.equal(page.headers.get("content-security-policy"), "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+    assert.equal(page.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.equal(page.headers.get("x-powered-by"), null);
+    if (route === "/booking") {
+      assert.ok(html.includes("Booking is not available in this preview."));
+      assert.doesNotMatch(html, /<form(?:\s|>)/i);
+    }
+  }
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (preview, metadata, disclaimer, missing route)");
+  console.log("Production HTTP smoke: passed (six routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

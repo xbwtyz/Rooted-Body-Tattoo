@@ -35,3 +35,73 @@ jobs:
         run: npm run typecheck
       - name: Production HTTP smoke
         run: npm run smoke
+  garden-guard:
+    name: Garden Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Tracked-file credential heuristics
+        run: node scripts/secret-scan.mjs
+      - name: Audit application lock (high and critical)
+        run: npm audit --audit-level=high
+      - name: Audit isolated browser tooling (high and critical)
+        run: npm --prefix tests/browser audit --audit-level=high
+  canopy-witness:
+    name: Canopy Witness (${{ matrix.browser }})
+    needs: foundation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install from committed locks
+        run: |
+          git ls-files --error-unmatch package-lock.json tests/browser/package-lock.json
+          npm ci --no-audit --no-fund
+          npm --prefix tests/browser ci --no-audit --no-fund
+      - name: Install pinned browser
+        run: node tests/browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
+      - name: Build production preview
+        run: npm run build
+      - name: Browser witnesses
+        run: node tests/browser/witness.mjs ${{ matrix.browser }}
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: canopy-${{ matrix.browser }}
+          path: test-results/${{ matrix.browser }}/
+          if-no-files-found: warn
+          retention-days: 7
+  qualify:
+    name: Emerging Garden qualification
+    if: always()
+    needs: [foundation, garden-guard, canopy-witness]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all gates
+        env:
+          FOUNDATION: ${{ needs.foundation.result }}
+          GUARD: ${{ needs.garden-guard.result }}
+          WITNESS: ${{ needs.canopy-witness.result }}
+        run: |
+          test "$FOUNDATION" = success
+          test "$GUARD" = success
+          test "$WITNESS" = success
