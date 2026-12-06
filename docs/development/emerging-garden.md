@@ -14,3 +14,7 @@ Public route shells: home, artists, gallery, booking, information. Preserve prio
 - Require exact same-run aggregate for foundation, Garden Guard, and both browser jobs. Preserve prior tests; no branch protection change or full Root Audit.
 
 Remaining: final site content, logo, photo rights, actual authentication and RLS, checkout and full security controls, production environment boundaries. No claim of production readiness.
+
+## Runner compatibility correction
+
+Run 47595672233 passed foundation and Garden Guard; browser installation failed on Ubuntu 26.04 (ubuntu-latest) before witnesses ran. Pin only Canopy Witness jobs to ubuntu-24.04, supported by the locked Playwright tooling. No tests, audit thresholds, browser versions or aggregate requirements changed. New qualification pending.
