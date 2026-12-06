@@ -34,11 +34,13 @@ test("free appointment confirms without payment even when artist has positive de
  const r=unwrap(begin(ledger({catalog:cat}),instantInput(cat)));
  assert.equal(r.acceptedPrice.minor,0);assert.equal(r.status,"confirmed");assert.equal(r.hold,null);
 });
-test("missing or excessive deposit policy blocks instead of silently waiving",()=>{
- for(const deposit of [null,{kind:"amount",amount:{currency:"USD",minor:999999}}]){
+test("missing deposit policy blocks; excessive fixed deposit caps under P02",()=>{
+ for(const deposit of [null]){
   const cat=[{...artistRecord,artist:{...artistRecord.artist,deposit}},guestRecord];
   const l=ledger({catalog:cat});assert.deepEqual(begin(l,instantInput(cat)),fail("DEPOSIT_POLICY_PENDING"));assert.equal(l.snapshot().revision,0);
  }
+ const cat=[{...artistRecord,artist:{...artistRecord.artist,deposit:{kind:"amount",amount:{currency:"USD",minor:999999}}}},guestRecord];
+ const r=unwrap(begin(ledger({catalog:cat}),instantInput(cat)));assert.equal(r.depositDue.minor,r.acceptedPrice.minor);assert.equal(r.status,"awaiting_deposit");
 });
 test("zero percent setting confirms without a hold",()=>{
  const cat=[{...artistRecord,artist:{...artistRecord.artist,deposit:{kind:"percentage",basisPoints:0}}},guestRecord];

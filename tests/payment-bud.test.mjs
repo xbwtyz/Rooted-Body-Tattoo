@@ -1,0 +1,179 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {roundMinor,depositAmount,calculateBalance} from "../apps/web/src/domain/money.ts";
+import {reservationBalance} from "../apps/web/src/domain/reservations.ts";
+import {catalog,artistRecord,guestRecord,custom,fixed,customRequest} from "./fixtures/offerings.ts";
+import {client,customer,manager,artistA,artistB,anon} from "./fixtures/studio.ts";
+import {clock,deadline,beforeDeadline,ledger,instantInput,acceptedRequest} from "./fixtures/reservations.ts";
+const usd=minor=>({currency:"USD",minor});
+const t1="2030-01-07T00:05:00.000Z",t2="2030-01-07T00:10:00.000Z",t3="2030-01-07T00:15:00.000Z",late="2030-01-07T00:32:00.000Z";
+const event=(changes={})=>({id:"event-one",bookingId:"instant-a",intentId:"instant-a",attempt:1,occurredAt:t1,amount:usd(2700),outcome:"succeeded",chargeId:"charge-one",...changes});
+const failed=(changes={})=>event({outcome:"failed",chargeId:null,...changes});
+const unwrap=r=>{assert.equal(r.ok,true,JSON.stringify(r));return r.reservation;};
+const fail=reason=>({ok:false,reason});
+const start=(events=[],changes={},input=instantInput())=>{const l=ledger({verifiedEvents:events,...changes});unwrap(l.beginInstant(0,clock,client,customer,input));return l;};
+const apply=(l,id="event-one",now=t1)=>l.applyVerifiedEvent(l.snapshot().revision,now,id);
+const disposition=l=>l.snapshot().receipts.at(-1).disposition;
+test("half-up rounding below, at and above half cent and safe overflow",()=>{
+ assert.equal(roundMinor(49n,100n),0);assert.equal(roundMinor(50n,100n),1);assert.equal(roundMinor(51n,100n),1);
+ assert.equal(roundMinor(149n,100n),1);assert.equal(roundMinor(150n,100n),2);
+ assert.equal(roundMinor(-1n,100n),null);assert.equal(roundMinor(1n,0n),null);
+ assert.equal(roundMinor(BigInt(Number.MAX_SAFE_INTEGER)*2n+1n,2n),null);
+});
+test("fixed cap, percentage, zero, missing policy and invalid currency",()=>{
+ assert.deepEqual(depositAmount(usd(100),{kind:"amount",amount:usd(200)}),usd(100));
+ assert.deepEqual(depositAmount(usd(3),{kind:"percentage",basisPoints:5000}),usd(2));
+ assert.deepEqual(depositAmount(usd(1),{kind:"percentage",basisPoints:4999}),usd(0));
+ assert.deepEqual(depositAmount(usd(0),null),usd(0));assert.equal(depositAmount(usd(1),null),null);
+ assert.equal(depositAmount({currency:"EUR",minor:1},null),null);
+ assert.deepEqual(depositAmount(usd(Number.MAX_SAFE_INTEGER),{kind:"percentage",basisPoints:10000}),usd(Number.MAX_SAFE_INTEGER));
+});
+test("reservation uses rounded zero deposit without a hold",()=>{
+ const cat=[{...artistRecord,artist:{...artistRecord.artist,deposit:{kind:"percentage",basisPoints:1}},offerings:[{...fixed,price:usd(1)}]},guestRecord];
+ const l=start([],{catalog:cat},instantInput(cat));const r=l.snapshot().reservations[0];
+ assert.equal(r.status,"confirmed");assert.equal(r.intent,null);assert.equal(r.depositDue.minor,0);
+});
+test("payment intent binds exact due and original hold",()=>{
+ const r=start().snapshot().reservations[0];
+ assert.deepEqual(r.depositDue,usd(2700));assert.deepEqual(r.intent.amount,r.depositDue);
+ assert.equal(r.intent.holdStart,clock);assert.equal(r.intent.holdEnd,deadline);assert.equal(r.intent.bookingId,r.id);
+ assert.equal(r.intent.attempt,1);assert.equal(r.creditedDeposit.minor,0);
+});
+test("only seeded verified events can enter the internal adapter",()=>{
+ const l=start();assert.deepEqual(apply(l),fail("UNVERIFIED_EVENT"));assert.deepEqual(l.applyVerifiedEvent(1,t1,event()),fail("UNVERIFIED_EVENT"));
+ assert.equal(l.snapshot().reservations[0].status,"awaiting_deposit");
+ assert.throws(()=>ledger({verifiedEvents:[event(),event()]}),/INVALID_LEDGER_SEED/);
+ assert.throws(()=>ledger({verifiedEvents:[event({amount:{currency:"EUR",minor:2700}})]}),/INVALID_LEDGER_SEED/);
+});
+test("verified matching success confirms once and credits deposit",()=>{
+ const l=start([event()]);const r=unwrap(apply(l));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"paid");
+ assert.deepEqual(r.creditedDeposit,usd(2700));assert.deepEqual(reservationBalance(r),{due:usd(15300),overpaid:usd(0)});
+ assert.equal(disposition(l),"confirmed");const snap=l.snapshot();unwrap(apply(l));assert.deepEqual(l.snapshot(),snap);
+});
+test("wrong amount, booking, intent, future time or unknown attempt denied",()=>{
+ for(const patch of [{amount:usd(2701)},{bookingId:"other"},{intentId:"other"},{occurredAt:t2},{attempt:2},{occurredAt:"2030-01-07T00:00:00.000Z"}]){
+  const l=start([event(patch)]);assert.deepEqual(apply(l),fail("EVENT_MISMATCH"));assert.equal(l.snapshot().revision,1);assert.equal(l.snapshot().receipts.length,0);
+ }
+});
+test("verified approval payment uses explicitly accepted artist quote",()=>{
+ const a=acceptedRequest(catalog,"request-a",{id:"quote-one",durationMinutes:90,session:{start:"2030-01-07T18:30:00.000Z",end:"2030-01-07T20:00:00.000Z"},price:usd(20000)});
+ const e=event({bookingId:a.id,intentId:a.id,amount:usd(3000)});
+ const l=ledger({requests:[a],verifiedEvents:[e]});
+ unwrap(l.beginApproval(0,clock,client,customer,{requestId:a.id,requestRevision:a.revision,offerId:a.offer.id,acceptedPrice:a.offer.price}));
+ const r=unwrap(apply(l));assert.equal(r.mode,"approval");assert.equal(r.status,"confirmed");assert.deepEqual(reservationBalance(r).due,usd(17000));
+});
+test("failure allows owner retry without changing deadline",()=>{
+ const l=start([failed(),event({id:"event-two",attempt:2,occurredAt:t3})]);
+ assert.equal(unwrap(apply(l)).intent.state,"failed");
+ assert.deepEqual(l.retryPayment(2,t2,manager,customer,"instant-a"),fail("DENIED"));
+ const r=unwrap(l.retryPayment(2,t2,client,customer,"instant-a"));assert.equal(r.intent.attempt,2);assert.equal(r.intent.holdEnd,deadline);
+ assert.equal(unwrap(apply(l,"event-two",t3)).status,"confirmed");
+});
+test("retry before failure and after hold expiry rejected",()=>{
+ const l=start([failed()]);assert.deepEqual(l.retryPayment(1,t1,client,customer,"instant-a"),fail("RETRY_NOT_ALLOWED"));
+ unwrap(apply(l));assert.deepEqual(l.retryPayment(2,deadline,client,customer,"instant-a"),fail("HOLD_INACTIVE"));
+});
+test("stale attempt success and contradictory success after failure reconcile",()=>{
+ for(const retry of [false,true]){
+  const l=start([failed(),event({id:"event-two",occurredAt:t3})]);unwrap(apply(l));
+  if(retry)unwrap(l.retryPayment(2,t2,client,customer,"instant-a"));
+  const r=unwrap(apply(l,"event-two",t3));assert.equal(r.status,"awaiting_deposit");assert.equal(r.creditedDeposit.minor,0);assert.equal(disposition(l),"reconcile-stale-attempt");
+ }
+});
+test("out-of-order failure cannot undo paid confirmation",()=>{
+ const l=start([event(),failed({id:"event-two",occurredAt:clock})]);unwrap(apply(l));
+ assert.equal(unwrap(apply(l,"event-two",t2)).status,"confirmed");assert.equal(disposition(l),"ignored-stale-failure");
+});
+test("duplicate charge notification never credits twice",()=>{
+ const l=start([event(),event({id:"event-two"})]);unwrap(apply(l));
+ const r=unwrap(apply(l,"event-two",t2));assert.equal(disposition(l),"duplicate-charge");assert.equal(r.creditedDeposit.minor,2700);
+});
+test("different successful charge after confirmation goes to reconciliation",()=>{
+ const l=start([event(),event({id:"event-two",chargeId:"charge-two",occurredAt:t2})]);unwrap(apply(l));
+ const r=unwrap(apply(l,"event-two",t2));assert.equal(disposition(l),"reconcile-additional");assert.equal(r.creditedDeposit.minor,2700);
+});
+test("charge identity collision across bookings denied",()=>{
+ const a=event(),b=event({id:"event-two",bookingId:"instant-b",intentId:"instant-b",occurredAt:t2});
+ const l=start([a,b]);unwrap(apply(l));
+ const input=instantInput(catalog,"instant-b",{artistId:guestRecord.artist.id,offeringId:"fixed-b",mode:"instant",durationMinutes:120});
+ unwrap(l.beginInstant(2,t1,client,customer,input));
+ assert.deepEqual(apply(l,"event-two",t2),fail("CHARGE_COLLISION"));
+});
+test("late payment at exact expiry never reclaims slot",()=>{
+ const l=start([event({occurredAt:deadline})]);const r=unwrap(apply(l,"event-one",deadline));
+ assert.equal(r.status,"expired");assert.equal(disposition(l),"reconcile-late");assert.equal(r.creditedDeposit.minor,0);
+});
+test("timely payment notification delayed past deadline is distinguished",()=>{
+ const l=start([event()]);const r=unwrap(apply(l,"event-one",late));
+ assert.equal(r.status,"expired");assert.equal(disposition(l),"reconcile-delayed");
+});
+test("delayed payment cannot reclaim reassigned appointment",()=>{
+ const l=start([event()]);const b=unwrap(l.beginInstant(1,deadline,client,customer,instantInput(catalog,"instant-b")));
+ const r=unwrap(apply(l,"event-one",late));assert.equal(r.status,"expired");assert.equal(disposition(l),"reconcile-delayed");
+ assert.equal(l.snapshot().reservations.find(x=>x.id===b.id).status,"awaiting_deposit");
+});
+test("last millisecond before deadline can confirm",()=>{
+ const l=start([event({occurredAt:beforeDeadline})]);assert.equal(unwrap(apply(l,"event-one",beforeDeadline)).status,"confirmed");
+});
+test("management waiver audited, original deposit basis retained, no collection",()=>{
+ const l=start();for(const p of [anon,client,artistA,{...manager,status:"deactivated"}])assert.deepEqual(l.waiveDeposit(1,t1,p,"Synthetic exception"),fail("DENIED"));
+ assert.deepEqual(l.waiveDeposit(1,t1,manager," "),fail("INVALID_WAIVER"));
+ const r=unwrap(l.waiveDeposit(1,t1,manager,"Synthetic exception"));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"waived");
+ assert.deepEqual(r.waiver.waivedAmount,usd(2700));assert.equal(r.waiver.accountId,manager.accountId);assert.equal(r.creditedDeposit.minor,0);
+ assert.deepEqual(reservationBalance(r).due,usd(18000));
+});
+test("waiver rejected after collection or expiry; no stale revision race",()=>{
+ const l=start([event()]);unwrap(apply(l));assert.deepEqual(l.waiveDeposit(1,t2,manager,"Synthetic"),fail("STALE_LEDGER"));
+ assert.deepEqual(l.waiveDeposit(2,t2,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+ const other=start();assert.deepEqual(other.waiveDeposit(1,deadline,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+});
+test("payment arriving after waiver requires reconciliation and no credit",()=>{
+ const l=start([event({occurredAt:t2})]);unwrap(l.waiveDeposit(1,t1,manager,"Synthetic"));
+ const r=unwrap(apply(l,"event-one",t2));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"waived");assert.equal(disposition(l),"reconcile-additional");assert.equal(r.creditedDeposit.minor,0);
+});
+test("known unresolved collection prevents waiver",()=>{
+ const l=start([failed(),event({id:"event-two",occurredAt:t2})]);unwrap(apply(l));unwrap(apply(l,"event-two",t2));
+ assert.deepEqual(l.waiveDeposit(3,t3,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+});
+test("price proposals require artist ownership and exact customer acceptance",()=>{
+ const l=start([event()]);unwrap(apply(l));
+ for(const p of [manager,artistB,client])assert.deepEqual(l.proposePrice(2,t2,p,"instant-a",{id:"price-one",price:usd(20000)}),fail("DENIED"));
+ const proposed=unwrap(l.proposePrice(2,t2,artistA,"instant-a",{id:"price-one",price:usd(20000)}));assert.equal(proposed.finalPrice.minor,18000);
+ assert.deepEqual(l.acceptPrice(3,t3,artistA,customer,"instant-a",{id:"price-one",price:usd(20000)}),fail("DENIED"));
+ assert.deepEqual(l.acceptPrice(3,t3,client,customer,"instant-a",{id:"price-one",price:usd(20001)}),fail("TERMS_MISMATCH"));
+ const r=unwrap(l.acceptPrice(3,t3,client,customer,"instant-a",{id:"price-one",price:usd(20000)}));
+ assert.equal(r.acceptedPrice.minor,18000);assert.equal(r.depositDue.minor,2700);assert.equal(r.finalPrice.minor,20000);assert.equal(reservationBalance(r).due.minor,17300);
+});
+test("replaced price proposal cannot be accepted; overpayment flagged not refunded",()=>{
+ const l=start([event()]);unwrap(apply(l));
+ unwrap(l.proposePrice(2,t2,artistA,"instant-a",{id:"price-one",price:usd(1000)}));
+ unwrap(l.proposePrice(3,t2,artistA,"instant-a",{id:"price-two",price:usd(2000)}));
+ assert.deepEqual(l.acceptPrice(4,t3,client,customer,"instant-a",{id:"price-one",price:usd(1000)}),fail("TERMS_MISMATCH"));
+ const r=unwrap(l.acceptPrice(4,t3,client,customer,"instant-a",{id:"price-two",price:usd(2000)}));
+ assert.deepEqual(reservationBalance(r),{due:usd(0),overpaid:usd(700)});assert.equal(r.creditedDeposit.minor,2700);
+});
+test("balance rejects malformed input and never becomes negative",()=>{
+ assert.equal(calculateBalance(usd(-1),usd(0)),null);assert.deepEqual(calculateBalance(usd(1),usd(2)),{due:usd(0),overpaid:usd(1)});
+});
+test("event and waiver snapshots detached, stale command cannot mutate state",()=>{
+ const l=start([event()]);const r=unwrap(apply(l));const snap=l.snapshot();r.intent.state="failed";snap.receipts[0].event.amount.minor=0;
+ assert.equal(l.snapshot().reservations[0].intent.state,"paid");assert.equal(l.snapshot().receipts[0].event.amount.minor,2700);
+ assert.deepEqual(l.applyVerifiedEvent(1,t2,"event-one"),fail("STALE_LEDGER"));
+});
+
+test("known unresolved collection stops another retry without extending hold",()=>{
+ const l=start([failed(),event({id:"event-two",occurredAt:t2})]);unwrap(apply(l));unwrap(apply(l,"event-two",t2));
+ assert.deepEqual(l.retryPayment(3,t3,client,customer,"instant-a"),fail("RECONCILIATION_REQUIRED"));
+ assert.equal(l.snapshot().reservations[0].intent.holdEnd,deadline);
+});
+test("historical attempt start times reject impossible occurrence timestamps",()=>{
+ const l=start([failed(),failed({id:"event-two",attempt:2,occurredAt:t3}),event({id:"event-three",attempt:2,occurredAt:t1})]);
+ unwrap(apply(l));unwrap(l.retryPayment(2,t2,client,customer,"instant-a"));unwrap(apply(l,"event-two",t3));
+ unwrap(l.retryPayment(4,t3,client,customer,"instant-a"));
+ assert.deepEqual(apply(l,"event-three",t3),fail("EVENT_MISMATCH"));
+ assert.deepEqual(l.snapshot().reservations[0].intent.attemptStarts,[clock,t2,t3]);
+});
+test("deposit basis snapshot preserves artist setting independently of final price",()=>{
+ const l=start([event()]);const r=unwrap(apply(l));assert.deepEqual(r.depositBasis,{kind:"percentage",basisPoints:1500});
+ assert.equal(r.depositDue.minor,2700);
+});

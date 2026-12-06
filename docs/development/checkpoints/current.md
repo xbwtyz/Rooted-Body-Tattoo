@@ -1,7 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle III — The Booking Grove, Payment Bud policy review (07). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
+Cycle III — The Booking Grove, Payment Bud (07). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
 
-Last qualified head b466d34218268ef3cfbe19f424f20070def2a9e3, run 47617337346: all five jobs, 186/186 Node tests, 11.031s Node suite. Operations 01–06 ratified/qualified. Second Bloom protected staging unchanged; no deployment authorized.
+Last qualified head 4e44c0375633bd81aaeaac6965896ae9655e728e run 47618487522, all five jobs; preceding 186/186 application baseline b466d34218268ef3cfbe19f424f20070def2a9e3 run 47617337346. Second Bloom protected staging unchanged.
 
-D-027 owner approved all five Payment Bud policy proposals P01–P05. See ../../operations/payment-bud-ratification.md for operative decisions and reconciliation. This documentation-only successor preserves the qualified application; no payment or reservation code changes. Remaining refund/cancellation/accounting, provider races, persistence and access/notification policies separately gated. Next: verify exact current head qualification and obtain explicit PB-01–PB-10 implementation authorization. No waiting/polling, external integrations, live booking, payment processing, provisioning, merge or deployment.
+D-028 approved PB-01–PB-10. See payment-bud.md. P01–P05 integrated: exact rounding/capped deposits, synthetic immutable intent, audited management waiver, verified fixture event handling, attempt retries/replay/late reconciliation and booking confirmation; accepted price proposal and balance credit. 30 new Node tests (216 planned); two previous policy-pending tests revised to enforce ratified rules. No actual payment, refunds, provider adapter, live data, activation, provisioning, merge or deployment. Single-process simulation only, future atomic DB/provider verification/reconciliation and privacy gates remain.
+
+Next: verify exact candidate CI on owner signal. Guest Passage separately proposed after qualification. No waiting/polling.

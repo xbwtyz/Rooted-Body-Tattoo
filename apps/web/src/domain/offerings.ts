@@ -3,6 +3,7 @@
 import {isId,isArtist,isMoney,isInstant,isTimeRange,publicArtist} from "./contracts.ts";
 import type {Artist,BookingMode,Money,TimeRange} from "./contracts.ts";
 import {isWholeMinute} from "./calendar-time.ts";
+import {roundMinor} from "./money.ts";
 import {isCalendarConfig,calculateAvailability,revalidateCandidate} from "./calendar.ts";
 import type {CalendarConfig,CalendarError,CalendarIssue,Candidate} from "./calendar.ts";
 
@@ -102,15 +103,13 @@ function durationAllowed(r:BookingArtistRecord,o:OfferingDefinition,minutes:numb
  if(o.kind==="defined")return minutes===o.durationMinutes;
  const d=r.calendar.customDuration;return d!==null&&minutes>=d.minimum&&minutes<=d.maximum&&(minutes-d.minimum)%d.increment===0;
 }
-// Exact integer minor units only. No invented cent-rounding or deposit policy.
-// A fraction of a cent is represented explicitly, not silently rounded or free.
+// P01: round only the final calculated estimate, half up; reject overflow.
 function estimatePrice(o:OfferingDefinition,minutes:number):PriceEstimate|null{
  if(o.kind==="defined")return {kind:"fixed",amount:money(o.price)};
  const numerator=BigInt(o.hourlyRate.minor)*BigInt(minutes);
  const denominator=BigInt(60);
- if(numerator>BigInt(Number.MAX_SAFE_INTEGER)*denominator)return null;
- if(numerator%denominator!==BigInt(0))return {kind:"rounding-pending",numeratorMinorMinutes:numerator.toString(),denominator:60};
- return {kind:"estimated",amount:{currency:"USD",minor:Number(numerator/denominator)}};
+ const minor=roundMinor(numerator,denominator);
+ return minor===null?null:{kind:"estimated",amount:{currency:"USD",minor}};
 }
 // Internal server-side result: contains price even if public pricing is hidden.
 // It is neither an accepted quote nor a booking/payment authorization.

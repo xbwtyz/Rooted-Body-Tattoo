@@ -103,12 +103,12 @@ test("hourly estimate uses exact minor units, distinct from fixed price",()=>{
  assert.deepEqual(prepared(catalog,customRequest).price,{kind:"estimated",amount:{currency:"USD",minor:13500}});
  assert.deepEqual(prepared(withOffer({...custom,hourlyRate:{currency:"USD",minor:0}}),customRequest).price,{kind:"estimated",amount:{currency:"USD",minor:0}});
 });
-test("fractional minor units remain explicit pending rounding, never silently charged",()=>{
+test("fractional minor units round half upward under P01",()=>{
  const c=withOffer({...custom,hourlyRate:{currency:"USD",minor:1}});
  const result=avail(c,customRequest);
- assert.deepEqual(result.selection.price,{kind:"rounding-pending",numeratorMinorMinutes:"90",denominator:60});
+ assert.deepEqual(result.selection.price,{kind:"estimated",amount:{currency:"USD",minor:2}});
  assert.ok(result.slots.length>0);
- assert.deepEqual(revalidateOfferingCandidate(c,customRequest,query.now,query.window,[],result.selection,result.slots[0]),failure("PRICE_ROUNDING_PENDING"));
+ assert.equal(revalidateOfferingCandidate(c,customRequest,query.now,query.window,[],result.selection,result.slots[0]).ok,true);
 });
 test("out-of-range price estimates fail closed with exact overflow checking",()=>{
  assert.deepEqual(prepareOffering(withOffer({...custom,hourlyRate:{currency:"USD",minor:Number.MAX_SAFE_INTEGER}}),customRequest),failure("PRICE_OUT_OF_RANGE"));

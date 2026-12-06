@@ -62,3 +62,8 @@ Owner approved operations 05–06 as one synthetic batch. See [Reservation Vine]
 ## Payment Bud policies ratified (D-027)
 
 All five P01–P05 approved. See [operative policy and proposed PB-01–PB-10 batch](../operations/payment-bud-ratification.md). Operation 07 implementation awaits separate authorization; no actual payment processing, deployment or integration. Operations 08–10 remain separately gated.
+
+
+## Payment Bud implementation authorization (D-028)
+
+Owner authorized PB-01–PB-10 as one pure synthetic batch. See [Payment Bud](../development/payment-bud.md). No actual payment or refund execution, providers, provisioning, deployment, production, merge or live activation. Later operations separately gated.
