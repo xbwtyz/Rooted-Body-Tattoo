@@ -1,9 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle IV — The Living Roots, Root Network Batch II (04). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1 unmerged.
+Cycle IV — The Living Roots, Root Network Batch III (04). Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
 
-Last qualified head 44b5b90e8ba7bb62d57202b0299812a21df70f8a, run 47683026369 six jobs passed, 3 foundational migrations, 28 tables, 26 rejection assertions. 259 original Node tests retained.
+Last qualified head 088d1e20a2612cc48a041a82d869dac4674bb83a, run 47684031013, six jobs passed, four migrations and transaction witness. 259 original Node tests and prior database witnesses retained.
 
-D-037 RN-04–RN-06 candidate: see ../root-network-transactions.md. Trusted checkout/expiry replay adapter, transactional revision CAS and normalized projections, active artist GiST exclusion, resource guard and capacity sweep. Migration 4 and integration witness execute only in disposable network-none GitHub CI; previous gates unchanged. No runtime credentials, hosted migrations, additional charges, deep Root Audit, deployment, merge or production. Payment/auth, dynamic catalog, external occupancy and concurrent qualification remain gated. CI pending, no polling.
+D-038 RN-07–RN-08 candidate: see ../root-network-finance.md. Fifth migration, eight financial tables plus restricted reader binding; single-command synthetic finance lifecycle, append-only evidence, atomic CAS, limited ownership RLS and restricted role tests. Separate disposable finance database, prior witnesses unchanged. No hosted migration, Stripe, real transactions, credentials, additional charges, deep Root Audit, deployment, merge or production. Candidate CI pending, no polling. Hosted auth, audited management access, runtime writer, refund execution and production security remain gated.
 
-Next: exact-head qualification on owner signal, then propose RN-07–RN-08 separately.
+Next verify exact head on owner signal, then propose RN-09–RN-10 qualification separately.
