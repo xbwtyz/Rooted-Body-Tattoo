@@ -1,15 +1,19 @@
 // LC-07–09: synthetic consultation, shared capacity and own-appointment workspace.
 // Private in-memory ports only. Never expose fixture references as authentication.
 import {isId,isInstant,isMoney,isTimeRange} from "./contracts.ts";
-import type {Money,TimeRange} from "./contracts.ts";
+import type {Money,TimeRange,Customer} from "./contracts.ts";
+import type {Principal} from "./authorization.ts";
 import {decide} from "./authorization.ts";
 import {artistQueueSummary,isAppointmentRequest,reviewRequest,issueOffer,acceptOffer,submitRequest} from "./requests.ts";
 import type {AppointmentRequest,RequestResult} from "./requests.ts";
 import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceUse} from "./resources.ts";
 import {reservationBooking,reservationOccupancy} from "./reservations.ts";
-import type {SyntheticReservationLedger} from "./reservations.ts";
-import {customerAppointmentProjection} from "./guest-access.ts";
+import type {SyntheticReservationLedger,Reservation} from "./reservations.ts";
+import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
+import type {ChangePolicy} from "./guest-access.ts";
+import {PrivatePassage} from "./private-passage.ts";
+import type {GuestProof} from "./private-passage.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,TimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
@@ -24,6 +28,9 @@ const copy=<T>(v:T):T=>structuredClone(v);
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=(reason:string)=>({ok:false as const,reason});
 type Success=Readonly<{ok:true;revision:number}>;
+type VisitorFixture=Readonly<{verifyGuest:(reference:unknown,now:string)=>string|null;claimReference:string;accountId:string;changePolicies:readonly ChangePolicy[]}>;
+type GuestWorkspace={passage:PrivatePassage;proofs:Map<string,GuestProof>;sessionReference:string|null};
+const recoveryAck=()=>({accepted:true as const,message:"If access is available, recovery instructions will be sent."});
 type Result=Success|Readonly<{ok:false;reason:string}>;
 const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0;
 function occupied(t:TimeRecord):OccupiedInterval[]{
@@ -51,12 +58,15 @@ export class TendingHands {
  private readonly time:TimeGarden;
  private readonly offeringOwners:Readonly<Record<string,string>>;
  private readonly visitorIntake:readonly IntakeConfig[];
- constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[]){
+ private readonly visitorFixture?:VisitorFixture;
+ private readonly guestWorkspaces=new Map<string,GuestWorkspace>();
+ private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
+ constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
    !isResourceConfig(resources)||!allocationsFit(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
    !requests.every(r=>r.updatedAt<=now&&offeringOwners[r.selection.offeringId]===r.artistId&&directory.snapshot().customers.some(c=>c.id===r.customerId)))throw Error("INVALID_TENDING_SEED");
   if(!denseArray(visitorIntake)||!visitorIntake.every(isIntakeConfig)||new Set(visitorIntake.map(c=>c.artistId)).size!==visitorIntake.length||!visitorIntake.every(c=>Object.values(offeringOwners).includes(c.artistId)))throw Error("INVALID_VISITOR_INTAKE_SEED");
-  this.visitorIntake=copy(visitorIntake);
+  this.visitorIntake=copy(visitorIntake);this.visitorFixture=visitorFixture;
   this.directory=directory;this.time=time;this.ledger=ledger.fork();this.requests=copy(requests);this.resources=copy(resources);this.offeringOwners=copy(offeringOwners);this.clock=now;
  }
  private stamp(){return {revision:this.revision,authority:this.directory.snapshot().revision,ledger:this.ledger.snapshot().revision};}
@@ -82,9 +92,198 @@ export class TendingHands {
  private currentOccupancy(t:TimeRecord,now:string):OccupiedInterval[]{
   return [...occupied(t),...this.ledger.snapshot().reservations.flatMap(r=>{const i=reservationOccupancy(r,now);return i?[i]:[];})];
  }
- private resourceCheck(offeringId:string,range:TimeRange){
+ private resourceUses(now:string):ResourceUse[]{
+  return this.ledger.snapshot().reservations.flatMap(r=>{
+   const interval=reservationOccupancy(r,now);return interval?r.resourceNeeds.map(n=>({...n,range:interval.range})):[];
+  });
+ }
+ private resourceCheck(offeringId:string,range:TimeRange,now=this.clock){
   const needs=this.resources.rules.find(r=>r.offeringId===offeringId)?.needs??[];
-  return capacityAvailable(this.resources,needs,range,[]);
+  return capacityAvailable(this.resources,needs,range,this.resourceUses(now));
+ }
+ // Internal artist calendar projection. Accepted ranges are never recomputed.
+ trustedCalendarAppointments(now:string){
+  return this.ledger.snapshot().reservations.flatMap(r=>reservationOccupancy(r,now)?
+   [{id:r.id,artistId:r.artistId,session:copy(r.candidate.session),occupied:copy(r.candidate.occupied)}]:[]);
+ }
+ private checkoutDraft(now:string){
+  const catalog=this.visitorCatalog(now);if(!catalog)return null;
+  const ids=new Set(catalog.map(r=>r.artist.id)),offers=new Set(catalog.flatMap(r=>r.offerings.map(o=>o.id)));
+  const occupancy:OccupiedInterval[]=catalog.flatMap(r=>{
+   const t=this.time.trustedRecord(r.artist.id,now);
+   return t?occupied(t):[];
+  });
+  return this.ledger.forkCurrent({catalog,intakeConfigs:this.visitorIntake.filter(c=>ids.has(c.artistId)),
+   requests:this.requests.filter(r=>ids.has(r.artistId)),occupancy,
+   resources:{...this.resources,rules:this.resources.rules.filter(r=>offers.has(r.offeringId))}},now);
+ }
+ private guestCustomer(reference:unknown,now:string):Customer|null{
+  if(!this.visitorFixture||!isInstant(now)||now<this.clock)return null;
+  const id=this.visitorFixture.verifyGuest(reference,now);
+  const state=this.directory.snapshot(),c=state.customers.find(c=>c.id===id);
+  if(now<state.now||!c)return null;
+  if(c.accountId!==null&&!state.accounts.some(a=>a.id===c.accountId&&a.status==="active"&&a.binding.kind==="customer"&&a.binding.customerId===c.id))return null;
+  return c;
+ }
+ visitorCanCheckout(reference:unknown,now:string){return this.actor(reference,now)?.kind==="customer"||this.guestCustomer(reference,now)?.accountId===null;}
+ visitorWorkspaceRevision(reference:unknown,now:string){return this.visitorCanCheckout(reference,now)?this.revision:null;}
+ private checkoutActor(reference:unknown,id:string,now:string){
+  const p=this.actor(reference,now);
+  if(p?.kind==="customer")return this.customer(reference,p.customerId,now);
+  const c=this.guestCustomer(reference,now);
+  if(!c||c.accountId!==null)return null;
+  const expiresAt=new Date(Date.parse(now)+30*60000).toISOString();
+  const principal:Principal={kind:"guest-booking",bookingId:id,expiresAt,revoked:false};
+  return {p:principal,c};
+ }
+ private appointmentProjection(r:Reservation,now:string){
+  const v=customerAppointmentProjection(r);
+  if(r.status==="awaiting_deposit"&&r.hold&&now>=r.hold.range.end)return {...v,status:"expired" as const,holdExpiresAt:null};
+  return v;
+ }
+ // Atomic approval checkout: no externally supplied private records or prices
+ // beyond the exact, previously accepted handoff. Commit only after final CAS.
+ acquireApproval(reference:unknown,input:unknown,now:string){
+  const stamp=this.stamp(),validated=this.validateCheckoutHandoff(reference,input,now);
+  if(!validated.ok)return validated;
+  const handoff=validated.handoff,r=this.requests.find(x=>x.id===handoff.requestId)!;
+  const ctx=this.customer(reference,r.customerId,now),draft=this.checkoutDraft(now);
+  if(!ctx||!draft||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  const result=draft.beginApproval(draft.snapshot().revision,now,ctx.p,ctx.c,{requestId:r.id,requestRevision:r.revision,offerId:handoff.offerId,acceptedPrice:handoff.acceptedPrice});
+  if(!result.ok)return result;
+  if(!same(stamp,this.stamp())||!this.validateCheckoutHandoff(reference,handoff,now).ok)return fail("STALE_AUTHORITY");
+  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+ }
+ // Instant checkout: require explicit visible price and exact advisory version,
+ // plus validated synthetic intake. Hidden-price work must use approval path.
+ acquireInstant(reference:unknown,expected:unknown,input:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const stamp=this.stamp(),id="visitor-booking-"+(this.revision+1),ctx=this.checkoutActor(reference,id,now);
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  if(!obj(input)||typeof input.artistSlug!=="string"||typeof input.offeringSlug!=="string"||!isTimeRange(input.session)||
+   !isMoney(input.acceptedPrice)||typeof input.mockReference!=="boolean")return fail("INVALID_RESERVATION");
+  const catalog=this.visitorCatalog(now);
+  if(!catalog)return fail("OFFERING_UNAVAILABLE");
+  const link=resolveBookingLink(catalog,input.artistSlug,input.offeringSlug);
+  if(link.kind!=="offering")return fail("OFFERING_UNAVAILABLE");
+  const row=catalog.find(r=>r.slug===link.page.artistSlug)!,o=row.offerings.find(o=>o.slug===link.offering.slug)!;
+  if(!row.artist.publicPricing)return fail("PRICE_NOT_PUBLIC");
+  const t=this.time.trustedRecord(row.artist.id,now),conf=this.visitorIntake.find(c=>c.artistId===row.artist.id);
+  if(!t||!conf||!same(row,t.catalog)||input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_WORKSPACE");
+  if(input.intakeRevision!==conf.revision)return fail("INVALID_INTAKE");
+  const session=input.session,selection={artistId:row.artist.id,offeringId:o.id,mode:"instant",durationMinutes:input.durationMinutes};
+  const window={start:session.start,end:new Date(Date.parse(session.start)+1).toISOString()};
+  const available=availabilityForOffering(catalog,selection,now,window,this.currentOccupancy(t,now));
+  if(!available.ok)return available;
+  const candidate=available.slots.find(c=>same(c.session,session));if(!candidate)return fail("STALE_CANDIDATE");
+  if(!this.resourceCheck(o.id,candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
+  const references=input.mockReference?[{id:"sample-reference",bookingId:id,storageKey:"references/"+id+"/sample-reference",contentType:"image/png",bytes:128}]:[];
+  const draft=this.checkoutDraft(now);if(!draft)return fail("STALE_AUTHORITY");
+  const result=draft.beginInstant(draft.snapshot().revision,now,ctx.p,ctx.c,{id,selection,previous:available.selection,candidate,acceptedPrice:input.acceptedPrice,intake:{revision:conf.revision,answers:input.answers,references}});
+  if(!result.ok)return result;
+  if(!same(stamp,this.stamp())||!same(ctx,this.checkoutActor(reference,id,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
+    input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
+  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+ }
+ // Fixed synthetic provider witness only; no external payment, amount override,
+ // card input, additional charge, user-supplied event or guest sensitive action.
+ simulateDeposit(reference:unknown,expected:unknown,id:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r)return fail("DENIED");
+  const ctx=this.customer(reference,r.customerId,now),i=r.intent;
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  if(!i||r.status!=="awaiting_deposit"||now>=i.holdEnd||now>=r.candidate.session.start)return fail("HOLD_INACTIVE");
+  if(i.state!=="pending")return fail("INVALID_TRANSITION");
+  const event={id:"fixture-event-"+(this.revision+1),bookingId:r.id,intentId:i.id,attempt:i.attempt,occurredAt:now,amount:i.amount,outcome:"succeeded" as const,chargeId:"fixture-charge-"+(this.revision+1)};
+  const draft=this.ledger.forkVerifiedFixture(event),result=draft.applyVerifiedEvent(draft.snapshot().revision,now,event.id);
+  if(!result.ok)return result;
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+ }
+ // Trusted simulated clock; no customer-supplied extension.
+ expireCheckoutHolds(expected:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const draft=this.ledger.fork(),r=draft.expire(draft.snapshot().revision,now);
+  if(!r.ok)return r;
+  this.ledger=draft;return {...this.finish(now),expired:r.expired.length};
+ }
+ // Customer change requests are intents only, never automatic cancellation,
+ // movement, forfeiture or refunds. Per-artist fixture policies are explicit.
+ appointmentChange(reference:unknown,expected:unknown,id:unknown,action:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r||!(action==="cancel"||action==="reschedule"))return fail("DENIED");
+  const ctx=this.customer(reference,r.customerId,now);
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  const policy=this.visitorFixture?.changePolicies.find(p=>p.artistId===r.artistId);
+  const intent=appointmentIntent({principal:ctx.p,customer:ctx.c},reservationBooking(r),action,policy,now);
+  if(intent!=="review-intent")return fail(intent);
+  if(this.changes.some(x=>x.bookingId===r.id&&x.action===action))return fail("DUPLICATE_INTENT");
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
+  this.changes=[...this.changes,{id:"change-"+(this.revision+1),bookingId:r.id,customerId:r.customerId,action,at:now}];
+  return this.finish(now);
+ }
+ ownChanges(reference:unknown,now:string){
+  const p=this.actor(reference,now);
+  return p?.kind==="customer"&&this.customer(reference,p.customerId,now)?copy(this.changes.filter(c=>c.customerId===p.customerId).map(({id,bookingId,action,at})=>({id,bookingId,action,at}))):[];
+ }
+ artistChanges(reference:unknown,artistId:string,now:string){
+  if(!this.live(reference,artistId,now))return [];
+  return copy(this.changes.filter(c=>this.ledger.snapshot().reservations.some(r=>r.id===c.bookingId&&r.artistId===artistId)).map(({id,bookingId,action,at})=>({id,bookingId,action,at})));
+ }
+ // Optional account linking requires the purpose-specific verified fixture claim.
+ linkGuestAccount(reference:unknown,expected:unknown,now:string){
+  const error=this.check(expected,now);if(error)return fail(error);
+  const c=this.guestCustomer(reference,now),fixture=this.visitorFixture;
+  if(!c||c.accountId!==null||!fixture)return fail("DENIED");
+  const result=this.directory.linkCustomer(this.directory.snapshot().revision,now,fixture.claimReference,c.id,fixture.accountId);
+  return result.ok?this.finish(now):result;
+ }
+ private guestWorkspace(r:Reservation,now:string):GuestWorkspace|null{
+  const existing=this.guestWorkspaces.get(r.id);if(existing)return existing;
+  const state=this.directory.snapshot(),c=state.customers.find(c=>c.id===r.customerId);
+  if(!c)return null;
+  const accounts=state.accounts.flatMap(a=>a.binding.kind==="customer"&&a.binding.customerId===c.id?[{accountId:a.id,customerId:c.id,status:a.status}]:[]);
+  const proofs=new Map<string,GuestProof>();
+  const passage=new PrivatePassage({now,access:{customers:[c],accounts,grants:[],policy:{maximumGrantMinutes:1440}},bookings:[reservationBooking(r)],
+   entitlements:[{bookingId:r.id,scopes:["view","checkout","retry","accept-price","cancel","reschedule","balance"]}],policy:{sessionMinutes:1440,recoveryCooldownMinutes:5}},
+   {verify(ref){return proofs.get(ref)??null;}},this.directory);
+  const w={passage,proofs,sessionReference:null};this.guestWorkspaces.set(r.id,w);return w;
+ }
+ // Uniform acknowledgement: no public existence, destination or link IDs.
+ requestGuestRecovery(input:unknown,now:string){
+  if(!isInstant(now)||now<this.clock||!obj(input)||!isId(input.bookingId))return recoveryAck();
+  const r=this.ledger.snapshot().reservations.find(r=>r.id===input.bookingId);
+  if(!r)return recoveryAck();
+  const w=this.guestWorkspace(r,now);if(!w)return recoveryAck();
+  const n=w.passage.snapshot().revision;
+  return w.passage.requestRecovery(n,now,input,"fixture-link-"+(n+1));
+ }
+ // This is a verified fictional mailbox simulation, not a public bearer-link API.
+ redeemGuestMailbox(reference:unknown,id:unknown,now:string){
+  const c=this.guestCustomer(reference,now),r=this.ledger.snapshot().reservations.find(r=>r.id===id),w=r?this.guestWorkspaces.get(r.id):undefined;
+  if(!c||!r||r.customerId!==c.id||!w)return fail("DENIED");
+  const state=w.passage.snapshot(),link=state.links.filter(l=>l.customerId===c.id&&l.usedAt===null&&l.revokedAt===null&&now<l.expiresAt).at(-1);
+  if(!link)return fail("DENIED");
+  const ref="verified-fixture-link-"+(state.revision+1),sessionId="fixture-session-"+(state.revision+1);
+  w.proofs.set(ref,{kind:"link",recordId:link.id,bookingId:r.id,customerId:c.id,linkId:link.id,issuedAt:link.issuedAt,expiresAt:link.expiresAt,verified:true});
+  const result=w.passage.redeem(state.revision,now,ref,sessionId);w.proofs.delete(ref);
+  if(!result.ok)return result;
+  const session=w.passage.snapshot().sessions.find(s=>s.id===sessionId)!;
+  const sessionReference="verified-fixture-session-"+result.revision;
+  w.proofs.clear();w.proofs.set(sessionReference,{kind:"session",recordId:session.id,bookingId:r.id,customerId:c.id,linkId:session.linkId,issuedAt:session.issuedAt,expiresAt:session.expiresAt,verified:true});
+  w.sessionReference=sessionReference;return {ok:true as const};
+ }
+ guestAppointment(reference:unknown,id:unknown,now:string){
+  const c=this.guestCustomer(reference,now),r=this.ledger.snapshot().reservations.find(r=>r.id===id),w=r?this.guestWorkspaces.get(r.id):undefined;
+  if(!c||!r||r.customerId!==c.id||!w?.sessionReference||w.passage.authorize(w.sessionReference,id,"view",now).kind!=="allowed")return null;
+  return this.appointmentProjection(r,now);
+ }
+ guestAction(reference:unknown,id:unknown,action:unknown,now:string){
+  const c=this.guestCustomer(reference,now),r=this.ledger.snapshot().reservations.find(r=>r.id===id),w=r?this.guestWorkspaces.get(r.id):undefined;
+  if(!c||!r||r.customerId!==c.id||!w?.sessionReference)return "denied";
+  return w.passage.authorize(w.sessionReference,id,action,now).kind;
  }
  // VP-01–03: public, read-only synthetic projections from the SAME live stores.
  // No account IDs, private intake, resource details, buffered ranges or hidden prices.
@@ -134,7 +333,7 @@ export class TendingHands {
   });
   const result=availabilityForOffering(catalog,{artistId:row.artist.id,offeringId:o.id,mode,durationMinutes},now,window,[...occupied(t),...reservations]);
   if(!result.ok)return fail(result.reason);
-  const slots=result.slots.filter(c=>this.resourceCheck(o.id,c.occupied)).map(c=>copy(c.session));
+  const slots=result.slots.filter(c=>this.resourceCheck(o.id,c.occupied,now)).map(c=>copy(c.session));
   const price=row.artist.publicPricing&&result.selection.price.kind!=="rounding-pending"?copy(result.selection.price.amount):null;
   return {ok:true,version,slots,price};
  }
@@ -178,7 +377,7 @@ export class TendingHands {
    if(!slots.ok)return fail(slots.reason);
    const candidate=slots.slots.find(s=>same(s.session,preferred));
    if(!candidate)return fail("STALE_CANDIDATE");
-   if(!this.resourceCheck(o.id,candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+   if(!this.resourceCheck(o.id,candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   }
   // Internally generated mock descriptor only: no files, user paths or storage.
   const references=input.mockReference?[{id:"sample-reference",bookingId:id,storageKey:"references/"+id+"/sample-reference",contentType:"image/png",bytes:128}]:[];
@@ -211,7 +410,7 @@ export class TendingHands {
   const window={start:o.candidate.session.start,end:new Date(Date.parse(o.candidate.session.start)+1).toISOString()};
   const checked=revalidateOfferingCandidate([t.catalog],selection,now,window,this.currentOccupancy(t,now),o.selection,o.candidate);
   if(!checked.ok)return fail(checked.reason);
-  if(!this.resourceCheck(o.selection.offeringId,checked.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  if(!this.resourceCheck(o.selection.offeringId,checked.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||
     !same(stamp,this.stamp())||version!==this.visitorVersion(t.catalog.slug,now))return fail("STALE_AUTHORITY");
   return {ok:true as const,handoff:copy({workspaceRevision:this.revision,version,requestId:r.id,requestRevision:r.revision,offerId:o.id,acceptedPrice:o.price,session:o.candidate.session,expiresAt:o.expiresAt})};
@@ -226,9 +425,9 @@ export class TendingHands {
   if(!isId(artistId))return null;
   const s=this.stamp(),ctx=this.live(reference,artistId,now);if(!ctx||!same(s,this.stamp()))return null;
   const {p,t}=ctx;
-  const requests=artistQueueSummary(p,t.catalog.artist,this.requests.filter(r=>liveRequestStatus(r,now)!=="expired")).map(q=>requestView(this.requests.find(r=>r.id===q.id)!,now));
+  const requests=artistQueueSummary(p,t.catalog.artist,this.requests.filter(r=>liveRequestStatus(r,now)!=="expired"&&!this.ledger.snapshot().reservations.some(b=>b.id===r.id))).map(q=>requestView(this.requests.find(r=>r.id===q.id)!,now));
   const appointments=this.ledger.snapshot().reservations.filter(r=>r.artistId===artistId&&decide(p,"booking.read",{kind:"booking",booking:reservationBooking(r),artist:t.catalog.artist},now)==="allow-intent").map(r=>({
-   ...customerAppointmentProjection(r),customer:{reference:r.customerId},priceProposals:copy(r.priceProposals),occupied:copy(r.candidate.occupied)
+   ...this.appointmentProjection(r,now),customer:{reference:r.customerId},priceProposals:copy(r.priceProposals),occupied:copy(r.candidate.occupied)
   }));
   return copy({revision:this.revision,requests,appointments,resources:this.resources.resources,rules:this.resources.rules.filter(r=>this.offeringOwners[r.offeringId]===artistId),offerings:t.catalog.offerings.map(o=>({id:o.id,name:o.name})),conflicts:t.conflicts});
  }
@@ -236,7 +435,7 @@ export class TendingHands {
   const s=this.stamp(),p=this.actor(reference,now);if(p?.kind!=="customer"||!this.customer(reference,p.customerId,now)||!same(s,this.stamp()))return null;
   return copy({revision:this.revision,requests:this.requests.filter(r=>r.customerId===p.customerId).map(r=>{
    const v=requestView(r,now);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
-  }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...customerAppointmentProjection(r),priceProposals:copy(r.priceProposals)}))});
+  }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...this.appointmentProjection(r,now),priceProposals:copy(r.priceProposals)}))});
  }
  managementView(reference:unknown,now:string){
   const s=this.stamp(),p=this.manager(reference,now);if(!p||!same(s,this.stamp()))return null;
@@ -248,7 +447,7 @@ export class TendingHands {
  }
  requestAction(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,action:unknown,proposal:unknown,now:string):Result{
   const error=this.check(expected,now);if(error)return fail(error);
-  const r=this.requests.find(r=>r.id===id);if(!r)return fail("DENIED");
+  const r=this.requests.find(r=>r.id===id);if(!r||this.ledger.snapshot().reservations.some(b=>b.id===r.id))return fail("DENIED");
   const stamp=this.stamp(),ctx=this.live(reference,r.artistId,now);
   if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
   const {p,t}=ctx;let result:RequestResult;
@@ -256,7 +455,7 @@ export class TendingHands {
   else if(action==="quote")result=issueOffer(r,p,[t.catalog],requestRevision,now,copy(proposal),this.currentOccupancy(t,now));
   else return fail("DENIED");
   if(!result.ok)return result;
-  if(action==="quote"&&result.request.offer&&!this.resourceCheck(result.request.offer.selection.offeringId,result.request.offer.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  if(action==="quote"&&result.request.offer&&!this.resourceCheck(result.request.offer.selection.offeringId,result.request.offer.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   const final=this.live(reference,r.artistId,now);
   if(!final||!same(stamp,this.stamp())||!same(final,ctx))return fail("STALE_AUTHORITY");
   this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
@@ -269,7 +468,7 @@ export class TendingHands {
   const result=acceptOffer(r,ctx.p,ctx.c,[t.catalog],requestRevision,now,copy(terms),this.currentOccupancy(t,now));
   if(!result.ok)return result;
   const o=result.request.offer!;
-  if(!this.resourceCheck(o.selection.offeringId,o.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  if(!this.resourceCheck(o.selection.offeringId,o.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
   this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
  }
@@ -281,7 +480,7 @@ export class TendingHands {
   const candidate={...this.resources,resources:this.resources.resources.map(r=>r.id===id?{...r,capacity}:r)};
   if(!isResourceConfig(candidate))return fail("INVALID_RESOURCE");
   // Every accepted allocation must fit concurrently. Never delete or rewrite uses.
-  if(!allocationsFit(candidate))return fail("RESOURCE_CONFLICT");
+  if(!allocationsFit({...candidate,occupied:[...candidate.occupied,...this.resourceUses(now)]}))return fail("RESOURCE_CONFLICT");
   if(!same(p,this.manager(reference,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
   this.resources=copy(candidate);return this.finish(now);
  }

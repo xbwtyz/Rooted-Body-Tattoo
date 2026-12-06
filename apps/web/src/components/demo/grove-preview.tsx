@@ -21,6 +21,7 @@ export function GrovePreview(){
  const [environment,setEnvironment]=useState(()=>{const e=createGroveEnvironment(),time=createTimePreview(e.grove);return {...e,time,tending:createTendingPreview(e.directory,time)};});
  const store=environment.grove,timeStore=environment.time;
  const [,refreshWorkspace]=useState(0);
+ const [now,setNow]=useState(groveNow);
  const [showVisitor,setShowVisitor]=useState(false);
  const [scenario,setScenario]=useState<Scenario>("anonymous");
  const [ready,setReady]=useState(false);
@@ -32,9 +33,9 @@ export function GrovePreview(){
  const [message,setMessage]=useState("Choose a fictional session to begin.");
  useEffect(()=>setReady(true),[]);
  const target=scenarios.find(s=>s.value===scenario)!;
- function load(next:Scenario,source=store){
+ function load(next:Scenario,source=store,at=now){
   const s=scenarios.find(x=>x.value===next)!;
-  const r=source.read(next,s.artistId,groveNow);
+  const r=source.read(next,s.artistId,at);
   setScenario(next);setRecord(r);setDraft(r?groveDraft(r):null);setReview(null);setReviewedEdit(null);
   const d=r?.artist.deposit;setKind(d?.kind??"none");setValue(d?String(d.kind==="amount"?d.amount.minor/100:d.basisPoints/100):"");
   setMessage(r?"Fictional artist session verified.":next==="anonymous"?"Choose a fictional session to begin.":next.startsWith("customer-")?"Fictional customer session selected.":"Artist access denied.");
@@ -45,20 +46,20 @@ export function GrovePreview(){
   const parsed=parseGroveDeposit(kind,value);
   if(!parsed.ok){setMessage("Invalid deposit. Enter a nonnegative amount or percentage up to 100%, with up to two decimals.");return;}
   const edit={...draft,deposit:parsed.setting};
-  const result=store.review(scenario,target.artistId,record.revision,edit,groveNow);
+  const result=store.review(scenario,target.artistId,record.revision,edit,now);
   if(!result.ok){setMessage("Review rejected: "+result.reason);return;}
   setReview(result.record);setReviewedEdit(edit);setMessage("Review ready. Nothing has been committed.");
  }
  function commit(){
   if(!record||!reviewedEdit||!review)return;
-  const result=store.commit(scenario,target.artistId,record.revision,reviewedEdit,groveNow);
+  const result=store.commit(scenario,target.artistId,record.revision,reviewedEdit,now);
   if(!result.ok){setReview(null);setReviewedEdit(null);setMessage("Commit rejected: "+result.reason);return;}
   load(scenario);setMessage("Sample settings committed.");
  }
  const projected=record?groveProjection(record):null;
  return <>
   <DemoNotice>All accounts and artwork are fictional. This client-only scenario tests our authorization rules; it is not a real login or a protected production route. No real uploads or live changes.</DemoNotice>
-  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGroveEnvironment(),time=createTimePreview(fresh.grove);setEnvironment({...fresh,time,tending:createTendingPreview(fresh.directory,time)});setShowVisitor(false);load("anonymous",fresh.grove);}}>Reset Grove</button></Surface></div>
+  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGroveEnvironment(),time=createTimePreview(fresh.grove);setEnvironment({...fresh,time,tending:createTendingPreview(fresh.directory,time)});setShowVisitor(false);setNow(groveNow);load("anonymous",fresh.grove,groveNow);}}>Reset Grove</button></Surface></div>
   <DemoStatus>{message}</DemoStatus>
   {record&&draft&&<>
    <div className="demo-metrics"><Metric label="Artist" value={record.artist.displayName}/><Metric label="Engagement" value={record.artist.engagement}/><Metric label="Saved revision" value={<span data-testid="grove-revision">{record.revision}</span>}/></div>
@@ -70,10 +71,10 @@ export function GrovePreview(){
     <Surface><h2>Saved public projection</h2><p data-testid="grove-public-name">{projected?.profile?.displayName??"Profile hidden"}</p>{projected?.profile&&<><p>{projected.profile.biography}</p><p data-testid="grove-public-price">{projected.profile.startingPrice?money(projected.profile.startingPrice.minor):"Price hidden"}</p></>}<p data-testid="grove-public-art">{projected?.portfolio.length??0} published artworks</p><p data-testid="grove-saved-deposit">Saved deposit: {describe(record)}</p></Surface>
     <Surface><h2 id="grove-review">Review and commit</h2>{review?<><p>Proposed revision {review.revision}. Review the proposed settings before committing.</p><dl><dt>Display name</dt><dd>{review.artist.displayName}</dd><dt>Biography</dt><dd>{review.artist.biography||"None"}</dd><dt>Profile</dt><dd>{review.artist.published?"Published":"Hidden"}</dd><dt>Pricing</dt><dd>{review.artist.publicPricing?"Visible":"Hidden"}</dd><dt>Booking mode</dt><dd>{review.artist.bookingMode}</dd><dt>Deposit</dt><dd>{describe(review)}</dd><dt>Artwork</dt><dd>{review.portfolio.map(i=>i.alt+" ("+(i.published?"published":"draft")+")").join("; ")}</dd></dl><button type="button" onClick={commit}>Commit reviewed changes</button><button type="button" onClick={()=>{setReview(null);setReviewedEdit(null);setMessage("Review discarded. Draft retained.");}}>Return to editing</button></>:<><p>Saved settings stay unchanged until a reviewed draft is committed.</p><button type="button" onClick={reviewChanges}>Review artist changes</button><button type="button" onClick={()=>load(scenario)}>Discard draft</button></>}</Surface>
    </div>
-   <TimePreview key={scenario+"-"+record.revision} store={timeStore} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
+   <TimePreview key={scenario+"-"+record.revision+"-"+now} store={timeStore} reference={scenario} artistId={target.artistId} now={now} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   </>}
-  <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
+  <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId} now={now} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   <Surface><h2>Customer journey simulation</h2><button type="button" disabled={!ready} aria-expanded={showVisitor} onClick={()=>setShowVisitor(v=>!v)}>{showVisitor?"Close visitor preview":"Open visitor preview"}</button></Surface>
-  {showVisitor&&<VisitorPreview store={environment.tending} reference={scenario} onCommit={()=>refreshWorkspace(n=>n+1)}/> }
+  {showVisitor&&<VisitorPreview store={environment.tending} reference={scenario} now={now} onAdvance={()=>{const next=new Date(Date.parse(now)+30*60000).toISOString();const revision=environment.tending.visitorWorkspaceRevision(scenario,now);if(revision!==null&&environment.tending.expireCheckoutHolds(revision,next).ok){setNow(next);load(scenario,store,next);refreshWorkspace(n=>n+1);}}} onCommit={()=>refreshWorkspace(n=>n+1)}/> }
  </>;
 }

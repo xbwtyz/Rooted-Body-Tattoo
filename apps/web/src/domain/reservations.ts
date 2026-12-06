@@ -130,6 +130,20 @@ export class SyntheticReservationLedger{
   next.records=copy(this.records);next.receipts=copy(this.receipts);next.clock=this.clock;next.revision=this.revision;
   return next;
  }
+ // Trusted synthetic transaction draft only. Current inputs are resolved by the
+ // owning workspace; never accept client-supplied catalog, records or events.
+ // Keep historical accepted records/receipts and the original ledger clock.
+ forkCurrent(inputs:Pick<LedgerSeed,"catalog"|"intakeConfigs"|"requests"|"occupancy"|"resources">,now:string):SyntheticReservationLedger{
+  if(!isInstant(now)||now<this.clock)throw Error("INVALID_TIME");
+  const next=new SyntheticReservationLedger({...this.seed,...inputs,now});
+  next.records=copy(this.records);next.receipts=copy(this.receipts);next.revision=this.revision;next.clock=this.clock;
+  return next;
+ }
+ // Same trusted fixture boundary, preserving original seed for financial events.
+ forkVerifiedFixture(event:SyntheticPaymentEvent):SyntheticReservationLedger{
+  const next=new SyntheticReservationLedger({...this.seed,verifiedEvents:[...(this.seed.verifiedEvents??[]),event]});
+  next.records=copy(this.records);next.receipts=copy(this.receipts);next.revision=this.revision;next.clock=this.clock;return next;
+ }
  private check(expected:unknown,now:unknown):string|null{
   if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock)return "INVALID_TIME";
   if(expected!==this.revision||this.revision===Number.MAX_SAFE_INTEGER)return "STALE_LEDGER";

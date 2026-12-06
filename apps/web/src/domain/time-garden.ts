@@ -57,6 +57,9 @@ function conflicts(calendar:CalendarConfig,appointments:readonly Appointment[],b
 export class TimeGarden {
  private rows:Map<string,Stored>;
  private readonly appointments:readonly Appointment[];
+ private liveAppointments:((now:string)=>readonly Appointment[])|null=null;
+ // Internal preview composition only, never a visitor mutation port.
+ bindLiveAppointments(source:(now:string)=>readonly Appointment[]){if(this.liveAppointments)throw Error("TIME_SOURCE_ALREADY_BOUND");this.liveAppointments=source;}
  private readonly grove:ArtistGrove;
  private clock:string;
  private generation=0;
@@ -74,8 +77,8 @@ export class TimeGarden {
  private catalogFor(row:Stored,profile:GroveRecord):BookingArtistRecord{
   return {...row.catalog,artist:profile.artist,revision:"time-"+row.revision+"-profile-"+profile.revision};
  }
- private snapshot(row:Stored,profile:GroveRecord):TimeRecord{
-  const catalog=this.catalogFor(row,profile),appointments=this.appointments.filter(a=>a.artistId===catalog.artist.id);
+ private snapshot(row:Stored,profile:GroveRecord,now:string):TimeRecord{
+  const catalog=this.catalogFor(row,profile),appointments=[...new Map([...this.appointments,...(this.liveAppointments?.(now)??[])].map(a=>[a.id,a])).values()].filter(a=>a.artistId===catalog.artist.id);
   return copy({revision:row.revision,profileRevision:profile.revision,catalog,busy:row.busy,appointments,conflicts:conflicts(catalog.calendar,appointments,row.busy)});
  }
  // Internal synthetic catalog port, not a visitor-facing API. Caller must
@@ -83,7 +86,7 @@ export class TimeGarden {
  trustedRecord(id:unknown,now:string):TimeRecord|null{
   if(!isId(id)||!isInstant(now)||now<this.clock)return null;
   const row=this.rows.get(id),profile=this.grove.trustedRecord(id,now);
-  return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?this.snapshot(row,profile):null;
+  return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?this.snapshot(row,profile,now):null;
  }
  // Internal read-only current catalog port; never expose its raw records to visitors.
  trustedCatalog(id:unknown,now:string):BookingArtistRecord|null{
@@ -92,7 +95,7 @@ export class TimeGarden {
   return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?copy(this.catalogFor(row,profile)):null;
  }
  read(reference:unknown,id:unknown,now:string):TimeRecord|null{
-  const c=this.resolve(reference,id,now);return c?this.snapshot(c.row,c.profile):null;
+  const c=this.resolve(reference,id,now);return c?this.snapshot(c.row,c.profile,now):null;
  }
  private wholeCatalog(own:BookingArtistRecord):BookingCatalog{
   return [...this.rows.values()].map(r=>r.catalog.artist.id===own.artist.id?own:r.catalog);
@@ -119,7 +122,7 @@ export class TimeGarden {
   }
   const catalog:BookingArtistRecord={artist:profile.artist,revision:rev,slug:input.slug,formerSlugs:input.slug===row.catalog.slug?row.catalog.formerSlugs:[...row.catalog.formerSlugs,row.catalog.slug],calendar,offerings};
   if(!isBookingCatalog(this.wholeCatalog(catalog))||!input.busy.every(b=>isOccupiedInterval({artistId:profile.artist.id,kind:"external-busy",range:b.range})))return fail("INVALID_EDIT");
-  return {ok:true,record:this.snapshot({revision:next,catalog,busy:copy(input.busy)},profile)};
+  return {ok:true,record:this.snapshot({revision:next,catalog,busy:copy(input.busy)},profile,now)};
  }
  review(reference:unknown,id:unknown,revision:unknown,profileRevision:unknown,input:unknown,now:string):Result{
   try{return this.prepare(reference,id,revision,profileRevision,copy(input),now);}catch{return fail("INVALID_EDIT");}
@@ -143,7 +146,7 @@ export class TimeGarden {
  }
  availability(reference:unknown,id:unknown,now:string,offeringId:unknown,mode:unknown,durationMinutes:unknown,window:unknown){
   const c=this.resolve(reference,id,now);if(!c)return null;
-  const r=this.snapshot(c.row,c.profile);
+  const r=this.snapshot(c.row,c.profile,now);
   return availabilityForOffering([r.catalog],{artistId:r.catalog.artist.id,offeringId,mode,durationMinutes},now,window,occupancy(r));
  }
 }

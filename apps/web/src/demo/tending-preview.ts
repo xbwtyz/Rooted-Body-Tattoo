@@ -8,7 +8,7 @@ import type {IntakeConfig} from "../domain/intake.ts";
 import type {Principal} from "../domain/authorization.ts";
 import type {TrustedIdentityDirectory} from "../domain/trusted-identity.ts";
 import type {TimeGarden} from "../domain/time-garden.ts";
-import {groveNow,sampleCustomers} from "./grove-preview.ts";
+import {groveNow,sampleCustomers,sampleGuest} from "./grove-preview.ts";
 export function createTendingPreview(directory:TrustedIdentityDirectory,time:TimeGarden){
  const records=["demo-artist-a","demo-artist-b"].map(id=>time.trustedRecord(id,groveNow)!);
  const catalog=records.map(r=>r.catalog);
@@ -36,5 +36,11 @@ export function createTendingPreview(directory:TrustedIdentityDirectory,time:Tim
   occupied:records.flatMap(r=>r.appointments.map(a=>({resourceId:"shared-chair",units:1,range:a.occupied})))};
  // New mock-only visitor fixture; original historical intake limits unchanged.
  const visitorIntake:IntakeConfig[]=intakeConfigs.map(c=>({...c,revision:"visitor-intake-v1",references:{enabled:true,required:false,maxCount:1,maxBytes:128,allowedTypes:["image/png"]}}));
- return new TendingHands(directory,time,ledger,requests,resources,offeringOwners,groveNow,visitorIntake);
+ const hands=new TendingHands(directory,time,ledger,requests,resources,offeringOwners,groveNow,visitorIntake,{
+  verifyGuest(reference,now){return reference==="guest-checkout"&&now>=groveNow&&now<"2030-01-02T12:00:00.000Z"?sampleGuest.id:null;},
+  claimReference:"guest-claim",accountId:"demo-guest-account",
+  changePolicies:catalog.map(r=>({artistId:r.artist.id,cancel:"review",reschedule:"review"}))
+ });
+ time.bindLiveAppointments(now=>hands.trustedCalendarAppointments(now));
+ return hands;
 }

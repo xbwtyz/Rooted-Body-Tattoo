@@ -13,21 +13,26 @@ export const scenarios=[
  {value:"cross-artist",label:"Resident accessing another artist",artistId:"demo-artist-b"},
  {value:"inactive",label:"Deactivated artist",artistId:"demo-artist-c"},
  {value:"customer-a",label:"Customer A — explicit acceptance",artistId:"demo-artist-a"},
- {value:"customer-b",label:"Customer B — explicit acceptance",artistId:"demo-artist-b"}
+ {value:"customer-b",label:"Customer B — explicit acceptance",artistId:"demo-artist-b"},
+ {value:"guest-checkout",label:"Fictional guest (no account)",artistId:"demo-artist-a"},
+ {value:"guest-linked",label:"Fictional guest after optional account link",artistId:"demo-artist-a"}
 ] as const;
 export type Scenario=typeof scenarios[number]["value"];
 export const sampleCustomers=[
  {id:"demo-client-a",accountId:"demo-client-account-a",email:"client-a@example.invalid"},
  {id:"demo-client-b",accountId:"demo-client-account-b",email:"client-b@example.invalid"}
 ] as const;
+export const sampleGuest={id:"demo-client-guest",accountId:null,email:"guest@example.invalid"} as const;
 export function createGroveEnvironment(){
  const artists=[...initialStudio(),{...initialStudio()[0],id:"demo-artist-c",accountId:"demo-account-c",displayName:"Sample inactive artist",status:"deactivated" as const}];
- const directory=new TrustedIdentityDirectory({now:groveNow,artists,customers:sampleCustomers,bookings:[],accounts:[
+ const directory=new TrustedIdentityDirectory({now:groveNow,artists,customers:[...sampleCustomers,sampleGuest],bookings:[],accounts:[
  ...sampleCustomers.map(c=>({id:c.accountId,subject:"subject-"+c.id,status:"active",binding:{kind:"customer",customerId:c.id}})),
  ...artists.map(a=>({id:a.accountId,subject:"subject-"+a.id,status:a.status,binding:{kind:"artist",artistId:a.id}})),
  {id:"demo-manager",subject:"subject-manager",status:"active",binding:{kind:"management"}}]},
  {verify(reference,now){
   const subjects:Record<string,string>={resident:"subject-demo-artist-a",visiting:"subject-demo-artist-b",management:"subject-manager","cross-artist":"subject-demo-artist-a",inactive:"subject-demo-artist-c","customer-a":"subject-demo-client-a","customer-b":"subject-demo-client-b"};
+  if(reference==="guest-claim")return {subject:"subject-demo-client-guest",email:sampleGuest.email,emailVerified:true,sessionId:"fixture-guest-claim",issuedAt:groveNow,expiresAt:"2030-01-02T12:00:00.000Z",purpose:"customer-claim",targetId:sampleGuest.id};
+  subjects["guest-linked"]="subject-demo-client-guest";
   if(!Object.hasOwn(subjects,reference))return null;
   return {subject:subjects[reference],email:"fixture@example.invalid",emailVerified:true,sessionId:"fixture-"+reference,
    issuedAt:groveNow,expiresAt:"2030-01-02T12:00:00.000Z",purpose:"session",targetId:null};

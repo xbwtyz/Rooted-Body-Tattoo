@@ -3,9 +3,9 @@ import {useState} from "react";
 import type {TendingHands} from "../../domain/tending-hands.ts";
 import type {TimeRange} from "../../domain/contracts.ts";
 import type {PublicOffering} from "../../domain/offerings.ts";
-import {groveNow} from "../../demo/grove-preview.ts";
 import {Surface} from "../ui/surface";
 import {ConsultationPreview} from "./consultation-preview";
+import {AppointmentPreview} from "./appointment-preview";
 type Found=Extract<ReturnType<TendingHands["visitorAvailability"]>,{ok:true}>;
 const money=(minor:number)=>"$"+(minor/100).toFixed(2);
 const duration=(o:PublicOffering)=>o.duration.kind==="defined"?o.duration.minutes:o.duration.minimum;
@@ -16,14 +16,14 @@ function windowFor(date:string):TimeRange|null{
  if(!Number.isFinite(epoch)||new Date(epoch).toISOString()!==start)return null;
  const end=new Date(epoch+86400000).toISOString();return {start,end};
 }
-export function VisitorPreview({store,reference,onCommit}:{store:TendingHands;reference:string;onCommit:()=>void}){
+export function VisitorPreview({store,reference,now,onAdvance,onCommit}:{store:TendingHands;reference:string;now:string;onAdvance:()=>void;onCommit:()=>void}){
  const [artist,setArtist]=useState(""),[service,setService]=useState("");
  const [link,setLink]=useState(""),[mode,setMode]=useState("instant"),[minutes,setMinutes]=useState("60");
  const [day,setDay]=useState("2030-01-07"),[found,setFound]=useState<Found|null>(null),[selected,setSelected]=useState("");
  const [message,setMessage]=useState("Choose a published artist and service.");
- const directory=store.visitorDirectory(groveNow),page=directory.find(p=>p.artistSlug===artist);
+ const directory=store.visitorDirectory(now),page=directory.find(p=>p.artistSlug===artist);
  const offering=page?.offerings.find(o=>o.slug===service);
- const current=found!==null&&found.version===store.visitorVersion(artist,groveNow);
+ const current=found!==null&&found.version===store.visitorVersion(artist,now);
  const actualMode=offering&&offering.bookingMode!=="both"?offering.bookingMode:mode;
  const actualMinutes=offering?.duration.kind==="defined"?offering.duration.minutes:Number(minutes);
  function clear(){setFound(null);setSelected("");setMessage("Check current availability before selecting a time.");}
@@ -34,9 +34,9 @@ export function VisitorPreview({store,reference,onCommit}:{store:TendingHands;re
   if(parts.length<3||parts.length>4||parts[0]!==""||parts[1]!=="book"){
    setMessage("Booking link unavailable.");return;
   }
-  let result=store.visitorLink(parts[2],parts[3],groveNow);
+  let result=store.visitorLink(parts[2],parts[3],now);
   if(result.kind==="redirect"){
-   const redirected=result.path.split("/");result=store.visitorLink(redirected[2],redirected[3],groveNow);
+   const redirected=result.path.split("/");result=store.visitorLink(redirected[2],redirected[3],now);
   }
   if(result.kind==="artist"||result.kind==="offering"){
    selectArtist(result.page.artistSlug);
@@ -49,14 +49,14 @@ export function VisitorPreview({store,reference,onCommit}:{store:TendingHands;re
  function search(){
   const window=windowFor(day);
   if(!window||!offering){setMessage("Choose a valid service and day.");return;}
-  const result=store.visitorAvailability(artist,service,actualMode,actualMinutes,groveNow,window);
+  const result=store.visitorAvailability(artist,service,actualMode,actualMinutes,now,window);
   setSelected("");setFound(result.ok?result:null);
   setMessage(result.ok?result.slots.length+" available sample starts. No time is held.":"Availability unavailable: "+result.reason);
  }
  function check(){
   const window=windowFor(day),slot=found?.slots.find(s=>s.start===selected);
   if(!window||!found||!slot){setMessage("Choose an available time first.");return;}
-  const result=store.visitorCheck(artist,service,actualMode,actualMinutes,groveNow,window,found.version,slot);
+  const result=store.visitorCheck(artist,service,actualMode,actualMinutes,now,window,found.version,slot);
   setMessage(result.ok?"Sample time selected — no reservation created.":"Availability changed. Check current availability again.");
   if(!result.ok){setFound(null);setSelected("");}
  }
@@ -92,6 +92,7 @@ export function VisitorPreview({store,reference,onCommit}:{store:TendingHands;re
     <p data-testid="visitor-message" aria-live="polite">{message}</p>
    </Surface>
   </div>
-  <ConsultationPreview key={reference} store={store} reference={reference} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
+  <ConsultationPreview key={reference} store={store} reference={reference} now={now} acceptedPrice={current?found?.price??null:null} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
+  <AppointmentPreview store={store} reference={reference} now={now} onAdvance={onAdvance} onCommit={onCommit}/>
  </section>;
 }

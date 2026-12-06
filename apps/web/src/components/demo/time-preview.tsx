@@ -2,13 +2,12 @@
 import {useState} from "react";
 import type {TimeGarden,TimeRecord,TimeEdit} from "../../domain/time-garden.ts";
 import {timeDraft} from "../../domain/time-garden.ts";
-import {groveNow} from "../../demo/grove-preview.ts";
 import {sampleBusy,sampleWindow} from "../../demo/time-preview.ts";
 import {Surface} from "../ui/surface";
 const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const format=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
-export function TimePreview({store,reference,artistId,onCommit}:{store:TimeGarden;reference:string;artistId:string;onCommit?:()=>void}){
- const [saved,setSaved]=useState(()=>store.read(reference,artistId,groveNow));
+export function TimePreview({store,reference,artistId,now,onCommit}:{store:TimeGarden;reference:string;artistId:string;now:string;onCommit?:()=>void}){
+ const [saved,setSaved]=useState(()=>store.read(reference,artistId,now));
  const [draft,setDraft]=useState(()=>saved?timeDraft(saved):null);
  const [review,setReview]=useState<TimeRecord|null>(null);
  const [message,setMessage]=useState("Schedule and services are local fictional settings.");
@@ -21,22 +20,22 @@ export function TimePreview({store,reference,artistId,onCommit}:{store:TimeGarde
  const calendar=(patch:Partial<TimeEdit["calendar"]>)=>change({calendar:{...c,...patch}});
  const number=(v:string)=>v.trim()===""?NaN:Number(v);
  function reload(){
-  const r=store.read(reference,artistId,groveNow);setSaved(r);setDraft(r?timeDraft(r):null);setReview(null);setSlotMessage("");
+  const r=store.read(reference,artistId,now);setSaved(r);setDraft(r?timeDraft(r):null);setReview(null);setSlotMessage("");
  }
  function evaluate(commit:boolean){
   if(!saved||!draft||commit&&!review)return;
-  const r=commit?store.commit(reference,artistId,saved.revision,saved.profileRevision,draft,groveNow):store.review(reference,artistId,saved.revision,saved.profileRevision,draft,groveNow);
+  const r=commit?store.commit(reference,artistId,saved.revision,saved.profileRevision,draft,now):store.review(reference,artistId,saved.revision,saved.profileRevision,draft,now);
   if(!r.ok){setReview(null);setMessage("Time Garden rejected: "+r.reason);return;}
   if(commit){reload();setMessage("Schedule and offering settings committed.");onCommit?.();}else{setReview(r.record);setMessage("Review ready. Existing appointments are unchanged.");}
  }
- const link=store.link(reference,artistId,groveNow);
+ const link=store.link(reference,artistId,now);
  const publicPage=link?.kind==="artist"?link.page:null;
  function sampleSlots(){
-  const current=store.read(reference,artistId,groveNow);if(!current)return;
+  const current=store.read(reference,artistId,now);if(!current)return;
   const offer=current.catalog.offerings.find(o=>o.kind==="defined");
   if(!offer||offer.kind!=="defined")return;
   const mode=(offer.bookingMode??current.catalog.artist.bookingMode)==="approval"?"approval":"instant";
-  const result=store.availability(reference,artistId,groveNow,offer.id,mode,offer.durationMinutes,sampleWindow);
+  const result=store.availability(reference,artistId,now,offer.id,mode,offer.durationMinutes,sampleWindow);
   setSlotMessage(result?.ok?result.slots.length+" available sample starts":result?.reason??"Denied");
  }
  return <section aria-labelledby="time-garden-heading">

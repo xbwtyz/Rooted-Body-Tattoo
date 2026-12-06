@@ -369,6 +369,50 @@ try {
       assert.equal(await page.getByTestId("consultation-message").getAttribute("aria-live"),"polite");
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-first-consultation.png",fullPage:true});
+      // VP-07–09: existing accepted quote from the previous witness enters checkout.
+      await ownConsultation.getByRole("button",{name:"Begin sample approval checkout"}).click();
+      const booked=page.getByTestId("visitor-appointment-visitor-request-1");
+      assert.match(await booked.innerText(),/awaiting_deposit/);
+      assert.match(await booked.innerText(),/Hold expires: 2030-01-01T12:30:00.000Z/);
+      await booked.getByRole("button",{name:"Simulate deposit confirmation"}).click();
+      assert.match(await booked.innerText(),/confirmed/);
+      assert.match(await booked.innerText(),/credited deposit: \$50\.00/);
+      await booked.getByRole("button",{name:"Request sample cancellation"}).click();
+      assert.match(await booked.innerText(),/cancel · awaiting review/);
+      await booked.getByRole("button",{name:"Request sample rescheduling"}).click();
+      assert.match(await booked.innerText(),/reschedule · awaiting review/);
+      assert.match(await booked.innerText(),/confirmed/);
+      await page.getByLabel("Fictional session").selectOption("resident");
+      await page.getByLabel("Display starting price").check();
+      await page.getByRole("button",{name:"Review artist changes"}).click();
+      await page.getByRole("button",{name:"Commit reviewed changes"}).click();
+      await page.getByLabel("Fictional session").selectOption("guest-checkout");
+      await page.getByLabel("Visitor artist").selectOption("sample-artist-1");
+      await page.getByLabel("Visitor service").selectOption("fixed-session");
+      await page.getByLabel("Visitor booking method").selectOption("instant");
+      await page.getByRole("button",{name:"Check visitor availability"}).click();
+      await page.getByLabel("Visitor available time").selectOption({index:1});
+      await page.getByLabel("Sample concept (required)").fill("Fictional guest fern");
+      await page.getByLabel("Sample placement (required)").fill("Sample wrist");
+      await page.getByLabel("Sample size (required)").fill("Sample 3 cm");
+      await page.getByRole("button",{name:"Accept exact $150.00 and begin sample checkout"}).click();
+      const guestMessage=await page.getByTestId("consultation-message").innerText();
+      const guestId=guestMessage.match(/visitor-booking-\d+/)?.[0];assert.ok(guestId);
+      await page.getByLabel("Sample appointment reference").fill(guestId);
+      await page.getByRole("button",{name:"Request sample guest recovery"}).click();
+      await page.getByRole("button",{name:"Redeem fictional mailbox link"}).click();
+      assert.match(await page.getByTestId("guest-appointment").innerText(),/awaiting_deposit/);
+      await page.getByRole("button",{name:"Check guest cancellation access"}).click();
+      assert.match(await page.getByTestId("appointment-message").innerText(),/Additional guest verification/);
+      await page.getByRole("button",{name:"Link optional sample account"}).click();
+      await page.getByLabel("Fictional session").selectOption("guest-linked");
+      const guestBooking=page.getByTestId("visitor-appointment-"+guestId);
+      assert.match(await guestBooking.innerText(),/awaiting_deposit/);
+      await page.getByRole("button",{name:"Advance fictional clock 30 minutes"}).click();
+      assert.match(await guestBooking.innerText(),/expired/);
+      assert.equal(await page.getByTestId("visitor-appointment-visitor-request-1").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-reserved-seed.png",fullPage:true});
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
       await page.getByRole("button",{name:"Add sample invitation"}).click();
@@ -421,7 +465,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
