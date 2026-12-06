@@ -4,15 +4,26 @@ Goal: establish a provider-independent booking engine with deterministic tests b
 
 | Operation | Objective | Evidence / gate |
 |---|---|---|
-| 01 — The Seed of Time | Resolve R01–R04: service routing, duration/buffer, deposit basis, holds, cancellation | Owner-approved state/policy decisions; no invented values |
+| 01 — The Seed of Time | Resolve R01–R04: service routing, duration/buffer, deposit basis, holds, cancellation; booking-link lifecycle | Owner-approved state/policy decisions; no invented values |
 | 02 — The Calendar Roots | Timezone-aware availability and intervals | Pacific DST, boundaries, overlaps and artist autonomy tests |
-| 03 — The Offering Grove | Defined and estimated session contracts | Valid durations, mode eligibility and pricing basis; no actual rates |
+| 03 — The Offering Grove | Artist-managed appointment types and custom-duration offerings; personalized booking URLs and offering deep links | Valid durations/increments, mode eligibility, pricing visibility, correct artist/offer resolution and disabled-offering tests; no actual rates |
 | 04 — The Request Bud | Approval path and intake contract | Explicit acceptance/decline, validation and authorization; synthetic only |
 | 05 — The Reservation Vine | Instant route and provisional holds | 30-minute rule, concurrency and expiry simulations |
 | 06 — The Twin Paths | Booking lifecycle and transition authority | Both paths converge without client-reported confirmation; invalid transition tests |
 | 07 — The Payment Bud | Deposit intent and event contract | Fixed/percentage rules only after approval; mock events, replay/late-event tests |
 | 08 — The Guest Passage | Optional account and secure-link grant design | Scoped expiry/revocation, no actual emails or tokens |
 | 09 — The Woven Garden | Transactional repository boundary, resource constraints and conflict tests | Synthetic atomic transactions; independent server/DB enforcement still required |
-| 10 — The Booking Bloom | Integrated booking engine QA and readiness review | Exact-head regression, adversarial cases and remaining integration gates |
+| 10 — The Booking Bloom | Integrated booking engine QA and readiness review | Exact-head regression, shareable-link journeys, adversarial cases and remaining integration gates |
 
 Recommended first batch 01 planning and 02 time-contract design once approved. Then 03–04, 05–06, 07–09, 10. Do not implement a database migration, provision Supabase, collect customer details, send emails or process Stripe payments without separate approval. The actual production concurrency, RLS and payment evidence belongs to later integration qualification.
+
+
+## D-020 — Artist-owned booking entry points (approved requirement, not implementation authorization)
+
+- Each artist has a shareable public booking URL, suitable for social profiles, messages and printed materials. Proposed route: `/book/{artist-slug}`.
+- Artists may share a direct link to a specific appointment type or offering, e.g. `/book/{artist-slug}/{offering-slug}`. Exact URL shape remains a design proposal.
+- The public booking page reflects the selected artist's current configuration: artist-defined services with names, descriptions and durations; client-selected duration with artist-configured allowable choices/increments; either or both offering types; artist-controlled pricing visibility; artist-controlled booking mode and availability. Deposit configuration remains subject to the existing artist-level scope and waiver decisions.
+- No public link grants private access, reserves a slot, locks historical pricing, bypasses disabled offerings, booking mode, availability, approval or payment rules. Server resolves and validates current published/active state and offering ownership. Unknown, unavailable, hidden or retired targets fail safely without leaking private records.
+- Define slug stability, renamed/deactivated links, service-specific routing and actual duration/price/buffer rules before implementation. Preserve R01–R04 and R06–R07; no example service names, prices or durations become studio policy.
+- Distinguish public entry links from private expiring guest appointment-management grants (operation 08). Public links are not bearer authorization credentials.
+- Witness both link types across mobile/desktop, configurable offering visibility and disabled/unknown/cross-artist cases. No actual reservation or provider connection until separately approved.

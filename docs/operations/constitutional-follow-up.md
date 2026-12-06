@@ -47,3 +47,8 @@ Owner responses received 2026-12-05 Pacific. All 16 follow-up choices answered. 
 | R11 | Approve actual framework/runtime, deployment and data environment boundaries, role/state model, and bounded implementation scope. |
 
 These are design questions, not an additional mandatory ballot before any approved independent work. Resolve the affected questions before implementing each dependent capability. Preserve privacy, accessibility, transactional integrity and payment verification.
+
+
+## Additional owner-approved requirement (D-020, 2026-12-05 Pacific)
+
+Personalized shareable booking URLs and appointment-specific deep links; the public page adapts to the artist's own enabled predefined appointment types, customer-selected duration options/increments, pricing visibility, instant/approval modes and calendar settings. Both session models F01–F02 remain intact. No change to deposit scope, management waiver authority, studio policy floor or secure private guest links. Exact link format and lifecycle, booking mode granularity, allowable duration/pricing/buffers and other unresolved policies remain open. See [Booking Grove](../planning/cultivation-iii.md). This records product direction only; no implementation, provisioning, merge or deployment authorization.
