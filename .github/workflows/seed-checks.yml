@@ -169,6 +169,19 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < tests/database/nursery-capabilities.sql
+      - name: Apply approved foundational migrations inside disposable container
+        run: |
+          set -euo pipefail
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
+          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
+          for migration in supabase/migrations/20261206000100_root_identity.sql supabase/migrations/20261206000200_root_catalog.sql supabase/migrations/20261206000300_root_booking.sql; do
+            echo "Applying $migration to disposable CI only"
+            docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < "$migration"
+          done
+      - name: Root Network foundational integrity
+        run: |
+          set -euo pipefail
+          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < tests/database/root-network-foundation.sql
       - name: Destroy disposable database
         if: always()
         run: |

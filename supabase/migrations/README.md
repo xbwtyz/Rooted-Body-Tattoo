@@ -1,3 +1,2 @@
-# Migrations
-
-No migrations yet. Require approved data contracts, row-level policy tests and a safe rollout plan before writing or applying migrations.
+# Migrations — isolated CI only
+D-036 authorizes RN-01–RN-03 schema files and execution exclusively in disposable GitHub CI PostgreSQL. Ordered versioned SQL files are explicitly enumerated in Seed Checks; no Supabase CLI push, hosted target, secrets or real records. Do not run these files against any hosted database without separate owner approval, reviewed provider compatibility, target guards and complete security/transaction qualification. Private root_private schema, no public grants, default deny RLS. Each file is a transaction; on failure discard the container, correct the candidate and replay from empty. No destructive rollback script or hosted migration history is authorized. See ../../docs/development/root-network-foundation.md.
