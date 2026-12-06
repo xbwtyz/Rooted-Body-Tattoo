@@ -1,9 +1,15 @@
-# Booking flow — draft for review
+# Booking flow — owner direction and open design
 
-Proposed journey: artist or service information → appointment request → staff review and availability confirmation → deposit if required → confirmed appointment → reminders and follow-up. Alternative instant booking is not ruled out; owner decision required.
+See [the constitution](../operations/constitution.md), D15–D28, D29–D32 and F01–F13. The owner rejected a mandatory request-only model but also wants artists to accept/decline requests. The precise routing is not approved.
 
-Possible states: requested, under_review, awaiting_deposit, confirmed, declined, canceled, completed, expired. These are conceptual, not database schema.
+Proposed hybrid for discussion only:
+- Direct-bookable offering: artist-controlled availability and defined duration/price → intake → provisional slot hold → deposit when required → confirmed booking only after authoritative conditions are met.
+- Custom request: intake and reference images → artist accepts/declines or proposes a session → agreed price/duration and slot → deposit when required → confirmation. Whether deposit is required before acceptance is unresolved.
 
-Design for simultaneous requests, rescheduling, cancellation, payment failure/replay, duplicate submissions and recovery after notification failures. Keep client-visible messages unambiguous and prevent confirmation before authoritative business conditions are met.
+Client selects artist and sees available dates; intake covers placement, approximate size, concept, budget and reference uploads. Clients can request rescheduling/cancellation. Optional accounts must not be silently turned into mandatory sign-up; anonymous booking and secure retrieval remain a decision.
 
-Open decisions: required intake fields, age/eligibility and consent handling, artist assignment, availability rules, appointment duration, hold expiry, deposit/refund policies and retention. Do not invent or publish policies.
+Artists manage their own schedule and blocks, with no management schedule override. Guest artists use the same account type. Shared resource conflicts and offboarding are unresolved. Management financial authority is separate from schedule authority.
+
+Possible conceptual states (not schema): requested, under_review, provisional_hold, awaiting_deposit, confirmed, declined, canceled, completed, expired. Resolve explicit transitions and timing before implementation.
+
+Require transactional conflict prevention, signed/idempotent payment events, clear status, recoverable notifications, concurrency tests, input/privacy review and cancellation/refund decisions. No implementation or production authorization.

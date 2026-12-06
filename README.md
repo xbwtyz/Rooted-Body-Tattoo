@@ -1,12 +1,13 @@
 # 🌿 Rooted Body Tattoo — Studio Platform
 
-Independent public website, appointment-request and booking system, and staff console for Rooted Body Tattoo.
+Independent public website, artist portal, booking system, and staff console for Rooted Body Tattoo.
 
 **Development:** 0.1.0-dev · Cultivation I — Root System Foundation  
 **Status:** scaffold and proposed operating rules; no live application or deployment.
 
 ## Begin here
 
+- [Owner requirements constitution](docs/operations/constitution.md) — 49 recorded decisions and open questions.
 - [Agent charter](AGENTS.md) — owner approval, engineering and reporting rules.
 - [Development policy](docs/contributing/development-rules.md) — daily workflow and qualification.
 - [Cultivation roadmap](docs/planning/roadmap.md) — seven growth cycles.

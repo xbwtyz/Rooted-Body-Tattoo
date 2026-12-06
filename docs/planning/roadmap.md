@@ -1,18 +1,20 @@
 # 🌱 Cultivation roadmap
 
-Target initial development version: 0.1.0-dev. No public release date or scope is approved yet.
+Target initial development version: 0.1.0-dev. No public release date or scope is approved yet. Product direction is recorded in [the constitution](../operations/constitution.md); prioritization and implementation approvals remain open.
 
 | Cycle | Goal | Exit evidence |
 |---|---|---|
 | I — Root System Foundation | Charter, architecture, skeleton, brand and workflow decisions | Owner-reviewed scaffold, verified foundation checks, approved stack |
-| II — First Leaves | Public website, studio information, galleries, artist pages, contact | Responsive browser witnesses, accessibility, approved content and images |
-| III — The Booking Grove | Appointment requests, review, scheduling and availability | Approved state model, conflict and authorization tests, clear client journey |
-| IV — Branching Paths | Artist availability, scheduling, staff workflows | Role matrix, timezone and concurrency tests |
-| V — The Seed Vault | Deposits and payments | Approved policy, sandbox payment/webhook and refund tests |
-| VI — The Messenger Vines | Transactional email and reminders | Approved templates, verified sending domain and test deliveries |
-| VII — Studio Canopy | Staff console, reporting and operational readiness | End-to-end workflow, audit trail, recovery and access review |
+| II — First Leaves | Public website, studio information, education, artist pages, self-managed profiles and galleries | Responsive browser witnesses, accessibility, approved content and images |
+| III — The Booking Grove | Direct booking/request routing, review, intake, scheduling and availability (workflow pending) | Approved state model, conflict and authorization tests, clear client journey |
+| IV — Branching Paths | Artist accounts, self-managed scheduling, guest parity, optional client accounts | Role matrix, timezone and concurrency tests |
+| V — The Seed Vault | Artist-configurable deposits, balance payments, refunds and private financial reporting | Approved policy, sandbox payment/webhook and refund tests |
+| VI — The Messenger Vines | Transactional email, reminders, preparation/aftercare, opt-in newsletter; SMS later | Approved templates, verified sending domain and test deliveries |
+| VII — Studio Canopy | Staff console, customer records, reporting and operational readiness; consent and calendar integration later as prioritized | End-to-end workflow, audit trail, recovery and access review |
 
 Release readiness is a separate Canopy review: security, accessibility, backups/restore, staged smoke tests, owner approval, rollback, and approved domain cutover.
+
+Explicit exclusions: general-purpose website builder, style-based gallery filtering, management schedule override, restricted guest-only account type, private staff notes and inventory management. Booking and payment must be designed together across III–V before implementing confirmation. Future sequencing is proposed, not a launch promise.
 
 ## First ten steps
 

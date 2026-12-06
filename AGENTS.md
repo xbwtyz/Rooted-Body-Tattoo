@@ -2,7 +2,7 @@
 
 > Cultivate deliberately. Protect the roots. Grow only what has been approved.
 
-Read [Development & Communication Policy](docs/contributing/development-rules.md), [Security & Privacy](docs/contributing/security-privacy.md), and [Current Checkpoint](docs/development/checkpoints/current.md) before implementation. These policies are proposed for owner review on the foundation PR; explicit owner directions remain authoritative.
+Read [Development & Communication Policy](docs/contributing/development-rules.md), [Security & Privacy](docs/contributing/security-privacy.md), and [Current Checkpoint](docs/development/checkpoints/current.md) and [Owner Requirements Constitution](docs/operations/constitution.md) before implementation. These policies are proposed for owner review on the foundation PR; explicit owner directions remain authoritative.
 
 ## Authority and continuity
 
@@ -11,6 +11,10 @@ Read [Development & Communication Policy](docs/contributing/development-rules.md
 - Read the current branch, PR and exact head before changes. GitHub is the project source of truth for Chat and Work. One writer per branch; use independent branches for parallel work. No force pushes, history rewriting, unapproved merges or production deployments.
 - Update the checkpoint when handing off. A checkpoint is evidence, not authority. Recheck live status and disclose stale or contradictory information.
 - Surface restrictions with meaningful costs and alternatives before seeking approval to change them. Never weaken safeguards or tests to make a result appear green.
+
+## Product direction (owner ballot, 2026-12-05)
+
+Follow the constitution's accepted requirements, exclusions and conditional decisions. Artist schedule autonomy is required: no management schedule override. Guest artists use the same artist account type. Do not create a website builder, tattoo-style gallery filters, private staff notes or inventory management. Pricing visibility is artist-controlled. Use rich greens, lavenders and teals, preserve the logo, and avoid the rejected beige/pastel wellness aesthetic. Booking/payment routing remains unresolved; do not convert the ballot into implementation permission.
 
 ## Engineering invariants
 
