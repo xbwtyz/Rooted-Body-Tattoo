@@ -11,6 +11,8 @@ import type {ResourceConfig,ResourceUse} from "./resources.ts";
 import {reservationBooking,reservationOccupancy} from "./reservations.ts";
 import {hasUnresolvedCollection} from "./payment-events.ts";
 import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
+import {requestNotices,confirmationNotices,stageNotices,notificationDefaults,isCourtesy,recipientEligible} from "./whispering-vines.ts";
+import type {Outbox,TemplateSettings} from "./whispering-vines.ts";
 import type {SyntheticReservationLedger,Reservation} from "./reservations.ts";
 import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
 import type {ChangePolicy} from "./guest-access.ts";
@@ -62,6 +64,8 @@ export class TendingHands {
  private readonly visitorIntake:readonly IntakeConfig[];
  private readonly visitorFixture?:VisitorFixture;
  private readonly guestWorkspaces=new Map<string,GuestWorkspace>();
+ private outbox:Outbox=[];
+ private templates:TemplateSettings=notificationDefaults;
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
@@ -90,6 +94,32 @@ export class TendingHands {
   return p?.kind==="customer"&&c&&c.accountId===p.accountId&&p.customerId===c.id?{p,c}:null;
  }
  private manager(reference:unknown,now:string){const p=this.actor(reference,now);return p?.kind==="management"&&p.status==="active"?p:null;}
+ // Read-only previews for the actual recipient only; no global management
+ // mailbox and no guest-sensitive actions. Delivery remains an internal port.
+ notificationView(reference:unknown,now:string){
+  const stamp=this.stamp(),p=this.actor(reference,now),identity=this.directory.snapshot();
+  if(!p||!same(stamp,this.stamp())||(p.kind!=="customer"&&p.kind!=="artist"))return [];
+  const id=p.kind==="customer"?p.customerId:p.artistId;
+  return copy(this.outbox.filter(x=>x.notice.recipient.kind===p.kind&&x.notice.recipient.id===id&&recipientEligible(x.notice,identity)).map(x=>({
+   kind:x.notice.kind,bookingId:x.notice.bookingId,at:x.notice.at,rendered:x.rendered,state:x.state
+  })));
+ }
+ // Only a fixed synthetic courtesy choice may be edited. Required content,
+ // recipient, transactional status and existing rendered messages are immutable.
+ setNotificationCourtesy(reference:unknown,expected:unknown,artistId:unknown,choice:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  if(!isCourtesy(choice))return fail("INVALID_TEMPLATE");
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(!p||!same(stamp,this.stamp()))return fail("DENIED");
+  if(artistId===null){
+   if(p.kind!=="management")return fail("DENIED");
+   this.templates={...this.templates,studio:choice};
+  }else{
+   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!this.live(reference,artistId,now)||!same(stamp,this.stamp()))return fail("DENIED");
+   this.templates={...this.templates,artists:{...this.templates.artists,[artistId]:choice}};
+  }
+  return this.finish(now);
+ }
  private finish(now:string){this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};}
  private currentOccupancy(t:TimeRecord,now:string):OccupiedInterval[]{
   return [...occupied(t),...this.ledger.snapshot().reservations.flatMap(r=>{const i=reservationOccupancy(r,now);return i?[i]:[];})];
@@ -159,7 +189,9 @@ export class TendingHands {
   const result=draft.beginApproval(draft.snapshot().revision,now,ctx.p,ctx.c,{requestId:r.id,requestRevision:r.revision,offerId:handoff.offerId,acceptedPrice:handoff.acceptedPrice});
   if(!result.ok)return result;
   if(!same(stamp,this.stamp())||!this.validateCheckoutHandoff(reference,handoff,now).ok)return fail("STALE_AUTHORITY");
-  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+  const notices=stageNotices(this.outbox,confirmationNotices(null,result.reservation),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
  // Instant checkout: require explicit visible price and exact advisory version,
  // plus validated synthetic intake. Hidden-price work must use approval path.
@@ -191,7 +223,9 @@ export class TendingHands {
   if(!result.ok)return result;
   if(!same(stamp,this.stamp())||!same(ctx,this.checkoutActor(reference,id,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
     input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
-  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+  const notices=stageNotices(this.outbox,confirmationNotices(null,result.reservation),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
  // Owner-only synthetic payment projection. No provider IDs or private event data.
  paymentView(reference:unknown,id:unknown,now:string){
@@ -217,7 +251,9 @@ export class TendingHands {
   const draft=this.ledger.forkVerifiedFixture(event),result=draft.applyVerifiedEvent(draft.snapshot().revision,now,event.id);
   if(!result.ok)return result;
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
-  this.ledger=draft;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
+  const notices=stageNotices(this.outbox,confirmationNotices(r,result.reservation),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.ledger=draft;this.outbox=notices;return {...this.finish(now),appointment:this.appointmentProjection(result.reservation,now)};
  }
  simulateDeposit(reference:unknown,expected:unknown,id:unknown,now:string){
   return this.simulatePayment(reference,expected,id,now,"succeeded");
@@ -435,7 +471,9 @@ export class TendingHands {
   if(!result.ok)return result;
   if(!same(ctx,this.customer(reference,p.customerId,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
     !same(stamp,this.stamp())||input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
-  this.requests=[...this.requests,copy(result.request)];
+  const notices=stageNotices(this.outbox,requestNotices(null,result.request),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.requests=[...this.requests,copy(result.request)];this.outbox=notices;
   return {...this.finish(now),requestId:id};
  }
  // Read-only CAS contract: future checkout must validate inside the same
@@ -509,7 +547,9 @@ export class TendingHands {
   if(action==="quote"&&result.request.offer&&!this.resourceCheck(result.request.offer.selection.offeringId,result.request.offer.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   const final=this.live(reference,r.artistId,now);
   if(!final||!same(stamp,this.stamp())||!same(final,ctx))return fail("STALE_AUTHORITY");
-  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
+  const notices=stageNotices(this.outbox,requestNotices(r,result.request),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);this.outbox=notices;return this.finish(now);
  }
  accept(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,terms:unknown,now:string):Result{
   const error=this.check(expected,now);if(error)return fail(error);
@@ -521,7 +561,9 @@ export class TendingHands {
   const o=result.request.offer!;
   if(!this.resourceCheck(o.selection.offeringId,o.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
-  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);return this.finish(now);
+  const notices=stageNotices(this.outbox,requestNotices(r,result.request),this.templates);
+  if(!notices)return fail("NOTIFICATION_CONFLICT");
+  this.requests=this.requests.map(x=>x.id===r.id?copy(result.request):x);this.outbox=notices;return this.finish(now);
  }
  setCapacity(reference:unknown,expected:unknown,id:unknown,capacity:unknown,now:string):Result{
   const err=this.check(expected,now);if(err)return fail(err);

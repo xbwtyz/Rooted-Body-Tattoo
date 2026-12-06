@@ -203,3 +203,81 @@ test("GV-06 fresh integrated timing harvest, three independent synthetic samples
  }
  console.log("GOLDEN_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
 });
+
+import {requestNotices,confirmationNotices,stageNotices,simulateNoticeDelivery,notificationDefaults,renderNotice} from "../apps/web/src/domain/whispering-vines.ts";
+test("MV-01 committed consultation, quote and acceptance route to exact recipient, not a confirmation",()=>{
+ const {h}=fixture(),c=handoff(h);
+ const customer=h.notificationView("customer-a",now),artist=h.notificationView("resident",now);
+ assert.deepEqual(customer.map(n=>n.kind),["request-acknowledgment","quote-issued"]);
+ assert.deepEqual(artist.map(n=>n.kind),["artist-new-request","quote-accepted"]);
+ assert.deepEqual(h.notificationView("customer-b",now),[]);
+ assert.deepEqual(h.notificationView("visiting",now),[]);
+ assert.deepEqual(h.notificationView("management",now),[]);
+ assert.deepEqual(h.notificationView("guest-checkout",now),[]);
+ assert.ok(customer.every(n=>n.bookingId===c.requestId));
+ assert.ok(!JSON.stringify([...customer,...artist]).includes("Fictional fern"));
+ assert.ok(!JSON.stringify([...customer,...artist]).includes("@example.invalid"));
+});
+test("MV-01 confirmation queued once only after successful payment, not hold or failure",()=>{
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);const id=r.appointment.id;
+ const count=()=>h.notificationView("customer-a",now).filter(n=>n.kind==="appointment-confirmed").length;
+ assert.equal(count(),0);ok(h.simulateDepositFailure("customer-a",own(h).revision,id,now));assert.equal(count(),0);
+ ok(h.retrySampleDeposit("customer-a",own(h).revision,id,now));assert.equal(count(),0);
+ ok(h.simulateDeposit("customer-a",own(h).revision,id,now));assert.equal(count(),1);
+ assert.equal(h.simulateDeposit("customer-a",own(h).revision,id,now).ok,false);assert.equal(count(),1);
+ const n=h.notificationView("customer-a",now).at(-1);
+ assert.match(n.rendered.body,/Appointment confirmed/);assert.match(n.rendered.body,/2030-01-07T22:00/);
+ n.rendered.body="changed";assert.match(h.notificationView("customer-a",now).at(-1).rendered.body,/Appointment confirmed/);
+});
+test("MV-01 invalid or stale checkout cannot publish a notification",()=>{
+ const {h}=fixture(),c=handoff(h),before=h.notificationView("customer-a",now);
+ assert.equal(h.acquireApproval("customer-a",{...c,acceptedPrice:{currency:"USD",minor:1}},now).ok,false);
+ assert.deepEqual(h.notificationView("customer-a",now),before);
+ const r=h.acquireApproval("customer-a",c,now);ok(r);
+ assert.equal(h.acquireApproval("customer-a",c,now).ok,false);
+ assert.deepEqual(h.notificationView("customer-a",now),before);
+});
+test("MV-02 studio defaults and artist override preserve required content and existing renders",()=>{
+ const {h}=fixture();
+ ok(h.setNotificationCourtesy("management",own(h).revision,null,"welcome",now));
+ assert.equal(h.setNotificationCourtesy("resident",own(h).revision,null,"thanks",now).ok,false);
+ assert.equal(h.setNotificationCourtesy("resident",own(h).revision,b,"thanks",now).ok,false);
+ assert.equal(h.setNotificationCourtesy("management",own(h).revision,a,"thanks",now).ok,false);
+ assert.equal(h.setNotificationCourtesy("resident",own(h).revision,a,"<script>",now).ok,false);
+ ok(h.setNotificationCourtesy("resident",own(h).revision,a,"thanks",now));
+ const c=handoff(h),old=h.notificationView("customer-a",now);
+ assert.ok(old.every(n=>n.rendered.body.includes("Thank you for your interest.")&&n.rendered.body.includes(c.requestId)));
+ assert.ok(old.every(n=>n.rendered.classification==="transactional-required"));
+ ok(h.setNotificationCourtesy("resident",own(h).revision,a,"none",now));
+ assert.deepEqual(h.notificationView("customer-a",now),old);
+});
+test("MV-03 outbox collision, deduplication, immutable required rendering and attempt CAS",()=>{
+ const f=fixture(),identity=f.directory.snapshot();
+ const notice={kind:"appointment-confirmed",bookingId:"sample-booking",artistId:a,recipient:{kind:"customer",id:identity.customers[0].id},at:now,version:0,session};
+ const queue=stageNotices([], [notice],notificationDefaults);
+ assert.equal(queue.length,1);
+ assert.deepEqual(stageNotices(queue,[notice],{studio:"thanks",artists:{}}),queue);
+ assert.equal(stageNotices(queue,[{...notice,at:plus(1)}],notificationDefaults),null);
+ const key=queue[0].key;
+ const failed=simulateNoticeDelivery(queue,key,1,now,identity,"fail");ok(failed);
+ assert.equal(queue[0].state,"pending");
+ assert.equal(simulateNoticeDelivery(failed.outbox,key,1,now,identity,"fail").changed,false);
+ assert.equal(simulateNoticeDelivery(failed.outbox,key,1,now,identity,"deliver").ok,false);
+ const retry=simulateNoticeDelivery(failed.outbox,key,1,plus(1),identity,"retry");ok(retry);
+ assert.equal(simulateNoticeDelivery(retry.outbox,key,1,plus(1),identity,"deliver").reason,"STALE_ATTEMPT");
+ const sent=simulateNoticeDelivery(retry.outbox,key,2,plus(1),identity,"deliver");ok(sent);
+ assert.equal(sent.outbox[0].state,"simulated-delivered");
+ assert.equal(simulateNoticeDelivery(sent.outbox,key,2,plus(1),identity,"deliver").changed,false);
+ assert.equal(simulateNoticeDelivery(sent.outbox,key,2,plus(1),identity,"retry").ok,false);
+ assert.equal(simulateNoticeDelivery(sent.outbox,key,2,now,identity,"deliver").ok,false);
+});
+test("MV-03 delivery rechecks assigned artist identity and refuses deactivated or substituted recipients",()=>{
+ const f=fixture(),identity=f.directory.snapshot(),notice={kind:"artist-new-request",bookingId:"sample-request",artistId:a,recipient:{kind:"artist",id:a},at:now,version:1,session:null};
+ const q=stageNotices([], [notice],notificationDefaults),key=q[0].key;
+ const failed=simulateNoticeDelivery(q,key,1,now,identity,"fail");ok(failed);
+ ok(f.h.deactivate("management",own(f.h).revision,a,now));
+ assert.equal(simulateNoticeDelivery(failed.outbox,key,1,now,f.directory.snapshot(),"retry").ok,false);
+ const wrong=stageNotices([],[{...notice,recipient:{kind:"artist",id:b}}],notificationDefaults);
+ assert.equal(simulateNoticeDelivery(wrong,wrong[0].key,1,now,identity,"deliver").ok,false);
+ assert.equal(failed.outbox[0].state,"failed");
+});

@@ -71,6 +71,10 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 
 | D-058 | The Golden Vault SV-10/GV-01–10: final synthetic payment qualification, visual readiness, timing and protected preview QA roadmap | Owner approved bounded synthetic batch; preserve tests, safeguards, limits, privacy, artist autonomy and gates; no actual provider, credentials, payments, refunds, emails, hosted changes, charges, Root Audit, deployment, merge or production |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-058 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
+| D-059 | The Viewing Garden: separately authorized protected staging update for exact Golden Vault head ca276bd, owner manual QA completed | Preview only; existing exact-SHA build guard re-pinned; deployment ready, no production or domain changes; incremental usage charges unverified |
+
+| D-060 | The Whispering Vines MV-01–03: authoritative synthetic notification events, recipient-scoped projections, fixed courtesy templates and staged outbox/retry contract | Owner approved bounded synthetic batch; preserve existing tests, limits, privacy, artist autonomy and gates; no hosted changes, real credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production |
+
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-060 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.
