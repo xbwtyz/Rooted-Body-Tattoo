@@ -47,3 +47,8 @@ Owner approved CR-01–CR-10 as a bounded pure-engine batch. See [Calendar Roots
 ## Offering Grove authorization (D-024)
 
 Owner approved OG-01–OG-10 as a bounded provider-independent offering and link-resolution batch with Calendar Roots integration. See [Offering Grove](../development/offering-grove.md). No actual booking routes/activation, real pricing, providers, provisioning, production, merge or deployment. Remaining URL lifecycle, price/rounding, policies and operations 04–10 separately gated.
+
+
+## Request Bud authorization (D-025)
+
+Owner approved RB-01–RB-10 as one provider-independent request batch. See [Request Bud](../development/request-bud.md). No reservations, real data, active routes, integrations, provisioning, merge, production or deployment. Remaining intake/privacy, transactional checkout handoff and policy values explicitly gated. Subsequent operations separately authorized.

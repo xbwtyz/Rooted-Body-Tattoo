@@ -144,7 +144,7 @@ function priceEqual(a:PriceEstimate,b:unknown):boolean{
  if(a.kind==="rounding-pending")return a.numeratorMinorMinutes===b.numeratorMinorMinutes&&a.denominator===b.denominator;
  return isMoney(b.amount)&&a.amount.minor===b.amount.minor;
 }
-function sameSelection(a:PreparedOffering,b:unknown):boolean{
+export function sameSelection(a:PreparedOffering,b:unknown):boolean{
  return obj(b)&&a.artistId===b.artistId&&a.artistRevision===b.artistRevision&&a.offeringId===b.offeringId&&a.offeringRevision===b.offeringRevision&&
  a.calendarRevision===b.calendarRevision&&a.mode===b.mode&&obj(b.duration)&&a.duration.kind===b.duration.kind&&a.duration.minutes===b.duration.minutes&&priceEqual(a.price,b.price);
 }
