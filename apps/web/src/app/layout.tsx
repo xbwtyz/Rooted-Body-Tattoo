@@ -10,7 +10,7 @@ import "../styles/demo.css";
 
 export const metadata: Metadata = {
   title: { default: "Rooted Body Tattoo | Development preview", template: "%s | Rooted Body Tattoo" },
-  description: "Internal development preview; not a live booking website.",
+  description: "Explore the Rooted Body Tattoo studio website preview, artist profiles and fictional booking journey.",
   robots: { index: false, follow: false },
 };
 

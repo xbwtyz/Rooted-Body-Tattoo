@@ -26,10 +26,21 @@ try {
     ["/preview/artist", "Artist portal preview"],
     ["/preview/management", "Management preview"],
   ];
+  const titles=new Set(),descriptions=new Set();
+  const measurements=[];
   for (const [route, heading] of routes) {
     const page = await fetch("http://127.0.0.1:" + port + route);
     assert.equal(page.status, 200, route);
     const html = await page.text();
+    const title=html.match(/<title>([^<]+)<\/title>/)?.[1];
+    const description=html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+    assert.ok(title&&description,route+" metadata missing");
+    assert.ok(!titles.has(title),route+" duplicate title");
+    assert.ok(!descriptions.has(description),route+" duplicate description");
+    titles.add(title);descriptions.add(description);
+    const bytes=Buffer.byteLength(html);
+    assert.ok(bytes<=160000,route+" decoded HTML exceeds provisional 160 KB budget");
+    measurements.push({route,htmlBytes:bytes});
     assert.match(html, /<html[^>]*lang="en"/);
     assert.ok(html.includes(heading), route + " missing heading");
     assert.match(html, /name="robots"[^>]*content="noindex, nofollow"/);
@@ -48,6 +59,17 @@ try {
   }
   assert.equal((await fetch("http://127.0.0.1:"+port+"/artists/unknown-artist")).status,404);
   assert.equal((await fetch("http://127.0.0.1:"+port+"/information/unknown")).status,404);
+  for(const [path,expected] of [["/brand/rooted-body-logo.webp",329692],["/brand/sara-berlin.webp",80242]]){
+    const asset=await fetch("http://127.0.0.1:"+port+path);
+    assert.equal(asset.status,200);assert.match(asset.headers.get("content-type")||"",/image\/webp/);
+    assert.equal((await asset.arrayBuffer()).byteLength,expected);
+    measurements.push({route:path,assetBytes:expected});
+  }
+  for(const legacy of ["/blank-4","/sara-booking-seattle","/sara-inquiry","/intake-form","/aftercare","/copy-of-tattoo","/event"]){
+    const response=await fetch("http://127.0.0.1:"+port+legacy,{redirect:"manual"});
+    assert.equal(response.status,404,"legacy redirect must remain inactive: "+legacy);
+  }
+  console.log("SECOND_BLOOM_PAYLOADS "+JSON.stringify(measurements));
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
   console.log("Production HTTP smoke: passed (thirteen routes, security headers, noindex, booking guard, missing route)");

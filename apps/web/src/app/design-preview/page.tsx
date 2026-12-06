@@ -1,3 +1,5 @@
+import type {Metadata} from "next";
+export const metadata:Metadata={title:"Design foundation",description:"Rooted Body botanical design tokens and interface review."};
 import {approvedAsset} from "../../content/asset-status";
 import { Surface } from "../../components/ui/surface";
 import { Palette } from "../../components/ui/palette";
@@ -26,7 +28,7 @@ export default function DesignPreview() {
           <p className="brand-logo-note">{approvedAsset("logo")?"Original approved logo displayed without alteration.":"Original logo supplied; asset transfer pending. Temporary text wordmark only."}</p>
         </Surface>
       </div>
-      <footer id="preview-note" className="preview-note">No appointments, payments, accounts or external services are available in this preview. Existing studio website remains unchanged.</footer>
+      <p id="preview-note" className="preview-note">No appointments, payments, accounts or external services are available in this preview. Existing studio website remains unchanged.</p>
     </div>
   );
 }

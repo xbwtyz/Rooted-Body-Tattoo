@@ -1,9 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle II — Living Gallery, Living Content (06–08). Version 0.1.0-dev. Branch feature/studio-foundation; PR #1 draft.
+Cycle II — The Living Gallery, Second Bloom (09–10). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1.
 
-Public Garden qualified at 8b0099745d4fea5e69f1d69629c480b5e43681de, run 47604394472, 62/62 tests, 54 page witnesses, five jobs, original assets verified. Vercel dpl_27mAk8GS7J66JnUK21NFmjZ1uMCP READY for that SHA, git-triggered protected preview, no custom domains. Automatic Git previews detected; requested skip setting and added app-root vercel.json git.deploymentEnabled false. Setting not echoed; verify effect. Never omit explicit staging target (first deployment was canceled after unexpected production classification).
+Living Content qualified at fffca855b6d20a903f47dee5fa4f4721f08d8d5f, CI 47605168279: 71/71 Node, five jobs, 78 page witnesses. Vercel protected staging dpl_263q6T42EeoHw497WjVg1E4pqoFg READY for that SHA. Prior manual deployment canceled twice because ignored-build step was exit 0; project safeguard now admits only the previously qualified SHA. Repository disables auto Git deploy. For next authorized staging publish verify exact current head and CI first, set ignored-build command to allow only that exact SHA, explicitly target staging, verify READY/source/protection and no production domains. No automatic polling.
 
-D-018 owner approved operations 06–08. Four guidance routes, read-only content repository and synthetic booking scenario choices. No real booking, data, pricing, policy or aftercare copy. 9 new Node tests (71 planned), 78 page witnesses, 36 screenshots. No dependencies changed.
+D-019 authorized final website audit, targeted fixes, regression expansion, QA and proposed Booking Grove plan. Changes documented in second-bloom.md; four Node regressions (75 planned), 78 route witnesses, 40 screenshot targets, HTTP payload measurements. No actual content approval beyond existing logo/name/role/portrait, no active redirects, no new dependencies, booking, real auth or DB.
 
-Next: verify exact-head CI; only green source may be deployed to existing protected Vercel staging. Confirm SHA, target, state and protection. No production, merge or DB provisioning. 09–10 require separate approval.
+Next: verify exact head and CI before staging. Read payload log, report actual measured values, not timing claims. After verified staging ask owner for Studio Review and next cultivation scope. Open policy R01–R11 remain as applicable. No production, merge, database provisioning or cutover.

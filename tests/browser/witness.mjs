@@ -32,6 +32,7 @@ try {
     page.on("pageerror", e => errors.push(e.message));
     page.on("request", r => { if (!r.url().startsWith(origin + "/") && !r.url().startsWith("data:")) external.push(r.url()); if(!["GET","HEAD","OPTIONS"].includes(r.method())) writes.push(r.method()+" "+new URL(r.url()).pathname); });
     try {
+      const titles=new Set(),descriptions=new Set();
       for (const [route, heading] of routes) {
         const response = await page.goto(origin + route);
         assert.equal(response.status(), 200, route);
@@ -39,6 +40,20 @@ try {
         assert.equal(await page.locator("h1").count(), 1, route);
         assert.equal(await page.locator("h1").innerText(), heading);
         assert.equal(await page.locator("main").count(), 1);
+        const title=await page.title();
+        const description=await page.locator('meta[name="description"]').getAttribute("content");
+        assert.ok(title&&description,route+" metadata missing");
+        assert.ok(!titles.has(title)&&!descriptions.has(description),route+" duplicate metadata");
+        titles.add(title);descriptions.add(description);
+        assert.equal(await page.getByRole("link",{name:"Rooted Body Tattoo home",exact:true}).count(),1);
+        assert.equal(await page.locator(".site-header .logo-plate img").count(),1);
+        assert.equal(await page.locator('[data-testid="logo-fallback"],[data-testid="portrait-fallback"]').count(),0);
+        for(const img of await page.locator("img").all()){
+          assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.hasAttribute("alt")&&Number(el.getAttribute("width"))>0&&Number(el.getAttribute("height"))>0;}),route+" image contract");
+        }
+        if(route==="/")assert.equal(await page.locator(".hero-brand img").getAttribute("alt"),"");
+        const badLinks=await page.locator("a[href]").evaluateAll(links=>links.filter(a=>!a.getAttribute("href")||a.getAttribute("href")==="#").map(a=>a.textContent));
+        assert.deepEqual(badLinks,[],route+" invalid links");
         assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
         assert.ok(await page.getByText("Development preview · Not accepting bookings or payments", { exact: true }).isVisible());
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), route + " overflows " + profile);
@@ -52,8 +67,8 @@ try {
         if(route==="/artists"||route==="/artists/sara-berlin"){
           assert.ok(await page.getByText("Owner & lead artist",{exact:true}).isVisible());
           const portrait=page.locator(".artist-photo img");
-          if(await portrait.count()) {await portrait.first().scrollIntoViewIfNeeded();assert.ok(await portrait.first().evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));}
-          else assert.ok(await page.getByTestId("portrait-fallback").isVisible());
+          assert.equal(await portrait.count(),1,"approved portrait must render");
+          await portrait.first().scrollIntoViewIfNeeded();assert.ok(await portrait.first().evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
         }
         if(route==="/gallery"){
           assert.equal(await page.locator(".gallery-figure").count(),3);
@@ -82,6 +97,11 @@ try {
       await page.getByRole("link",{name:"Explore tattoo aftercare"}).click();
       await page.waitForURL(origin+"/information/aftercare");
       assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible());
+      await page.goBack(); await page.waitForURL(origin+"/information");
+      assert.equal(await page.locator("h1").innerText(),"Information");
+      await page.goForward();await page.waitForURL(origin+"/information/aftercare");
+      assert.equal(await page.locator("h1").innerText(),"Tattoo aftercare");
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-aftercare.png",fullPage:true});
       await page.goto(origin+"/booking");
       assert.equal(await page.getByRole("radio",{name:"Artist approval example"}).isDisabled(),true);
       await page.getByRole("radio",{name:"Sara Berlin",exact:true}).check();
@@ -196,7 +216,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

@@ -22,7 +22,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 | D-016 | Herbarium and Color of Growth; document inventory, refine tokens, preserve logo; qualify and publish protected staging only | Approved; no production, merge, subscriptions or database provisioning |
 | D-017 | Public Garden 03–05 with owner-supplied original logo and portrait, public profile/gallery preview and qualification | Approved; protected staging only after green; no production, merge or DB provisioning |
 | D-018 | Living Content 06–08: education structure, synthetic booking entry and reusable public content contracts | Approved; protected preview only after qualification; no production, merge or database provisioning |
+| D-019 | Second Bloom 09–10: integrated website review, migration inventory, accessibility/metadata/payload corrections, QA and next roadmap | Approved; protected staging only after qualification; no production, merge or database provisioning |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-018 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-019 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

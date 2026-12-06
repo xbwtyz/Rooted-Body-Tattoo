@@ -4,7 +4,7 @@ import { BookingEntry } from "../../components/site/booking-entry";
 import { publicContent } from "../../content/public-repository";
 import { Surface } from "../../components/ui/surface";
 
-export const metadata: Metadata = { title: "Booking" };
+export const metadata: Metadata = { title: "Booking", description: "Explore fictional instant and artist-approved booking scenarios. No reservations or payments." };
 export default function Booking() {
   return (
     <>

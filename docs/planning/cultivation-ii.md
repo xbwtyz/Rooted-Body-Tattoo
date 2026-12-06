@@ -1,6 +1,6 @@
 # 🌿 Cultivation II — The Living Gallery (proposed)
 
-First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes operations 01–02 and D-017 authorizes 03–05 with supplied logo/portrait and otherwise synthetic preview; protected staging after qualification. D-018 authorizes 06–08 with placeholder guidance and synthetic booking interaction. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
+First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes operations 01–02 and D-017 authorizes 03–05 with supplied logo/portrait and otherwise synthetic preview; protected staging after qualification. D-018 authorizes 06–08 with placeholder guidance and synthetic booking interaction. D-019 authorizes 09–10 audit and qualification, with protected staging after green. No subsequent cultivation authorized. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
 
 | Operation | Scope | Exit witness / dependency |
 |---|---|---|
@@ -19,4 +19,6 @@ Recommended batching: 01–02 inventory and visual decisions first; 03–05 publ
 
 First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and portrait supplied, uploaded and verified. Other rights-cleared content pending. Qualification and staging must be verified before advancing.
 
-Living Content: see [batch scope](../development/living-content.md). Actual content and policy approval pending; operations 09–10 not authorized.
+Living Content: see [batch scope](../development/living-content.md). Actual content and policy approval pending; operations 09–10 authorized under D-019.
+
+Second Bloom: see [audit](../development/second-bloom.md) and [migration plan](../brand/migration-readiness.md). Content and production launch remain separately gated.
