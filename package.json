@@ -2,11 +2,27 @@
   "name": "rooted-body-tattoo",
   "version": "0.1.0-dev",
   "private": true,
-  "description": "Foundation scaffold; application runtime pending approval",
+  "description": "Rooted Body Tattoo — modular studio platform",
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <23"
   },
   "scripts": {
-    "test": "node --test tests/foundation.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "dev": "next dev apps/web",
+    "build": "next build apps/web",
+    "start": "next start apps/web",
+    "typecheck": "tsc --noEmit -p apps/web/tsconfig.json",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
   }
 }

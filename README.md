@@ -3,7 +3,7 @@
 Independent public website, artist portal, booking system, and staff console for Rooted Body Tattoo.
 
 **Development:** 0.1.0-dev · Cultivation I — Root System Foundation  
-**Status:** scaffold and proposed operating rules; no live application or deployment.
+**Status:** ratified architecture and initial internal application preview; no live deployment.
 
 ## Begin here
 
@@ -19,11 +19,11 @@ Independent public website, artist portal, booking system, and staff console for
 
 `apps/` public website and future booking/staff areas; `packages/` shared modules when justified; `supabase/` reviewed migrations and functions; `docs/` decisions and evidence; `tests/` qualification.
 
-Proposed stack: Next.js/TypeScript, Supabase, Vercel, Stripe and Resend. No vendor SDKs, credentials, real client records, migrations or external service changes are included yet.
+Ratified stack: Next.js/TypeScript, Supabase, Vercel, Stripe and Resend. Only Next.js, React and TypeScript are installed in the foundation manifest; provider SDKs, credentials, client records, migrations and external service changes are excluded.
 
 ## Foundation checks
 
-With Node.js 22 or later: `npm test`. No package install is required for the scaffold checks. These validate repository structure only, not an application. Do not treat them as release readiness.
+Use Node.js 22. `npm test` runs structural and design-token checks without installing dependencies. After the lockfile is captured and committed, use `npm ci`, `npm run dev`, `npm run build`, `npm run typecheck` and `npm run smoke`. Initial CI bootstraps a lock candidate when missing, but deliberately cannot qualify reproducibility until it is committed. The internal preview is not a launch-ready website.
 
 The current public website stays live until explicit, separately approved cutover. This public repository must never contain private customer or artist records, booking exports, consent forms, secret keys, private business terms or payment details.
 

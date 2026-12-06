@@ -2,14 +2,15 @@
 
 Date: 2026-12-05 Pacific
 Cycle: Cultivation I — Root System Foundation
-Version target: 0.1.0-dev
+Version: 0.1.0-dev
 Branch: feature/studio-foundation
+PR: #1 (draft)
 Base: main
 
-Scope: initial charter, directory skeleton, roadmap, architecture proposal, privacy and qualification guidelines, dependency-free structural checks. Owner's 49-answer constitution and all 16 follow-up choices recorded; decision, architecture, brand, roadmap and flow documents reconciled. No live application, migrations, deployments or external service configuration.
+Owner ratified the modular Next.js/TypeScript, Supabase, Vercel, Stripe, Resend and GitHub CI architecture and approved only The Seedbed, The Living Soil and The Green Palette in one batch. No external provisioning, paid subscriptions, merge or deployment.
 
-Review: open draft PR #1. Constitution documentation is an owner-requested record, not feature implementation approval. Verify PR number, exact branch head, actual check runs and status from GitHub rather than trusting this file. No green evidence recorded here.
+Foundation changes: Next.js App Router, TypeScript strict config, reusable surface/palette components, semantic CSS, internal noindex preview, contrast tests and production HTTP smoke. Direct package versions pinned. Registry inaccessible in authoring environment; CI generates candidate lockfile, uses npm ci, and refuses final qualification until package-lock.json is committed. Retrieve candidate from LOCKFILE_CHUNK lines in CI logs, validate and commit with exact-head lease, then qualify again. No local build or browser verification claimed.
 
-Next proposed action: review foundation and approve bounded runtime/architecture work. Resolve remaining questions from constitutional-follow-up.md before dependent implementation, especially estimated-price deposits, F06/D31 interpretation and payment-hold lifecycle. Confirm launch support scope and brand/content inventory. No further implementation, merge, or deployment is authorized by this checkpoint.
+Previous exact head e87719e9114aea86aa386e27e3efc3468e3663b8 passed structural Seed Checks (run 47594068757). New candidate evidence must be verified independently; no green claim for the new code. No actual booking, authentication, logo/assets, final public design or service configuration.
 
-Handoff: both Chat and Work must read AGENTS.md, verify current GitHub state, and coordinate one writer per branch.
+Next: review CI result, capture lockfile and rerun qualification; only after a verified pass propose First Leaves and Garden Guard. Remaining constitutional questions govern dependent features. No additional feature implementation authorization.

@@ -1,3 +1,5 @@
-# Public web application
+# Rooted Body web application
 
-Reserved for the proposed single Next.js/TypeScript app, including initial public, booking and protected staff routes. No runtime scaffold or dependencies until the toolchain is approved.
+Single Next.js App Router application. Run commands at the repository root. `npm ci` after lockfile capture, `npm run dev`, `npm run build`, `npm start`. Initial foundation includes only a static internal design preview, no artist records, login, booking, public navigation, or provider clients.
+
+`src/app` owns routing and layouts; `src/components/ui` owns reusable presentational primitives; `src/styles` holds semantic design tokens and base styling. Future domain modules will be created when approved, not prefilled with fake implementations. Artist and admin features remain separate route groups within the one app. No production deployment authorized.
