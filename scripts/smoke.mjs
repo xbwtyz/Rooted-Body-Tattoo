@@ -24,7 +24,7 @@ try {
     ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"],
     ["/design-preview", "Root System Foundation"],
     ["/preview/artist", "Artist portal preview"],
-    ["/preview/management", "Management preview"],
+    ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],
   ];
   const titles=new Set(),descriptions=new Set();
   const measurements=[];
@@ -72,7 +72,7 @@ try {
   console.log("SECOND_BLOOM_PAYLOADS "+JSON.stringify(measurements));
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (thirteen routes, security headers, noindex, booking guard, missing route)");
+  console.log("Production HTTP smoke: passed (fourteen routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

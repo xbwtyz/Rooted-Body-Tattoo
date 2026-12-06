@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -164,6 +164,45 @@ try {
       assert.equal(await page.getByTestId("public-price").innerText(),"Price hidden");
       assert.equal(await page.getByTestId("deposit-status").innerText(),"$50.00");
       assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork is a draft");
+      await page.goto(origin+"/preview/artist/grove");
+      await page.getByLabel("Fictional session").selectOption("management");
+      assert.equal(await page.getByRole("button",{name:"Review artist changes"}).count(),0);
+      assert.match(await page.getByRole("status").innerText(),/access denied/);
+      await page.getByLabel("Fictional session").selectOption("cross-artist");
+      assert.equal(await page.getByLabel("Artist display name").count(),0);
+      await page.getByLabel("Fictional session").selectOption("resident");
+      await page.getByLabel("Artist display name").fill("Grove revised");
+      await page.getByLabel("Publish artwork 1").check();
+      await page.getByLabel("Display starting price").check();
+      await page.getByLabel("Artist booking mode").selectOption("approval");
+      await page.getByLabel("Artist deposit type").selectOption("percentage");
+      await page.getByLabel("Artist deposit value").fill("101");
+      await page.getByRole("button",{name:"Review artist changes"}).click();
+      assert.match(await page.getByRole("status").innerText(),/Invalid deposit/);
+      await page.getByLabel("Artist deposit value").fill("17.5");
+      await page.getByRole("button",{name:"Review artist changes"}).click();
+      assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist A");
+      assert.equal(await page.getByTestId("grove-revision").innerText(),"0");
+      assert.ok(await page.getByLabel("Artist display name").isDisabled());
+      await page.getByRole("button",{name:"Commit reviewed changes"}).click();
+      assert.equal(await page.getByTestId("grove-public-name").innerText(),"Grove revised");
+      assert.equal(await page.getByTestId("grove-revision").innerText(),"1");
+      assert.equal(await page.getByTestId("grove-public-art").innerText(),"1 published artworks");
+      assert.equal(await page.getByTestId("grove-saved-deposit").innerText(),"Saved deposit: 17.5%");
+      assert.equal(await page.getByTestId("grove-public-price").innerText(),"$125.00");
+      assert.equal(await page.getByLabel("Artist booking mode").inputValue(),"approval");
+      assert.ok(await page.getByRole("navigation",{name:"Artist portal sections"}).isVisible());
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-grove.png",fullPage:true});
+      await page.getByLabel("Fictional session").selectOption("visiting");
+      assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist B");
+      assert.equal(await page.getByTestId("grove-revision").innerText(),"0");
+      await page.getByRole("button",{name:"End sample session"}).click();
+      assert.equal(await page.getByLabel("Artist display name").count(),0);
+      await page.reload();
+      await page.getByLabel("Fictional session").selectOption("resident");
+      assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist A");
+      assert.equal(await page.getByTestId("grove-revision").innerText(),"0");
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
       await page.getByRole("button",{name:"Add sample invitation"}).click();
@@ -209,14 +248,14 @@ try {
       assert.deepEqual(errors, [], "uncaught browser errors");
       assert.deepEqual(external, [], "unexpected external network requests");
       assert.deepEqual(writes, [], "prototype must not send mutation requests");
-      console.log(engine + " " + profile + ": thirteen routes, booking/education/public profile/gallery and artist/management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
+      console.log(engine + " " + profile + ": fourteen routes, booking/education/public profile/gallery and artist/management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
     } catch (error) {
       await page.screenshot({ path: dir + "/" + profile + "-failure.png", fullPage: true }).catch(() => {});
       throw error;
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
