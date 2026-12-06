@@ -11,7 +11,7 @@ import {isBookingCatalog} from "./offerings.ts";
 import {isAppointmentRequest,artistQueueSummary} from "./requests.ts";
 import type {AppointmentRequest} from "./requests.ts";
 import {isSupportedEpoch} from "./calendar-time.ts";
-import {samePaymentEvent} from "./payment-events.ts";
+import {samePaymentEvent,hasUnresolvedCollection} from "./payment-events.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -166,7 +166,8 @@ export class SyntheticBookingRepository implements BookingRepository{
   const r=this.ledger.snapshot().reservations.find(r=>r.id===id);
   if(!r)return "denied";
   const ctx=this.context(actor,r.id,r.customerId,action,now);
-  return appointmentIntent(ctx,reservationBooking(r),action,this.policies.find(p=>p.artistId===r.artistId),now);
+  const intent=appointmentIntent(ctx,reservationBooking(r),action,this.policies.find(p=>p.artistId===r.artistId),now);
+  return intent==="balance-intent"&&hasUnresolvedCollection(r.id,this.ledger.snapshot().receipts)?"policy-pending":intent;
  }
  // Trusted adapter metadata only; do not expose raw request/intake to clients.
  authorizationTarget(id:unknown){

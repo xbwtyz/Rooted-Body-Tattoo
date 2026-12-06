@@ -31,6 +31,11 @@ export type Reservation=Readonly<{
  resourceNeeds:readonly ResourceNeed[];depositBasis:DepositSetting|null;depositDue:Money;creditedDeposit:Money;finalPrice:Money;intent:PaymentIntent|null;waiver:WaiverAudit|null;priceProposals:readonly PriceProposal[];
 }>;
 export function reservationBalance(r:Reservation){return calculateBalance(r.finalPrice,r.creditedDeposit);}
+// Shared allowlisted financial values for all authorized appointment projections.
+export function reservationFinancialProjection(r:Reservation){
+ return {finalPrice:{currency:r.finalPrice.currency,minor:r.finalPrice.minor},
+  creditedDeposit:{currency:r.creditedDeposit.currency,minor:r.creditedDeposit.minor},balance:reservationBalance(r)};
+}
 export type ReservationSnapshot=Readonly<{revision:number;now:string;reservations:readonly Reservation[];receipts:readonly PaymentReceipt[]}>;
 export type ReservationResult=Readonly<{ok:true;revision:number;reservation:Reservation}>|Readonly<{ok:false;reason:string}>;
 // Advisory only: no reservation, new identity, charge or policy decision is made.

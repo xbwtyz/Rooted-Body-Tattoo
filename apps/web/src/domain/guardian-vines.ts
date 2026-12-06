@@ -14,21 +14,25 @@ import type {TrustedIdentityDirectory,IdentitySnapshot} from "./trusted-identity
 import type {PrivatePassage} from "./private-passage.ts";
 import {denseArray} from "./intake.ts";
 import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
+import {reservationFinancialProjection} from "./reservations.ts";
+import {financialRecoveryProjection,reviewProposal} from "./balanced-harvest.ts";
+import type {FinancialReviewProposal} from "./balanced-harvest.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
 const fail=(reason:string):TransactionResult=>({ok:false,reason});
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
-const purposes=["booking-support","financial-reconciliation","deposit-waiver"] as const;
+const purposes=["booking-support","financial-reconciliation","deposit-waiver","refund-review"] as const;
 type Purpose=typeof purposes[number];
 export type OperationalGrant=Readonly<{id:string;accountId:string;bookingId:string;purpose:Purpose;issuedAt:string;expiresAt:string}>;
-type Audit=Readonly<{at:string;actorAccountId:string;bookingId:string;purpose:Purpose;grantId:string;action:"read"|"waive";bookingRevision:number;authorityRevision:number}>;
+type Audit=Readonly<{at:string;actorAccountId:string;bookingId:string;purpose:Purpose;grantId:string;action:"read"|"waive"|"refund-review"|"reconciliation-review";bookingRevision:number;authorityRevision:number}>;
 const purpose=(x:unknown):x is Purpose=>typeof x==="string"&&(purposes as readonly string[]).includes(x);
 function validGrant(v:unknown):v is OperationalGrant{
  return obj(v)&&isId(v.id)&&isId(v.accountId)&&isId(v.bookingId)&&purpose(v.purpose)&&isInstant(v.issuedAt)&&isInstant(v.expiresAt)&&v.issuedAt<v.expiresAt;
 }
 type Actor=Extract<Principal,{kind:"customer"|"artist"|"management"}>;
 type Stamp=Readonly<{booking:number;identity:number;passage:number}>;
+type ReviewRecord=Readonly<{id:string;bookingId:string;accountId:string;grantId:string;at:string;bookingRevision:number;proposal:FinancialReviewProposal}>;
 type Plan=Readonly<{command:Obj;grant?:OperationalGrant;actor:Actor}>;
 export class GuardianVines {
  private readonly engine:SyntheticBookingRepository;
@@ -36,6 +40,7 @@ export class GuardianVines {
  private readonly passage:PrivatePassage;
  private readonly grants:readonly OperationalGrant[];
  private audit:Audit[]=[];
+ private reviews:ReviewRecord[]=[];
  constructor(engine:SyntheticBookingRepository,directory:TrustedIdentityDirectory,passage:PrivatePassage,grants:unknown){
   if(!denseArray(grants)||!grants.every(validGrant)||new Set(grants.map(g=>g.id)).size!==grants.length)
    throw new Error("INVALID_OPERATIONAL_GRANTS");
@@ -217,6 +222,53 @@ export class GuardianVines {
   const result=this.engine.changeIntent({kind:"account",accountId:p.accountId},id,action,now);
   return this.unchanged(s)?result:"denied";
  }
+ // Private synthetic intent evidence. Never a customer projection or a provider
+ // instruction. Kept in memory until separately approved durable workflow.
+ reviewSnapshot():readonly ReviewRecord[]{return copy(this.reviews);}
+ // A separate case-scoped refund-review grant is required for a refund request.
+ // Reconciliation grants authorize review only, never resolution. No financial
+ // state is mutated, no refund eligibility inferred, no slot reclaimed.
+ financialReview(expected:unknown,now:string,reference:unknown,request:unknown){
+  const deny=()=>({ok:false as const,reason:"DENIED"});
+  if(!this.validTime(now)||!obj(request))return deny();
+  let input:Obj;
+  try{input=copy(request);}catch{return deny();}
+  const kind=input.kind;
+  if((kind!=="refund-review"&&kind!=="reconciliation-review")||!isId(input.id)||!isId(input.bookingId)||
+   Object.keys(input).some(k=>!["kind","id","bookingId","amount"].includes(k)))return deny();
+  const id=input.id,bookingId=input.bookingId,why=kind==="refund-review"?"refund-review":"financial-reconciliation";
+  const stamp=this.stamp(),reviewCount=this.reviews.length;
+  if(expected!==stamp.booking)return {ok:false as const,reason:"STALE_REPOSITORY"};
+  const p=this.actor(reference,now),r=this.record(bookingId),g=p?this.grant(p,bookingId,why,now):undefined;
+  if(!p||p.kind!=="management"||!r||!g||!this.unchanged(stamp)||reviewCount!==this.reviews.length)return deny();
+  const proposal=reviewProposal(r,this.engine.snapshot().ledger.receipts,kind,input.amount);
+  if(!proposal)return deny();
+  const second=this.actor(reference,now),secondGrant=second?this.grant(second,bookingId,why,now):undefined;
+  if(!second||second.kind!=="management"||second.accountId!==p.accountId||secondGrant?.id!==g.id||
+   !this.unchanged(stamp)||reviewCount!==this.reviews.length)return deny();
+  const prior=this.reviews.find(x=>x.id===id);
+  if(prior){
+   if(prior.bookingId!==bookingId||prior.accountId!==p.accountId||prior.grantId!==g.id||
+    prior.bookingRevision!==stamp.booking||!same(prior.proposal,proposal))return deny();
+   return {ok:true as const,status:"policy-pending" as const,recorded:false};
+  }
+  this.reviews.push({id,bookingId,accountId:p.accountId,grantId:g.id,at:now,bookingRevision:stamp.booking,proposal:copy(proposal)});
+  this.audit.push({at:now,actorAccountId:p.accountId,bookingId,purpose:why,grantId:g.id,action:kind,
+   bookingRevision:stamp.booking,authorityRevision:stamp.identity});
+  return {ok:true as const,status:"policy-pending" as const,recorded:true};
+ }
+ // Case-bound recovery projection, audited separately from ordinary reads.
+ financialRecovery(reference:unknown,id:unknown,now:string){
+  if(!this.validTime(now)||!isId(id))return null;
+  const s=this.stamp(),p=this.actor(reference,now),r=this.record(id);
+  const g=p?this.grant(p,id,"financial-reconciliation",now):undefined;
+  if(!p||p.kind!=="management"||!g||!r||!this.unchanged(s))return null;
+  const result=financialRecoveryProjection(r,this.engine.snapshot().ledger.receipts);
+  if(!this.unchanged(s))return null;
+  this.audit.push({at:now,actorAccountId:p.accountId,bookingId:id,purpose:"financial-reconciliation",grantId:g.id,
+   action:"read",bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy(result);
+ }
  // Purpose-bound, case-bound, expiring private operational grant. Read only,
  // audit before returning. No broad list, intake, reference or raw payment event.
  operationalRead(reference:unknown,id:unknown,why:unknown,now:string){
@@ -225,7 +277,7 @@ export class GuardianVines {
   const g=p?this.grant(p,id,why,now):undefined;
   if(!p||p.kind!=="management"||!g||!r||!this.unchanged(s))return null;
   const output=why==="booking-support"?this.bookingOnly(r,now):{id:r.id,artistId:r.artistId,status:this.view(r,now).status,
-   finalPrice:copy(r.finalPrice),creditedDeposit:copy(r.creditedDeposit),balance:this.view(r,now).balance};
+   ...reservationFinancialProjection(r)};
   if(!this.unchanged(s))return null;
   this.audit.push({at:now,actorAccountId:p.accountId,bookingId:r.id,purpose:why,grantId:g.id,action:"read",bookingRevision:s.booking,authorityRevision:s.identity});
   return copy(output);

@@ -333,3 +333,54 @@ test("SV-06 credited receipt survives additional collection but checkout signals
  assert.deepEqual(privateDepositReceipt(r,s.receipts),{bookingId:r.id,amount:usd(2700),creditedAt:t1});
  assert.equal(r.creditedDeposit.minor,2700);
 });
+
+import {financialRecoveryProjection,reviewProposal} from "../apps/web/src/domain/balanced-harvest.ts";
+import {reservationFinancialProjection} from "../apps/web/src/domain/reservations.ts";
+test("SV-07 financial projection retains accepted deposit credit after explicit price acceptance",()=>{
+ const l=start([event()]);unwrap(apply(l));
+ unwrap(l.proposePrice(2,t2,artistA,"instant-a",{id:"harvest-price",price:usd(2000)}));
+ assert.equal(reservationFinancialProjection(l.snapshot().reservations[0]).finalPrice.minor,18000);
+ unwrap(l.acceptPrice(3,t3,client,customer,"instant-a",{id:"harvest-price",price:usd(2000)}));
+ const s=l.snapshot(),r=s.reservations[0],v=financialRecoveryProjection(r,s.receipts);
+ assert.deepEqual(v.acceptedPrice,usd(18000));assert.deepEqual(v.depositDue,usd(2700));
+ assert.deepEqual(v.finalPrice,usd(2000));assert.deepEqual(v.creditedDeposit,usd(2700));
+ assert.deepEqual(v.balance,{due:usd(0),overpaid:usd(700)});assert.equal(v.reviewRequired,true);
+ v.finalPrice.minor=0;assert.equal(l.snapshot().reservations[0].finalPrice.minor,2000);
+});
+test("SV-08 waiver never manufactures a credited collection or refund proposal",()=>{
+ const l=start();unwrap(l.waiveDeposit(1,t1,manager,"instant-a","Synthetic waiver"));
+ const s=l.snapshot(),r=s.reservations[0],v=financialRecoveryProjection(r,s.receipts);
+ assert.equal(v.depositWaived,true);assert.deepEqual(v.creditedDeposit,usd(0));
+ assert.equal(reviewProposal(r,s.receipts,"refund-review",usd(1)),null);
+ assert.deepEqual(v.balance.due,usd(18000));
+});
+test("SV-08 refund review is bounded by verified credited deposit and never executes",()=>{
+ const l=start([event()]);unwrap(apply(l));const s=l.snapshot(),r=s.reservations[0];
+ for(const amount of [usd(0),usd(-1),usd(2701),{currency:"EUR",minor:1},null])assert.equal(reviewProposal(r,s.receipts,"refund-review",amount),null);
+ assert.deepEqual(reviewProposal(r,s.receipts,"refund-review",usd(2700)),{kind:"refund-review",amount:usd(2700)});
+ assert.equal(reviewProposal(r,[],"refund-review",usd(1)),null);assert.deepEqual(l.snapshot(),s);
+});
+test("SV-09 recovery counts distinct unresolved collections, not duplicate notices",()=>{
+ const l=start([event(),event({id:"event-two",chargeId:"charge-two",occurredAt:t2}),event({id:"event-three",chargeId:"charge-two",occurredAt:t2})]);
+ unwrap(apply(l));unwrap(apply(l,"event-two",t2));unwrap(apply(l,"event-three",t3));
+ const s=l.snapshot(),v=financialRecoveryProjection(s.reservations[0],s.receipts);
+ assert.deepEqual(v.creditedDeposit,usd(2700));assert.equal(v.duplicateNotifications,1);
+ assert.deepEqual(v.unresolvedCollections,{count:1,amount:usd(2700),byCategory:{"reconcile-late":0,"reconcile-delayed":0,"reconcile-additional":1,"reconcile-stale-attempt":0}});
+ assert.equal(v.reviewRequired,true);assert.equal(v.settlement,"policy-pending");
+ assert.ok(!JSON.stringify(v).includes("charge-two")&&!JSON.stringify(v).includes("event-two"));
+});
+test("SV-09 late collection cannot be mistaken for credited refundable deposit",()=>{
+ const l=start([event({occurredAt:deadline})]);unwrap(apply(l,"event-one",deadline));
+ const s=l.snapshot(),r=s.reservations[0],v=financialRecoveryProjection(r,s.receipts);
+ assert.equal(v.unresolvedCollections.byCategory["reconcile-late"],1);
+ assert.deepEqual(v.creditedDeposit,usd(0));assert.equal(reviewProposal(r,s.receipts,"refund-review",usd(1)),null);
+ assert.deepEqual(reviewProposal(r,s.receipts,"reconciliation-review",undefined),{kind:"reconciliation-review"});
+ assert.equal(reviewProposal(r,s.receipts,"reconciliation-review",usd(1)),null);
+});
+test("SV-09 exact aggregate reports overflow without imprecise money",()=>{
+ const l=start([event()]);unwrap(apply(l));const s=l.snapshot(),r=s.reservations[0];
+ const make=(id)=>({event:{...event(),id,chargeId:id,amount:usd(Number.MAX_SAFE_INTEGER)},receivedAt:t2,disposition:"reconcile-additional"});
+ const v=financialRecoveryProjection(r,[...s.receipts,make("large-a"),make("large-b")]);
+ assert.equal(v.unresolvedCollections.count,2);assert.equal(v.unresolvedCollections.amount,null);
+ assert.equal(v.reviewRequired,true);
+});

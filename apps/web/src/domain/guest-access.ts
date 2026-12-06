@@ -4,7 +4,7 @@ import type {Customer,Booking} from "./contracts.ts";
 import type {Principal} from "./authorization.ts";
 import {decide} from "./authorization.ts";
 import {denseArray} from "./intake.ts";
-import {reservationBalance} from "./reservations.ts";
+import {reservationFinancialProjection} from "./reservations.ts";
 import type {Reservation} from "./reservations.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -65,7 +65,7 @@ export function revokeGrant(seed:CustomerAccessSeed,id:unknown,now:unknown):Cust
 }
 export function customerAppointmentProjection(r:Reservation){
  return {id:r.id,artistId:r.artistId,status:r.status,mode:r.mode,session:{start:r.candidate.session.start,end:r.candidate.session.end},holdExpiresAt:r.status==="awaiting_deposit"?r.hold?.range.end??null:null,
-  finalPrice:{currency:r.finalPrice.currency,minor:r.finalPrice.minor},creditedDeposit:{currency:r.creditedDeposit.currency,minor:r.creditedDeposit.minor},balance:reservationBalance(r)};
+  ...reservationFinancialProjection(r)};
 }
 export type ManagementIntent="cancel"|"reschedule"|"balance";
 export type IntentResult="denied"|"disabled"|"review-intent"|"automatic-policy-pending"|"balance-intent"|"policy-pending";

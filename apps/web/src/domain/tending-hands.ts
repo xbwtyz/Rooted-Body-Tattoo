@@ -9,6 +9,7 @@ import type {AppointmentRequest,RequestResult} from "./requests.ts";
 import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceUse} from "./resources.ts";
 import {reservationBooking,reservationOccupancy} from "./reservations.ts";
+import {hasUnresolvedCollection} from "./payment-events.ts";
 import type {SyntheticReservationLedger,Reservation} from "./reservations.ts";
 import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts";
 import type {ChangePolicy} from "./guest-access.ts";
@@ -223,7 +224,8 @@ export class TendingHands {
   const ctx=this.customer(reference,r.customerId,now);
   if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
   const policy=this.visitorFixture?.changePolicies.find(p=>p.artistId===r.artistId);
-  const intent=appointmentIntent({principal:ctx.p,customer:ctx.c},reservationBooking(r),action,policy,now);
+  const proposed=appointmentIntent({principal:ctx.p,customer:ctx.c},reservationBooking(r),action,policy,now);
+  const intent=proposed==="balance-intent"&&hasUnresolvedCollection(r.id,this.ledger.snapshot().receipts)?"policy-pending" as const:proposed;
   if(intent!=="review-intent")return fail(intent);
   if(this.changes.some(x=>x.bookingId===r.id&&x.action===action))return fail("DUPLICATE_INTENT");
   if(!same(ctx,this.customer(reference,r.customerId,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");

@@ -17,3 +17,7 @@ Last independently verified head 0550ae36a8ce9daed773d3f3a11811b35d807641, Seed 
 
 ## D-056 — The Tempered Seed
 Last qualified exact head 4e2ade643c181e9daa0a7f3c3b9d8a1c28698cc4, Seed Checks 47706956381 all 22 successful. D-055 qualified. Owner approved SV-04–06. See ../tempered-seed.md. Ten added routine cases. Advisory restart only; new booking identity, accepted policy version and conclusive settlement remain gated. Candidate CI pending; do not poll. Next verify exact head and propose SV-07–09. All existing limits and tests preserved. No actual provider, hosted changes, credentials, payments, emails, charges, Root Audit, deployment, merge or production.
+
+
+## D-057 — The Balanced Harvest
+Last qualified exact head 105f462908a45a63841a6b0010e65b2a4a781ebd, Seed Checks 47707665271 all 22 successful. D-056 qualified. Owner approved SV-07–09. See ../balanced-harvest.md. Ten new routine deterministic cases. Policy-pending private synthetic review only; durable persistence, actual refunds, reconciliation resolution and settlement remain gated. Candidate CI pending; do not poll. Next verify exact head and propose SV-10. All existing tests and limits preserved. No actual provider, hosted changes, credentials, payments, refunds, emails, charges, Root Audit, deployment, merge or production.

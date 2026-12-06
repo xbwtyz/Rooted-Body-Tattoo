@@ -15,7 +15,7 @@ const grant=(purpose,id="instant-a",accountId="manager-a")=>({id:"grant-"+purpos
 const proof=subject=>({subject,email:"fixture@example.invalid",emailVerified:true,issuedAt:clock,expiresAt:end,sessionId:"session-"+subject,purpose:"session",targetId:null});
 const ok=r=>assert.equal(r.ok,true,JSON.stringify(r));
 function fixture(opts={}){
- const r=repo({requests:[request],verifiedEvents:[event()]});
+ const r=repo({requests:[request],verifiedEvents:opts.events??[event()]});
  const refs=new Map([["manager-proof",proof("manager-subject")],["artist-proof",proof("artist-subject")],["guest-artist-proof",proof("guest-artist-subject")],["client-proof",proof("client-subject")],["other-proof",proof("other-subject")]]);
  let verifyHook;
  const ids=new TrustedIdentityDirectory({now:clock,accounts:[
@@ -218,4 +218,56 @@ test("SV delayed verified collection changes authoritative checkout to reconcili
  assert.deepEqual(f.g.checkout("client-proof","instant-a",expires),{kind:"reconciliation-required",bookingId:"instant-a"});
  assert.equal(f.g.depositReceipt("client-proof","instant-a",expires),null);
  assert.equal(f.g.restartEligibility("client-proof","instant-a",expires).kind,"reconciliation-required");
+});
+
+test("SV-07 customer, assigned artist and authorized management share exact accepted financial amounts",()=>{
+ const f=fixture();confirm(f);
+ ok(f.g.transact(2,t2,"artist-proof",{kind:"propose-price",bookingId:"instant-a",proposal:{id:"harvest",price:usd(2000)}}));
+ ok(f.g.transact(3,t3,"client-proof",{kind:"accept-price",bookingId:"instant-a",acceptance:{id:"harvest",price:usd(2000)}}));
+ const a=f.g.appointment("client-proof","instant-a",t3),b=f.g.appointment("artist-proof","instant-a",t3),m=f.g.operationalRead("manager-proof","instant-a","financial-reconciliation",t3);
+ for(const v of [a,b,m]){assert.deepEqual(v.finalPrice,usd(2000));assert.deepEqual(v.creditedDeposit,usd(2700));assert.deepEqual(v.balance,{due:usd(0),overpaid:usd(700)});}
+ assert.equal(f.g.appointment("other-proof","instant-a",t3),null);
+ assert.equal(f.g.appointment("guest-artist-proof","instant-a",t3),null);
+});
+test("SV-08 refund review needs separate live case grant, is audited and replay safe",()=>{
+ const f=fixture({grants:[grant("refund-review"),grant("financial-reconciliation"),grant("deposit-waiver")]});confirm(f);
+ const request={kind:"refund-review",id:"review-a",bookingId:"instant-a",amount:usd(1000)},before=f.r.snapshot();
+ for(const ref of ["client-proof","artist-proof","guest-artist-proof","other-proof","missing","manager-a"])
+  assert.equal(f.g.financialReview(2,t2,ref,request).ok,false);
+ assert.equal(f.g.financialReview(1,t2,"manager-proof",request).reason,"STALE_REPOSITORY");
+ assert.equal(f.g.financialReview(2,t2,"manager-proof",{...request,amount:usd(2701)}).ok,false);
+ assert.deepEqual(f.g.financialReview(2,t2,"manager-proof",request),{ok:true,status:"policy-pending",recorded:true});
+ assert.deepEqual(f.g.financialReview(2,t3,"manager-proof",request),{ok:true,status:"policy-pending",recorded:false});
+ assert.equal(f.g.financialReview(2,t3,"manager-proof",{...request,amount:usd(1001)}).ok,false);
+ assert.equal(f.g.reviewSnapshot().length,1);assert.equal(f.g.auditSnapshot().length,1);
+ assert.equal(f.g.auditSnapshot()[0].action,"refund-review");
+ const review=f.g.reviewSnapshot();review[0].proposal.amount.minor=0;assert.equal(f.g.reviewSnapshot()[0].proposal.amount.minor,1000);
+ assert.deepEqual(f.r.snapshot(),before);
+ assert.equal(f.g.transact(2,t3,"manager-proof",{kind:"refund",bookingId:"instant-a",amount:usd(1000)}).ok,false);
+ const denied=fixture();confirm(denied);assert.equal(denied.g.financialReview(2,t2,"manager-proof",request).ok,false);
+});
+test("SV-08 revoked second identity proof prevents recording refund review",()=>{
+ const f=fixture({grants:[grant("refund-review")]});confirm(f);let calls=0;
+ f.hook(ref=>{if(ref==="manager-proof"&&++calls===1)f.refs.delete(ref);});
+ const before=f.r.snapshot();
+ assert.equal(f.g.financialReview(2,t2,"manager-proof",{kind:"refund-review",id:"review-a",bookingId:"instant-a",amount:usd(1)}).ok,false);
+ assert.deepEqual(f.g.reviewSnapshot(),[]);assert.deepEqual(f.g.auditSnapshot(),[]);assert.deepEqual(f.r.snapshot(),before);
+});
+test("SV-09 recovery read and review require exact financial case grant, with no resolution mutation",()=>{
+ const f=fixture({events:[event(),event({id:"additional",chargeId:"additional-charge",occurredAt:t2})]});confirm(f);
+ ok(f.r.transact(2,t2,[{kind:"verified-event",eventId:"additional"}]));
+ const before=f.r.snapshot(),q={kind:"reconciliation-review",id:"review-a",bookingId:"instant-a"};
+ for(const ref of ["artist-proof","client-proof","other-proof","missing"]){
+  assert.equal(f.g.financialRecovery(ref,"instant-a",t2),null);
+  assert.equal(f.g.financialReview(3,t2,ref,q).ok,false);
+ }
+ assert.equal(f.g.financialRecovery("manager-proof","unknown",t2),null);
+ assert.equal(f.g.financialRecovery("manager-proof","instant-a",end),null);
+ const v=f.g.financialRecovery("manager-proof","instant-a",t2);
+ assert.equal(v.unresolvedCollections.count,1);assert.equal(v.reviewRequired,true);
+ assert.ok(!("customerId" in v)&&!("receipts" in v)&&!("intake" in v));
+ assert.deepEqual(f.g.financialReview(3,t2,"manager-proof",q),{ok:true,status:"policy-pending",recorded:true});
+ assert.equal(f.g.changeIntent("client-proof","instant-a","balance",t2),"policy-pending");
+ assert.equal(f.g.transact(3,t2,"manager-proof",{kind:"resolve-reconciliation",bookingId:"instant-a"}).ok,false);
+ assert.deepEqual(f.r.snapshot(),before);assert.deepEqual(f.g.auditSnapshot().map(a=>a.action),["read","reconciliation-review"]);
 });
