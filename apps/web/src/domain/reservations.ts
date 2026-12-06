@@ -87,6 +87,42 @@ export class SyntheticReservationLedger{
   if(!validSeed(seed))throw new Error("INVALID_LEDGER_SEED");
   this.seed=copy(seed);this.clock=this.seed.now;
  }
+ // Internal trusted persistence restoration only: never accept a client-supplied checkpoint.
+ // The private store verifies canonical digest, revision and relational projection first.
+ static restoreCheckpoint(seed:unknown,s:ReservationSnapshot):SyntheticReservationLedger{
+  const next=new SyntheticReservationLedger(seed);
+  if(!obj(s)||!Number.isSafeInteger(s.revision)||s.revision<0||!isInstant(s.now)||s.now<next.clock||
+   !denseArray(s.reservations)||!denseArray(s.receipts))throw new Error("INVALID_LEDGER_CHECKPOINT");
+  const ids=new Set<string>();
+  for(const r of s.reservations){
+   if(!obj(r)||!obj(r.candidate)||!obj(r.selection)||!obj(r.source)||!isId(r.id)||ids.has(r.id)||
+    !isId(r.artistId)||!isId(r.customerId)||!isInstant(r.createdAt)||!isInstant(r.updatedAt)||
+    r.createdAt<next.clock||r.updatedAt<r.createdAt||r.updatedAt>s.now||
+    !["awaiting_deposit","confirmed","expired"].includes(r.status)||
+    !isTimeRange(r.candidate.session)||!isTimeRange(r.candidate.occupied)||
+    r.candidate.occupied.start>r.candidate.session.start||r.candidate.occupied.end<r.candidate.session.end||
+    r.artistId!==r.selection.artistId||r.artistId!==r.candidate.artistId||
+    !isBooking(reservationBooking(r))||!isMoney(r.acceptedPrice)||!isMoney(r.depositDue)||!isMoney(r.finalPrice)||!isMoney(r.creditedDeposit)||
+    r.depositDue.minor>r.acceptedPrice.minor||!denseArray(r.resourceNeeds)||!denseArray(r.priceProposals)||
+    !next.seed.catalog.some(a=>a.artist.id===r.artistId&&a.offerings.some(o=>o.id===r.selection.offeringId))||
+    (r.depositDue.minor>0&&(!r.hold||!isCheckoutHold(r.hold)||r.hold.bookingId!==r.id||!r.intent))||
+    (r.depositDue.minor===0&&(r.hold!==null||r.intent!==null))||
+    (r.status==="awaiting_deposit"&&!r.hold)||
+    !validateIntake(next.seed.intakeConfigs.find(c=>c.artistId===r.artistId),r.id,r.intake).ok)
+    throw new Error("INVALID_LEDGER_CHECKPOINT");
+   ids.add(r.id);
+  }
+  const events=new Set<string>();
+  const same=(a:SyntheticPaymentEvent,b:SyntheticPaymentEvent)=>a.id===b.id&&a.bookingId===b.bookingId&&a.intentId===b.intentId&&a.attempt===b.attempt&&a.occurredAt===b.occurredAt&&a.amount.currency===b.amount.currency&&a.amount.minor===b.amount.minor&&a.outcome===b.outcome&&a.chargeId===b.chargeId;
+  for(const r of s.receipts){
+   if(!obj(r)||!isSyntheticPaymentEvent(r.event)||events.has(r.event.id)||!ids.has(r.event.bookingId)||
+    !isInstant(r.receivedAt)||r.receivedAt<r.event.occurredAt||r.receivedAt>s.now||
+    !next.seed.verifiedEvents?.some(e=>same(e,r.event)))throw new Error("INVALID_LEDGER_CHECKPOINT");
+   events.add(r.event.id);
+  }
+  next.records=copy([...s.reservations]);next.receipts=copy([...s.receipts]);next.revision=s.revision;next.clock=s.now;
+  return next;
+ }
  snapshot():ReservationSnapshot{return copy({revision:this.revision,now:this.clock,reservations:this.records,receipts:this.receipts});}
  // Internal detached transaction draft. No live repository or public mutation access.
  fork():SyntheticReservationLedger{

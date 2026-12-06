@@ -41,6 +41,21 @@ export class SyntheticBookingRepository implements BookingRepository{
   if(seed.access.grants.some(g=>requests.some(r=>r.id===g.bookingId&&r.customerId!==g.customerId)))throw new Error("INVALID_REPOSITORY_SEED");
   this.ledger=new SyntheticReservationLedger(seed);this.access=copy(seed.access);this.policies=copy(seed.policies);this.requests=copy(requests);this.artists=copy(seed.catalog.map(a=>a.artist));this.clock=seed.now;
  }
+ // Trusted checkpoint hydration. Identity/grant mutation is not enabled by this adapter;
+ // immutable seed access is retained rather than trusting copied permission fields.
+ static restoreCheckpoint(seed:unknown,s:RepositorySnapshot):SyntheticBookingRepository{
+  const r=new SyntheticBookingRepository(seed);
+  if(!obj(s)||!Number.isSafeInteger(s.revision)||s.revision<0||!isInstant(s.now)||s.now<r.clock||
+   !obj(s.ledger)||!isInstant(s.ledger.now)||s.ledger.now>s.now||!denseArray(s.consumedRequestIds))
+   throw new Error("INVALID_REPOSITORY_CHECKPOINT");
+  r.ledger=SyntheticReservationLedger.restoreCheckpoint(seed,s.ledger);
+  const customers=new Set(r.access.customers.map(c=>c.id));
+  if(s.ledger.reservations.some(b=>!customers.has(b.customerId)))throw new Error("INVALID_REPOSITORY_CHECKPOINT");
+  const consumed=s.ledger.reservations.filter(b=>b.source.kind==="approval").map(b=>b.id);
+  if(consumed.length!==s.consumedRequestIds.length||consumed.some((id,i)=>id!==s.consumedRequestIds[i]))
+   throw new Error("INVALID_REPOSITORY_CHECKPOINT");
+  r.revision=s.revision;r.clock=s.now;return r;
+ }
  snapshot():RepositorySnapshot{
   const ledger=this.ledger.snapshot();
   return copy({revision:this.revision,now:this.clock,ledger,access:this.access,consumedRequestIds:ledger.reservations.filter(r=>r.source.kind==="approval").map(r=>r.id)});

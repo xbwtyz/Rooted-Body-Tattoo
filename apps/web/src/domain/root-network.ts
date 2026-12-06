@@ -11,10 +11,14 @@ type Addition=Reservation&Readonly<{policy:Policy}>;
 export type PersistedHistory=Readonly<{seed:unknown;revision:number;batches:readonly Batch[]}>;
 export type Commit=Readonly<{expected:number;at:string;commands:readonly unknown[];add:readonly Addition[];expire:readonly string[]}>;
 export type FinancialCommit=Commit&Readonly<{updates:readonly Reservation[];receipts:readonly PaymentReceipt[]}>;
+export type VerifiedCheckpoint=Readonly<{seed:unknown;revision:number;snapshot:RepositorySnapshot}>;
 export interface RootNetworkStore {
  load():Promise<PersistedHistory>;
  commit(change:Commit):Promise<boolean>;
  commitFinancial?(change:FinancialCommit):Promise<boolean>;
+ // Private store only; null means missing, stale or failed integrity verification.
+ loadCheckpoint?():Promise<VerifiedCheckpoint|null>;
+ commitCheckpoint?(change:FinancialCommit,snapshot:RepositorySnapshot):Promise<boolean>;
 }
 const fail=(reason:string):TransactionResult=>({ok:false,reason});
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -33,6 +37,13 @@ export class PersistentBookingRepository {
  private readonly store:RootNetworkStore;
  private readonly policies:Readonly<Record<string,Policy>>;
  private async restore(){
+  if(this.store.loadCheckpoint&&this.store.commitCheckpoint){
+   const c=await this.store.loadCheckpoint();
+   if(c&&c.revision===c.snapshot?.revision){
+    try{return SyntheticBookingRepository.restoreCheckpoint(c.seed,c.snapshot);}
+    catch{ /* structurally invalid trusted cache: use immutable journal instead */ }
+   }
+  }
   const h=await this.store.load();
   if(!Number.isSafeInteger(h.revision)||h.revision<0||!denseArray(h.batches)||h.batches.length!==h.revision)throw new Error("INVALID_PERSISTED_HISTORY");
   const r=new SyntheticBookingRepository(h.seed);
@@ -68,7 +79,9 @@ export class PersistentBookingRepository {
   // A stale CAS must be retried only after fresh engine validation.
   const change:Commit={expected:before.revision,at:now,commands:structuredClone(commands),add,expire};
   const receipts=after.ledger.receipts.slice(before.ledger.receipts.length);
-  const committed=this.store.commitFinancial
+  const committed=this.store.commitCheckpoint&&this.store.loadCheckpoint
+   ?await this.store.commitCheckpoint({...change,updates,receipts},after)
+   :this.store.commitFinancial
    ?await this.store.commitFinancial({...change,updates,receipts})
    :await this.store.commit(change);
   return committed?result:fail("STALE_REPOSITORY");

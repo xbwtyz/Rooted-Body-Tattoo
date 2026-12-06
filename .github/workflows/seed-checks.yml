@@ -210,10 +210,20 @@ jobs:
           test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
           docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_storm
           docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_benchmark
+      - name: Clone empty schema for Evergreen witnesses
+        run: |
+          set -euo pipefail
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
+          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
+          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_evergreen
+          docker exec nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d nursery_evergreen < supabase/migrations/20261206000600_evergreen_checkpoint.sql
+          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_evergreen nursery_evergreen_benchmark
       - name: Root Network finance and restricted-role witness
         run: node --experimental-strip-types tests/database/root-network-finance.mjs
       - name: Root Network Storm Trial and measured performance
         run: node --experimental-strip-types tests/database/root-network-storm.mjs
+      - name: Evergreen checkpoint integrity and matched benchmark
+        run: node --experimental-strip-types tests/database/root-network-evergreen.mjs
       - name: Destroy disposable database
         if: always()
         run: |

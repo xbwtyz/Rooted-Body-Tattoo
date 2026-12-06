@@ -4,3 +4,5 @@ D-036 authorizes RN-01–RN-03 schema files and execution exclusively in disposa
 D-037 adds migration 4 (transactions) after the original foundation witness; disposable CI only. No hosted execution or new runtime grants.
 
 D-038 adds migration 5 in a separate disposable CI database after earlier witnesses. Hosted execution remains prohibited.
+
+D-040 adds migration 6 for private current-state checkpoints, executed only in separate disposable CI databases; hosted execution prohibited.
