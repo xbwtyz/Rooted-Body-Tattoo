@@ -182,6 +182,17 @@ jobs:
         run: |
           set -euo pipefail
           docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < tests/database/root-network-foundation.sql
+      - name: Apply transaction migration after foundational witness
+        run: |
+          set -euo pipefail
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
+          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
+          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < supabase/migrations/20261206000400_root_transactions.sql
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Root Network transaction witness
+        run: node --experimental-strip-types tests/database/root-network-transactions.mjs
       - name: Destroy disposable database
         if: always()
         run: |
