@@ -13,6 +13,7 @@ import type {SyntheticBookingRepository,TransactionResult} from "./booking-repos
 import type {TrustedIdentityDirectory,IdentitySnapshot} from "./trusted-identity.ts";
 import type {PrivatePassage} from "./private-passage.ts";
 import {denseArray} from "./intake.ts";
+import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -156,6 +157,32 @@ export class GuardianVines {
   if(!current||current.email!==gate.context.customer.email||
    decide(gate.context.principal,"booking.read",{kind:"booking",booking:reservationBooking(r),customer:current},now)!=="allow-intent")return null;
   return this.unchanged(s)?copy(this.view(r,now)):null;
+ }
+ // Checkout contract requires a live account and active artist; guest sensitive actions stay gated.
+ checkout(reference:unknown,id:unknown,now:string){
+  if(!isId(id)||!this.validTime(now))return null;
+  const s=this.stamp(),p=this.actor(reference,now),r=this.record(id);
+  if(!p||p.kind!=="customer"||!r||!this.unchanged(s))return null;
+  const state=this.directory.snapshot();
+  if(this.customerActor(p,state)?.id!==r.customerId||!this.activeArtist(r.artistId,state)||!this.unchanged(s))return null;
+  return checkoutContract(r,now);
+ }
+ // Receipt access is customer-only. A verified guest view can read its own credited
+ // deposit, but cannot initiate any payment, retry or other sensitive action here.
+ depositReceipt(reference:unknown,id:unknown,now:string){
+  if(!isId(id)||!this.validTime(now))return null;
+  const s=this.stamp(),p=this.actor(reference,now),r=this.record(id);
+  if(!p||p.kind!=="customer"||!r||!this.unchanged(s)||this.customerActor(p,this.directory.snapshot())?.id!==r.customerId)return null;
+  const result=privateDepositReceipt(r,this.engine.snapshot().ledger.receipts);
+  return this.unchanged(s)?result:null;
+ }
+ guestDepositReceipt(reference:unknown,id:unknown,now:string){
+  if(!isId(id)||!this.validTime(now))return null;
+  const s=this.stamp();
+  if(!this.guestAppointment(reference,id,now)||!this.unchanged(s))return null;
+  const r=this.record(id);
+  const result=r?privateDepositReceipt(r,this.engine.snapshot().ledger.receipts):null;
+  return this.unchanged(s)?result:null;
  }
  history(reference:unknown,now:string){
   if(!this.validTime(now))return [];

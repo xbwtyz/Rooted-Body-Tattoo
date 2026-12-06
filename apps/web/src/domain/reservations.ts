@@ -6,7 +6,7 @@ import {decide} from "./authorization.ts";
 import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceNeed,ResourceUse} from "./resources.ts";
 import {depositAmount,calculateBalance} from "./money.ts";
-import {isSyntheticPaymentEvent} from "./payment-events.ts";
+import {isSyntheticPaymentEvent,samePaymentEvent} from "./payment-events.ts";
 import type {PaymentIntent,PaymentReceipt,SyntheticPaymentEvent,WaiverAudit,PriceProposal,EventDisposition} from "./payment-events.ts";
 import {isBookingCatalog,availabilityForOffering,revalidateOfferingCandidate,sameSelection} from "./offerings.ts";
 import type {BookingCatalog,PreparedOffering} from "./offerings.ts";
@@ -277,6 +277,10 @@ export class SyntheticReservationLedger{
    this.receipts.some(x=>x.event.bookingId===id&&x.event.outcome==="succeeded"))return fail("WAIVER_NOT_ALLOWED");
   const waiver:WaiverAudit={bookingId:r.id,accountId:principal.accountId,at:now,reason,waivedAmount:copy(r.depositDue)};
   return this.replace({...r,status:"confirmed",updatedAt:now,waiver,intent:{...i,state:"waived"}},now);
+ }
+ // Internal binding check for the verified-delivery adapter. No event discovery or raw data exposed.
+ matchesVerifiedEvent(event:unknown):event is SyntheticPaymentEvent{
+  return isSyntheticPaymentEvent(event)&&!!this.seed.verifiedEvents?.some(e=>samePaymentEvent(e,event));
  }
  // Trusted INTERNAL synthetic adapter: only pre-seeded fixture events can enter.
  // Never expose this method as a customer endpoint; event IDs are not credentials.

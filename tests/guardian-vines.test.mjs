@@ -181,3 +181,24 @@ test("audits and returned projections are detached; denial adds no successful-re
  assert.equal(f.g.auditSnapshot()[0].purpose,"booking-support");
  assert.equal(f.g.appointment("client-proof","instant-a",clock).status,"awaiting_deposit");
 });
+
+test("SV checkout contract and receipt require current verified customer ownership",()=>{
+ const f=fixture();start(f);
+ assert.equal(f.g.checkout("client-proof","instant-a",clock).kind,"payment-required");
+ for(const ref of ["other-proof","artist-proof","manager-proof","client-a","bloom-grant","missing"]){
+  assert.equal(f.g.checkout(ref,"instant-a",clock),null);
+  assert.equal(f.g.depositReceipt(ref,"instant-a",clock),null);
+ }
+ assert.equal(f.g.depositReceipt("client-proof","instant-a",clock),null);
+ ok(f.r.transact(1,t1,[{kind:"verified-event",eventId:"bloom-event"}]));
+ assert.equal(f.g.checkout("client-proof","instant-a",t1).kind,"paid");
+ assert.deepEqual(f.g.depositReceipt("client-proof","instant-a",t1),{bookingId:"instant-a",amount:usd(2700),creditedAt:t1});
+ f.refs.delete("client-proof");assert.equal(f.g.depositReceipt("client-proof","instant-a",t1),null);
+});
+test("SV guest read is scoped and checkout remains step-up gated",()=>{
+ const f=fixture();guestReady(f);
+ assert.equal(f.g.checkout("guest-proof",guestBooking.id,clock),null);
+ assert.equal(f.g.guestDepositReceipt("guest-proof","instant-a",clock),null);
+ assert.equal(f.g.guestDepositReceipt("bloom-grant",guestBooking.id,clock),null);
+ assert.equal(f.g.guestDepositReceipt("guest-proof",guestBooking.id,clock),null);
+});

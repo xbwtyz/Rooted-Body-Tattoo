@@ -11,6 +11,7 @@ import {isBookingCatalog} from "./offerings.ts";
 import {isAppointmentRequest,artistQueueSummary} from "./requests.ts";
 import type {AppointmentRequest} from "./requests.ts";
 import {isSupportedEpoch} from "./calendar-time.ts";
+import {samePaymentEvent} from "./payment-events.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -122,6 +123,16 @@ export class SyntheticBookingRepository implements BookingRepository{
   }
   this.ledger=draft;this.access=access;this.clock=now;this.revision++;
   return {ok:true,revision:this.revision,applied:commands.length};
+ }
+ // Trusted adapter only. Full normalized event must agree with immutable ledger fixture.
+ // Duplicate delivery does not advance either repository or ledger revision.
+ applyVerifiedPaymentDelivery(expected:unknown,now:string,event:unknown):TransactionResult{
+  if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock)return fail("INVALID_TIME");
+  if(expected!==this.revision||this.revision===Number.MAX_SAFE_INTEGER)return fail("STALE_REPOSITORY");
+  if(!this.ledger.matchesVerifiedEvent(event)||event.occurredAt>now)return fail("UNVERIFIED_EVENT");
+  const previous=this.ledger.snapshot().receipts.find(r=>r.event.id===event.id);
+  if(previous)return samePaymentEvent(previous.event,event)?{ok:true,revision:this.revision,applied:0}:fail("EVENT_MISMATCH");
+  return this.transact(expected,now,[{kind:"verified-event",eventId:event.id}]);
  }
  availableSessions(selection:unknown,now:string,window:unknown){
   if(!isInstant(now)||now<this.clock)return fail("INVALID_TIME");

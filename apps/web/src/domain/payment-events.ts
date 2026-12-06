@@ -17,3 +17,10 @@ export type EventDisposition="failed"|"ignored-stale-failure"|"confirmed"|"recon
 export type PaymentReceipt=Readonly<{event:SyntheticPaymentEvent;receivedAt:string;disposition:EventDisposition}>;
 export type WaiverAudit=Readonly<{bookingId:string;accountId:string;at:string;reason:string;waivedAmount:Money}>;
 export type PriceProposal=Readonly<{id:string;previous:Money;proposed:Money;issuedAt:string;acceptedAt:string|null}>;
+
+ // Compare canonical financial fields, never caller-controlled serialization order.
+export function samePaymentEvent(a:SyntheticPaymentEvent,b:SyntheticPaymentEvent):boolean{
+ return a.id===b.id&&a.bookingId===b.bookingId&&a.intentId===b.intentId&&a.attempt===b.attempt&&
+ a.occurredAt===b.occurredAt&&a.amount.currency===b.amount.currency&&a.amount.minor===b.amount.minor&&
+ a.outcome===b.outcome&&a.chargeId===b.chargeId;
+}

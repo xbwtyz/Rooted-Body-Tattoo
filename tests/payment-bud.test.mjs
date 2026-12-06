@@ -186,3 +186,62 @@ test("management waiver requires explicit correct booking ID and separate reason
  const r=unwrap(l.waiveDeposit(1,t1,manager,"instant-a","Synthetic exception"));
  assert.equal(r.waiver.bookingId,"instant-a");assert.equal(r.waiver.reason,"Synthetic exception");
 });
+
+import {SyntheticVerifiedPaymentAdapter,checkoutContract,privateDepositReceipt} from "../apps/web/src/domain/sealed-vault.ts";
+import {repo as vaultRepo,command as vaultCommand,secondInput as vaultSecondInput} from "./fixtures/bloom.ts";
+import {noDepositCatalog} from "./fixtures/reservations.ts";
+const delivery=(e,reference="fixture-delivery-a")=>({reference,event:e});
+const vaultStart=(events=[event()])=>{const r=vaultRepo({verifiedEvents:events});assert.ok(r.transact(0,clock,[vaultCommand()]).ok);return r;};
+test("SV-01 checkout reads accepted amount, zero-deposit and original deadline",()=>{
+ const r=vaultStart().snapshot().ledger.reservations[0];
+ assert.deepEqual(checkoutContract(r,clock),{kind:"payment-required",bookingId:r.id,intentId:r.intent.id,attempt:1,amount:usd(2700),holdExpiresAt:deadline});
+ assert.equal(checkoutContract(r,deadline).kind,"unavailable");
+ const z=vaultRepo({catalog:noDepositCatalog});assert.ok(z.transact(0,clock,[vaultCommand(instantInput(noDepositCatalog))]).ok);
+ assert.deepEqual(checkoutContract(z.snapshot().ledger.reservations[0],clock),{kind:"no-payment-required",bookingId:"instant-a"});
+});
+test("SV-02 exact verified delivery binds every field and rejects extra claims",()=>{
+ const e=event(),d=delivery(e),a=new SyntheticVerifiedPaymentAdapter([d]),r=vaultStart(),before=r.snapshot();
+ for(const bad of [e.id,e,{...d,reference:e.id},{...d,verified:true},delivery({...e,bookingId:"other"}),delivery({...e,intentId:"other"}),delivery({...e,attempt:2}),delivery({...e,occurredAt:t2}),delivery({...e,amount:usd(2701)}),delivery({...e,amount:{currency:"EUR",minor:2700}}),delivery({...e,chargeId:"other"}),delivery({...e,outcome:"failed",chargeId:null}),delivery({...e,extra:true})]){
+  assert.deepEqual(a.ingest(r,1,t1,bad),fail("UNVERIFIED_EVENT"));assert.deepEqual(r.snapshot(),before);
+ }
+ assert.equal(a.ingest(r,0,t1,d).reason,"STALE_REPOSITORY");
+ assert.equal(a.ingest(r,1,clock,d).ok,false);
+ assert.ok(a.ingest(r,1,t1,d).ok);
+ assert.equal(r.snapshot().ledger.reservations[0].status,"confirmed");
+});
+test("SV-02 immutable fixture and independent ledger binding",()=>{
+ const e=event(),d=delivery(e),a=new SyntheticVerifiedPaymentAdapter([d]);
+ d.event.amount.minor=999;assert.equal(a.ingest(vaultStart(),1,t1,d).ok,false);
+ const original=delivery(event());assert.ok(a.ingest(vaultStart(),1,t1,original).ok);
+ const r=vaultStart([event({amount:usd(2701)})]),before=r.snapshot();
+ assert.equal(a.ingest(r,1,t1,original).ok,false);assert.deepEqual(r.snapshot(),before);
+ assert.throws(()=>new SyntheticVerifiedPaymentAdapter([original,delivery(event({amount:usd(1)}),"fixture-other")]),/INVALID_PAYMENT_FIXTURES/);
+ assert.throws(()=>new SyntheticVerifiedPaymentAdapter([delivery(event(),"event-one")]),/INVALID_PAYMENT_FIXTURES/);
+});
+test("SV-03 duplicate delivery is a true repository and ledger no-op",()=>{
+ const e=event(),d=delivery(e),again=delivery(e,"fixture-delivery-b"),a=new SyntheticVerifiedPaymentAdapter([d,again]),r=vaultStart();
+ assert.ok(a.ingest(r,1,t1,d).ok);const before=r.snapshot();
+ for(const v of [d,again]){assert.deepEqual(a.ingest(r,2,t2,v),{ok:true,revision:2,applied:0});assert.deepEqual(r.snapshot(),before);}
+ assert.equal(a.ingest(r,1,t2,d).reason,"STALE_REPOSITORY");
+});
+test("SV-03 duplicate charge and cross-booking collision retain ledger authority",()=>{
+ const e=event(),dup=event({id:"event-two"}),collision=event({id:"event-three",bookingId:"instant-b",intentId:"instant-b",occurredAt:t2});
+ const d=delivery(e),d2=delivery(dup,"fixture-delivery-b"),d3=delivery(collision,"fixture-delivery-c");
+ const r=vaultStart([e,dup,collision]),a=new SyntheticVerifiedPaymentAdapter([d,d2,d3]);
+ assert.ok(a.ingest(r,1,t1,d).ok);assert.ok(a.ingest(r,2,t1,d2).ok);
+ const snapshot=r.snapshot();assert.equal(snapshot.ledger.receipts.at(-1).disposition,"duplicate-charge");
+ assert.equal(snapshot.ledger.reservations[0].creditedDeposit.minor,2700);
+ assert.ok(r.transact(3,t1,[vaultCommand(vaultSecondInput())]).ok);
+ const before=r.snapshot();assert.equal(a.ingest(r,4,t2,d3).reason,"CHARGE_COLLISION");assert.deepEqual(r.snapshot(),before);
+});
+test("SV-03 only credited deposits produce detached private receipts",()=>{
+ const e=event(),dup=event({id:"event-two"}),d=delivery(e),d2=delivery(dup,"fixture-delivery-b");
+ const a=new SyntheticVerifiedPaymentAdapter([d,d2]),r=vaultStart([e,dup]);
+ const view=()=>{const s=r.snapshot();return privateDepositReceipt(s.ledger.reservations[0],s.ledger.receipts);};
+ assert.equal(view(),null);assert.ok(a.ingest(r,1,t1,d).ok);assert.ok(a.ingest(r,2,t2,d2).ok);
+ const receipt=view();assert.deepEqual(receipt,{bookingId:"instant-a",amount:usd(2700),creditedAt:t1});
+ receipt.amount.minor=0;assert.equal(view().amount.minor,2700);
+ const late=event({occurredAt:deadline}),l=vaultStart([late]),adapter=new SyntheticVerifiedPaymentAdapter([delivery(late)]);
+ assert.ok(adapter.ingest(l,1,deadline,delivery(late)).ok);
+ const s=l.snapshot();assert.equal(privateDepositReceipt(s.ledger.reservations[0],s.ledger.receipts),null);
+});
