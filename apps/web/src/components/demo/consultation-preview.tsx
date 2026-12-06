@@ -49,7 +49,7 @@ export function ConsultationPreview({store,reference,now,acceptedPrice,artist,se
      </label>)}
      {config.mockReference&&<label className="demo-check"><input type="checkbox" checked={mock} onChange={e=>setMock(e.target.checked)}/>Include fictional reference metadata</label>}
      <button type="button" onClick={submit}>{mode==="instant"?"Accept exact "+money(acceptedPrice!.minor)+" and begin sample checkout":"Submit sample consultation"}</button>
-    </>:<p>Choose an approval-based service and a fictional customer session.</p>}
+    </>:<p>Choose an approval-based service and a fictional customer session, or select an available instant-booking time with a visible price.</p>}
     <p data-testid="consultation-message" aria-live="polite">{message}</p>
    </Surface>
    <Surface><h3>My sample consultations</h3>

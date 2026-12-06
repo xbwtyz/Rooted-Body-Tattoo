@@ -1,7 +1,7 @@
 # Current cultivation checkpoint
 
-Cycle IV — The Living Roots, operation 07 The Visitor's Path, Batch III The Reserved Seed. Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
+Cycle IV — The Living Roots, operation 07 The Visitor's Path, Batch IV The Returning Visitor. Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
 
-Last qualified head 75142eba13b8ed157e10d951ebc358a470ba681e, Seed Checks 47701083738 all 22 completed successfully. 395 Node tests at VP-01–06.
+Last qualified head 6b2b1e98a125566d1e7d1d7f212c7d04f00a5766, Seed Checks 47702545120 all 22 completed successfully. 402 Node tests at VP-01–09.
 
-D-053 approved VP-07–09. See ../reserved-seed.md. Seven new deterministic tests and integrated browser witnesses. Current-state detached ledger checkout, exclusive holds and expiry, fixed synthetic payment confirmation, accountless instant checkout, verified fictional recovery/optional linking, scoped appointment and review intents. Candidate CI pending; do not poll. Next verify exact head and propose VP-10 separately. No hosted changes, real credentials, actual payments, emails, charges, Root Audit, deployment, merge or production.
+D-054 approved VP-10/RV-01–10. See ../returning-visitor.md. Nine new routine deterministic cases including timing, integrated browser timing and accessibility. Corrected recovery initialization, offboarding flags, detached checkout occupancy, input snapshot/reentrancy and stale UI state. Existing tests/limits preserved. RETURNING_ENGINE and RETURNING_BROWSER evidence pending. Proposed Operation 08 roadmap ../../planning/seed-vault-awakens.md. Candidate CI pending; do not poll. Next verify exact head, retrieve timing and seek separate approval. No hosted changes, real credentials, payments, emails, charges, Root Audit, deployment, merge or production.

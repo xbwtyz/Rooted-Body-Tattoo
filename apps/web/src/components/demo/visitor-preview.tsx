@@ -93,6 +93,6 @@ export function VisitorPreview({store,reference,now,onAdvance,onCommit}:{store:T
    </Surface>
   </div>
   <ConsultationPreview key={reference} store={store} reference={reference} now={now} acceptedPrice={current?found?.price??null:null} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
-  <AppointmentPreview store={store} reference={reference} now={now} onAdvance={onAdvance} onCommit={onCommit}/>
+  <AppointmentPreview key={reference} store={store} reference={reference} now={now} onAdvance={onAdvance} onCommit={onCommit}/>
  </section>;
 }

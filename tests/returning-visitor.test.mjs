@@ -1,0 +1,157 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createGroveEnvironment,groveNow as now,sampleGuest} from "../apps/web/src/demo/grove-preview.ts";
+import {createTimePreview,sampleWindow} from "../apps/web/src/demo/time-preview.ts";
+import {createTendingPreview} from "../apps/web/src/demo/tending-preview.ts";
+import {groveDraft} from "../apps/web/src/domain/artist-grove.ts";
+const a="demo-artist-a",b="demo-artist-b",slug="sample-artist-1",service="fixed-session";
+function fixture(){const e=createGroveEnvironment(),time=createTimePreview(e.grove);return {...e,time,h:createTendingPreview(e.directory,time)};}
+const ok=r=>assert.equal(r.ok,true,JSON.stringify(r));
+const own=(h,at=now)=>h.customerView("customer-a",at);
+const plus=m=>new Date(Date.parse(now)+m*60000).toISOString();
+const session={start:"2030-01-07T22:00:00.000Z",end:"2030-01-07T23:00:00.000Z"};
+const price={currency:"USD",minor:16000};
+const answers=[{fieldId:"concept",value:"Fictional fern"},{fieldId:"placement",value:"Sample arm"},{fieldId:"size",value:"Sample 5 cm"}];
+function handoff(h,customer="customer-a"){
+ const cv=h.customerView(customer,now),r=h.submitVisitorRequest(customer,cv.revision,{artistSlug:slug,offeringSlug:service,durationMinutes:60,version:h.visitorVersion(slug,now),preferred:null,intakeRevision:h.visitorIntakeView(slug,now).revision,answers,mockReference:false},now);ok(r);
+ const v=h.artistView("resident",a,now),request=v.requests.find(q=>q.id===r.requestId);
+ ok(h.requestAction("resident",v.revision,request.id,request.revision,"quote",{id:"quote-"+r.requestId,session,durationMinutes:60,price},now));
+ const fresh=h.customerView(customer,now),offer=fresh.requests.find(q=>q.id===r.requestId);
+ ok(h.accept(customer,fresh.revision,offer.id,offer.revision,{offerId:offer.offer.id,price,session},now));
+ const accepted=h.customerView(customer,now),q=accepted.requests.find(q=>q.id===r.requestId);
+ const c=h.prepareCheckoutHandoff(customer,accepted.revision,q.id,q.revision,now);ok(c);return c.handoff;
+}
+function visible(f,id=a,ref="resident"){
+ const r=f.grove.read(ref,id,now);ok(f.grove.commit(ref,id,r.revision,{...groveDraft(r),publicPricing:true},now));
+}
+function instantPayload(h,artistSlug=slug,at=now){
+ const slots=h.visitorAvailability(artistSlug,service,"instant",60,at,sampleWindow);ok(slots);assert.ok(slots.slots.some(s=>s.start===session.start));
+ return {artistSlug,offeringSlug:service,durationMinutes:60,version:slots.version,session,acceptedPrice:slots.price,intakeRevision:h.visitorIntakeView(artistSlug,at).revision,answers,mockReference:false};
+}
+
+import {performance} from "node:perf_hooks";
+import {timeDraft} from "../apps/web/src/domain/time-garden.ts";
+test("RV-02 complete instant journey, deposit credit, price acceptance, and review intents preserve accepted interval",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const p=instantPayload(h),r=h.acquireInstant("customer-a",own(h).revision,p,now);ok(r);
+ const id=r.appointment.id;
+ ok(h.simulateDeposit("customer-a",own(h).revision,id,now));
+ const before=own(h).appointments.find(x=>x.id===id);
+ ok(h.priceAction("resident",own(h).revision,id,"propose",{id:"price-first",price:{currency:"USD",minor:18000}},now));
+ ok(h.priceAction("resident",own(h).revision,id,"propose",{id:"price-latest",price:{currency:"USD",minor:19000}},now));
+ assert.equal(h.priceAction("customer-a",own(h).revision,id,"accept",{id:"price-first",price:{currency:"USD",minor:18000}},now).ok,false);
+ ok(h.priceAction("customer-a",own(h).revision,id,"accept",{id:"price-latest",price:{currency:"USD",minor:19000}},now));
+ ok(h.appointmentChange("customer-a",own(h).revision,id,"cancel",now));
+ ok(h.appointmentChange("customer-a",own(h).revision,id,"reschedule",now));
+ const after=own(h).appointments.find(x=>x.id===id);
+ assert.equal(after.finalPrice.minor,19000);assert.equal(after.creditedDeposit.minor,5000);
+ assert.equal(after.balance.due.minor,14000);assert.equal(after.status,"confirmed");
+ assert.deepEqual(after.session,before.session);
+});
+test("RV-03 accepted consultation is nonoccupying until acquisition and retains exact quote after confirmation",()=>{
+ const {h}=fixture(),before=h.visitorAvailability(slug,service,"approval",60,now,sampleWindow).slots,c=handoff(h);
+ assert.deepEqual(h.visitorAvailability(slug,service,"approval",60,now,sampleWindow).slots,before);
+ assert.equal(h.acquireApproval("customer-a",{...c,acceptedPrice:{currency:"USD",minor:1}},now).ok,false);
+ const r=h.acquireApproval("customer-a",c,now);ok(r);ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ const appointment=own(h).appointments.find(x=>x.id===r.appointment.id);
+ assert.equal(appointment.finalPrice.minor,16000);assert.equal(appointment.balance.due.minor,11000);
+ assert.ok(!h.artistView("resident",a,now).requests.some(q=>q.id===r.appointment.id));
+});
+test("RV-04 released hold permits independent new checkout while other artist hold remains occupied",()=>{
+ const f=fixture(),{h}=f;visible(f);visible(f,b,"visiting");
+ const first=h.acquireInstant("customer-a",own(h).revision,instantPayload(h),now);ok(first);
+ const later=plus(10),second=h.acquireInstant("customer-b",h.customerView("customer-b",later).revision,instantPayload(h,"sample-artist-2",later),later);ok(second);
+ const at=plus(30);
+ ok(h.expireCheckoutHolds(own(h,later).revision,at));
+ assert.equal(own(h,at).appointments.find(x=>x.id===first.appointment.id).status,"expired");
+ assert.equal(h.customerView("customer-b",at).appointments.find(x=>x.id===second.appointment.id).status,"awaiting_deposit");
+ const replacement=h.acquireInstant("customer-a",own(h,at).revision,instantPayload(h,slug,at),at);ok(replacement);
+ assert.notEqual(replacement.appointment.id,first.appointment.id);
+ assert.equal(h.simulateDeposit("customer-a",own(h,at).revision,first.appointment.id,at).ok,false);
+});
+test("RV-05 wrong-email future recovery cannot initialize or poison private recovery clock; replay and scope remain gated",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(h),now);ok(r);
+ const id=r.appointment.id;
+ const wrong=h.requestGuestRecovery({bookingId:id,email:"wrong@example.invalid"},plus(20));
+ assert.deepEqual(wrong,h.requestGuestRecovery({bookingId:"missing",email:sampleGuest.email},now));
+ assert.deepEqual(wrong,h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now));
+ assert.equal(h.redeemGuestMailbox("customer-a",id,now).ok,false);
+ ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ assert.equal(h.redeemGuestMailbox("guest-checkout",id,now).ok,false);
+ assert.equal(h.guestAction("guest-checkout",id,"accept-price",now),"step-up-required");
+ assert.equal(h.guestAction("guest-checkout",id,"balance",now),"step-up-required");
+ assert.equal(h.guestAppointment("anonymous",id,now),null);
+ assert.equal(h.guestAppointment("guest-checkout",id,plus(1440)),null);
+});
+test("RV-06 checkout output and public/customer projections omit private intake, proof and payment metadata",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),{...instantPayload(h),mockReference:true},now);ok(r);
+ const id=r.appointment.id;
+ const serialized=JSON.stringify([r,h.visitorDirectory(now),h.customerView("customer-a",now)]);
+ for(const secret of ["Fictional fern","references/","guest@example.invalid","demo-guest-account","resourceNeeds","intentId","chargeId","storageKey"])assert.ok(!serialized.includes(secret),secret);
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ const projection=h.guestAppointment("guest-checkout",id,now);
+ assert.ok(projection);assert.ok(!JSON.stringify(projection).includes("storageKey"));
+ assert.equal(h.customerView("guest-checkout",now),null);
+ assert.equal(h.customerView("guest-linked",now),null);
+});
+test("RV-07 offboarding counts consumed request once, excludes logical expiry and preserves accepted history",()=>{
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+ const id=r.appointment.id,prior=own(h).appointments;
+ ok(h.deactivate("management",own(h).revision,a,now));
+ const flags=h.managementView("management",now).resolutionFlags;
+ assert.equal(flags.filter(x=>x.id===id).length,1);
+ assert.equal(flags.find(x=>x.id===id).status,"awaiting_deposit");
+ assert.equal(h.managementView("management",plus(30)).resolutionFlags.some(x=>x.id===id),false);
+ assert.deepEqual(own(h).appointments,prior);
+ assert.equal(h.visitorLink(slug,service,now).kind,"not-found");
+});
+test("RV-07 imported busy periods flag confirmed conflicts without moving the appointment; management cannot edit schedule",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("customer-a",own(h).revision,instantPayload(h),now);ok(r);
+ ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ const prior=own(h).appointments.find(x=>x.id===r.appointment.id);
+ const t=f.time.read("resident",a,now),d=timeDraft(t);d.busy=[{id:"new-busy",range:session}];
+ assert.equal(f.time.commit("management",a,t.revision,t.profileRevision,d,now).ok,false);
+ ok(f.time.commit("resident",a,t.revision,t.profileRevision,d,now));
+ assert.ok(f.time.read("resident",a,now).conflicts.includes(r.appointment.id));
+ assert.deepEqual(own(h).appointments.find(x=>x.id===r.appointment.id),prior);
+});
+test("RV-06 hidden price, revoked publication, malformed checkout and stale selection fail closed",()=>{
+ const f=fixture(),{h}=f;
+ const hidden=h.visitorAvailability(slug,service,"instant",60,now,sampleWindow);ok(hidden);assert.equal(hidden.price,null);
+ const p={artistSlug:slug,offeringSlug:service,durationMinutes:60,version:hidden.version,session,acceptedPrice:{currency:"USD",minor:15000},intakeRevision:h.visitorIntakeView(slug,now).revision,answers,mockReference:false};
+ assert.equal(h.acquireInstant("customer-a",own(h).revision,p,now).reason,"PRICE_NOT_PUBLIC");
+ visible(f);const visiblePayload=instantPayload(h);
+ assert.equal(h.acquireInstant("customer-a",own(h).revision,{...visiblePayload,answers:()=>{}},now).reason,"INVALID_RESERVATION");
+ const row=f.grove.read("resident",a,now);ok(f.grove.commit("resident",a,row.revision,{...groveDraft(row),published:false},now));
+ assert.equal(h.acquireInstant("customer-a",own(h).revision,visiblePayload,now).ok,false);
+ assert.equal(own(h).appointments.length,1);
+});
+test("RV-08 measured integrated engine operations, three independent synthetic samples",()=>{
+ const samples={};
+ function measure(key,fn){const start=performance.now(),r=fn();const ms=performance.now()-start;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;}
+ for(let i=0;i<3;i++){
+  const f=fixture(),{h}=f;visible(f);
+  assert.equal(measure("directory",()=>h.visitorDirectory(now)).length,2);
+  const slots=measure("availability",()=>h.visitorAvailability(slug,service,"approval",60,now,sampleWindow));ok(slots);
+  const req=measure("consultationSubmit",()=>h.submitVisitorRequest("customer-a",own(h).revision,{artistSlug:slug,offeringSlug:service,durationMinutes:60,version:slots.version,preferred:null,intakeRevision:h.visitorIntakeView(slug,now).revision,answers,mockReference:false},now));ok(req);
+  const v=h.artistView("resident",a,now),q=v.requests.find(x=>x.id===req.requestId);
+  ok(measure("quote",()=>h.requestAction("resident",v.revision,q.id,q.revision,"quote",{id:"measure-quote",session,durationMinutes:60,price},now)));
+  const cv=own(h),offer=cv.requests.find(x=>x.id===q.id);
+  ok(measure("accept",()=>h.accept("customer-a",cv.revision,q.id,offer.revision,{offerId:offer.offer.id,price,session},now)));
+  const current=own(h),accepted=current.requests.find(x=>x.id===q.id);
+  const c=measure("handoff",()=>h.prepareCheckoutHandoff("customer-a",current.revision,q.id,accepted.revision,now));ok(c);
+  const r=measure("checkout",()=>h.acquireApproval("customer-a",c.handoff,now));ok(r);
+  ok(measure("deposit",()=>h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now)));
+  assert.ok(measure("appointments",()=>own(h)).appointments.some(x=>x.id===r.appointment.id));
+  ok(measure("changeIntent",()=>h.appointmentChange("customer-a",own(h).revision,r.appointment.id,"reschedule",now)));
+  const g=fixture();visible(g);const guest= g.h.acquireInstant("guest-checkout",g.h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(g.h),now);ok(guest);
+  measure("recovery",()=>g.h.requestGuestRecovery({bookingId:guest.appointment.id,email:sampleGuest.email},now));
+  ok(measure("redeem",()=>g.h.redeemGuestMailbox("guest-checkout",guest.appointment.id,now)));
+  assert.ok(measure("guestRead",()=>g.h.guestAppointment("guest-checkout",guest.appointment.id,now)));
+ }
+ const result=Object.fromEntries(Object.entries(samples).map(([key,values])=>{const sorted=values.sort((a,b)=>a-b);return [key,{samples:sorted.length,minMs:sorted[0],medianMs:sorted[1],maxMs:sorted[2]}];}));
+ console.log("RETURNING_ENGINE "+JSON.stringify(result));
+});

@@ -109,9 +109,11 @@ export class TendingHands {
  private checkoutDraft(now:string){
   const catalog=this.visitorCatalog(now);if(!catalog)return null;
   const ids=new Set(catalog.map(r=>r.artist.id)),offers=new Set(catalog.flatMap(r=>r.offerings.map(o=>o.id)));
+  // Independent calendar blocks only; ledger-owned holds expire dynamically.
+  const owned=new Set(this.ledger.snapshot().reservations.map(r=>r.id));
   const occupancy:OccupiedInterval[]=catalog.flatMap(r=>{
    const t=this.time.trustedRecord(r.artist.id,now);
-   return t?occupied(t):[];
+   return t?occupied({...t,appointments:t.appointments.filter(a=>!owned.has(a.id))}):[];
   });
   return this.ledger.forkCurrent({catalog,intakeConfigs:this.visitorIntake.filter(c=>ids.has(c.artistId)),
    requests:this.requests.filter(r=>ids.has(r.artistId)),occupancy,
@@ -119,9 +121,10 @@ export class TendingHands {
  }
  private guestCustomer(reference:unknown,now:string):Customer|null{
   if(!this.visitorFixture||!isInstant(now)||now<this.clock)return null;
-  const id=this.visitorFixture.verifyGuest(reference,now);
+  const stamp=this.stamp();let id:string|null;
+  try{id=this.visitorFixture.verifyGuest(reference,now);}catch{return null;}
   const state=this.directory.snapshot(),c=state.customers.find(c=>c.id===id);
-  if(now<state.now||!c)return null;
+  if(!same(stamp,this.stamp())||now<this.clock||now<state.now||!c)return null;
   if(c.accountId!==null&&!state.accounts.some(a=>a.id===c.accountId&&a.status==="active"&&a.binding.kind==="customer"&&a.binding.customerId===c.id))return null;
   return c;
  }
@@ -133,6 +136,7 @@ export class TendingHands {
   const c=this.guestCustomer(reference,now);
   if(!c||c.accountId!==null)return null;
   const expiresAt=new Date(Date.parse(now)+30*60000).toISOString();
+  if(!isInstant(expiresAt))return null;
   const principal:Principal={kind:"guest-booking",bookingId:id,expiresAt,revoked:false};
   return {p:principal,c};
  }
@@ -144,6 +148,7 @@ export class TendingHands {
  // Atomic approval checkout: no externally supplied private records or prices
  // beyond the exact, previously accepted handoff. Commit only after final CAS.
  acquireApproval(reference:unknown,input:unknown,now:string){
+  try{input=copy(input);}catch{return fail("STALE_HANDOFF");}
   const stamp=this.stamp(),validated=this.validateCheckoutHandoff(reference,input,now);
   if(!validated.ok)return validated;
   const handoff=validated.handoff,r=this.requests.find(x=>x.id===handoff.requestId)!;
@@ -158,6 +163,7 @@ export class TendingHands {
  // plus validated synthetic intake. Hidden-price work must use approval path.
  acquireInstant(reference:unknown,expected:unknown,input:unknown,now:string){
   const error=this.check(expected,now);if(error)return fail(error);
+  try{input=copy(input);}catch{return fail("INVALID_RESERVATION");}
   const stamp=this.stamp(),id="visitor-booking-"+(this.revision+1),ctx=this.checkoutActor(reference,id,now);
   if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
   if(!obj(input)||typeof input.artistSlug!=="string"||typeof input.offeringSlug!=="string"||!isTimeRange(input.session)||
@@ -225,18 +231,18 @@ export class TendingHands {
   return this.finish(now);
  }
  ownChanges(reference:unknown,now:string){
-  const p=this.actor(reference,now);
-  return p?.kind==="customer"&&this.customer(reference,p.customerId,now)?copy(this.changes.filter(c=>c.customerId===p.customerId).map(({id,bookingId,action,at})=>({id,bookingId,action,at}))):[];
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  return p?.kind==="customer"&&this.customer(reference,p.customerId,now)&&same(stamp,this.stamp())?copy(this.changes.filter(c=>c.customerId===p.customerId).map(({id,bookingId,action,at})=>({id,bookingId,action,at}))):[];
  }
  artistChanges(reference:unknown,artistId:string,now:string){
-  if(!this.live(reference,artistId,now))return [];
+  const stamp=this.stamp();if(!this.live(reference,artistId,now)||!same(stamp,this.stamp()))return [];
   return copy(this.changes.filter(c=>this.ledger.snapshot().reservations.some(r=>r.id===c.bookingId&&r.artistId===artistId)).map(({id,bookingId,action,at})=>({id,bookingId,action,at})));
  }
  // Optional account linking requires the purpose-specific verified fixture claim.
  linkGuestAccount(reference:unknown,expected:unknown,now:string){
   const error=this.check(expected,now);if(error)return fail(error);
-  const c=this.guestCustomer(reference,now),fixture=this.visitorFixture;
-  if(!c||c.accountId!==null||!fixture)return fail("DENIED");
+  const stamp=this.stamp(),c=this.guestCustomer(reference,now),fixture=this.visitorFixture;
+  if(!c||c.accountId!==null||!fixture||!same(stamp,this.stamp()))return fail("DENIED");
   const result=this.directory.linkCustomer(this.directory.snapshot().revision,now,fixture.claimReference,c.id,fixture.accountId);
   return result.ok?this.finish(now):result;
  }
@@ -254,8 +260,11 @@ export class TendingHands {
  // Uniform acknowledgement: no public existence, destination or link IDs.
  requestGuestRecovery(input:unknown,now:string){
   if(!isInstant(now)||now<this.clock||!obj(input)||!isId(input.bookingId))return recoveryAck();
+  const state=this.directory.snapshot();
+  if(now<state.now)return recoveryAck();
   const r=this.ledger.snapshot().reservations.find(r=>r.id===input.bookingId);
-  if(!r)return recoveryAck();
+  const c=r?state.customers.find(c=>c.id===r.customerId):undefined;
+  if(!r||!c||input.email!==c.email)return recoveryAck();
   const w=this.guestWorkspace(r,now);if(!w)return recoveryAck();
   const n=w.passage.snapshot().revision;
   return w.passage.requestRecovery(n,now,input,"fixture-link-"+(n+1));
@@ -441,8 +450,9 @@ export class TendingHands {
   const s=this.stamp(),p=this.manager(reference,now);if(!p||!same(s,this.stamp()))return null;
   const state=this.directory.snapshot(),inactive=new Set(state.artists.filter(a=>a.status==="deactivated").map(a=>a.id));
   // Derive from current authoritative synthetic records, not stale directory seed bookings.
-  const resolutionFlags=[...this.requests.filter(r=>inactive.has(r.artistId)&&!["declined","expired"].includes(liveRequestStatus(r,now))).map(r=>({id:r.id,artistId:r.artistId,status:r.status})),
-   ...this.ledger.snapshot().reservations.filter(r=>inactive.has(r.artistId)&&r.status!=="expired").map(r=>({id:r.id,artistId:r.artistId,status:r.status}))];
+  const reservations=this.ledger.snapshot().reservations,consumed=new Set(reservations.map(r=>r.id));
+  const resolutionFlags=[...this.requests.filter(r=>inactive.has(r.artistId)&&!consumed.has(r.id)&&!["declined","expired"].includes(liveRequestStatus(r,now))).map(r=>({id:r.id,artistId:r.artistId,status:r.status})),
+   ...reservations.filter(r=>inactive.has(r.artistId)&&this.appointmentProjection(r,now).status!=="expired").map(r=>({id:r.id,artistId:r.artistId,status:r.status}))];
   return copy({revision:this.revision,resources:this.resources.resources,artists:state.artists.map(a=>({id:a.id,name:a.displayName,status:a.status})),resolutionFlags});
  }
  requestAction(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,action:unknown,proposal:unknown,now:string):Result{
