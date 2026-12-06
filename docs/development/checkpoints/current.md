@@ -41,3 +41,7 @@ Last qualified exact head 6321bbc5cc3d5fccb08625b81b0bc0d248e2ec5d, Seed Checks 
 
 ## D-063 — The Singing Garden
 Last qualified exact head b62c4ba1df41cd66b2f0f8c595317ef08f771a63, Seed Checks 47716004567 all 22 passed. D-062 qualified. Owner approved MV-10/SG-01–10. See ../singing-garden.md. Four added deterministic cases, browser expansion and screenshot inventory; SINGING_ENGINE/BROWSER pending. Scoped preview and preferences only, actual token/delivery/consent/persistence gates remain. Protected preview unchanged. Next verify exact head, collect timing, seek approval for Living Canopy roadmap ../../planning/living-canopy.md. Candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.
+
+
+## D-064 — The Keeper's Ledger
+Last qualified exact head 1782768e1328c5a62d7b43c26a724eb93fc31897, Seed Checks 47716969047 all 22 passed. D-063 qualified; Messenger Vines complete in synthetic scope. Owner approved CA-01–03. See ../keepers-ledger.md. Six additional routine deterministic cases. Guardian Vines aggregate operational dashboard and independently granted case history, detached access audits; no real customer directory, contact details, staff notes or durable persistence. Existing preview unchanged. Next verify exact head, propose CA-04–06. Candidate CI pending; do not poll. No hosted changes, providers, credentials, payments, emails, charges, Root Audit, deployment, merge or production.

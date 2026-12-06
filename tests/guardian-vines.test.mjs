@@ -271,3 +271,68 @@ test("SV-09 recovery read and review require exact financial case grant, with no
  assert.equal(f.g.transact(3,t2,"manager-proof",{kind:"resolve-reconciliation",bookingId:"instant-a"}).ok,false);
  assert.deepEqual(f.r.snapshot(),before);assert.deepEqual(f.g.auditSnapshot().map(a=>a.action),["read","reconciliation-review"]);
 });
+
+test("CA-02 dashboard counts authoritative request and reservation states without customer records",()=>{
+ const f=fixture(),initial=f.g.dashboard("manager-proof","studio-operations",clock);
+ assert.equal(initial.requests.total,1);assert.equal(initial.requests.approvedOffer,1);
+ assert.equal(initial.appointments.total,0);assert.equal(initial.artists.active,2);
+ start(f);const held=f.g.dashboard("manager-proof","studio-operations",clock);
+ assert.equal(held.appointments.awaitingDeposit,1);assert.equal(held.requests.total,1);
+ const expired=f.g.dashboard("manager-proof","studio-operations","2030-01-07T00:31:00.000Z");
+ assert.equal(expired.appointments.awaitingDeposit,0);assert.equal(expired.appointments.expired,1);
+ for(const value of [customer.id,customer.email,"instant-a",request.id,"bloom-charge","intake"])assert.ok(!JSON.stringify(held).includes(value),value);
+ assert.equal(f.g.operationsAuditSnapshot().length,3);
+ assert.ok(f.g.operationsAuditSnapshot().every(x=>x.action==="dashboard-read"&&x.cases.length===0));
+});
+test("CA-02 approval consumption does not double count the same operational case",()=>{
+ const f=fixture();
+ ok(f.g.transact(0,clock,"client-proof",{kind:"approval",input:{requestId:request.id,requestRevision:request.revision,offerId:request.offer.id,acceptedPrice:request.offer.price}}));
+ const dashboard=f.g.dashboard("manager-proof","studio-operations",clock);
+ assert.equal(dashboard.requests.total,0);assert.equal(dashboard.appointments.total,1);
+});
+test("CA-02 dashboard denies untrusted roles, wrong purpose, missing evidence and session revocation",()=>{
+ const f=fixture();
+ for(const ref of ["artist-proof","guest-artist-proof","client-proof","other-proof","manager-a","missing"])assert.equal(f.g.dashboard(ref,"studio-operations",clock),null);
+ assert.equal(f.g.dashboard("manager-proof","booking-support",clock),null);
+ let calls=0;f.hook(ref=>{if(ref==="manager-proof"&&++calls===1)f.refs.delete(ref);});
+ assert.equal(f.g.dashboard("manager-proof","studio-operations",clock),null);
+ assert.deepEqual(f.g.operationsAuditSnapshot(),[]);
+});
+test("CA-03 history anchor requires case grant; additional customer rows need independent support grants",()=>{
+ const f=fixture({grants:[grant("booking-support"),grant("financial-reconciliation",request.id)]});start(f);
+ const result=f.g.operationalHistory("manager-proof","instant-a","booking-support",clock);
+ assert.equal(result.scope,"granted-cases-only");assert.deepEqual(result.cases.map(x=>x.id),["instant-a"]);
+ assert.equal(f.g.operationalHistory("manager-proof",request.id,"booking-support",clock),null);
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","financial-reconciliation",clock),null);
+ assert.equal(f.g.operationalHistory("client-proof","instant-a","booking-support",clock),null);
+ assert.equal(f.g.operationalHistory("manager-proof",customer.id,"booking-support",clock),null);
+ assert.deepEqual(f.g.operationsAuditSnapshot()[0].cases,[{bookingId:"instant-a",grantId:"grant-booking-support-instant-a"}]);
+ const full=fixture({grants:[grant("booking-support"),grant("booking-support",request.id)]});start(full);
+ const view=full.g.operationalHistory("manager-proof",request.id,"booking-support",clock);
+ assert.deepEqual(view.cases.map(x=>x.id).sort(),["instant-a",request.id].sort());
+ assert.equal(view.cases.find(x=>x.id===request.id).kind,"request");
+ for(const value of ["customerId","email","intake","acceptedPrice","intent","chargeId","storageKey","grantId"])assert.ok(!JSON.stringify(view).includes(value),value);
+ assert.equal(full.g.operationsAuditSnapshot()[0].cases.length,2);
+});
+test("CA-03 expired grants, authority changes during reads and detached outputs fail closed",()=>{
+ const f=fixture({grants:[{...grant("booking-support"),expiresAt:t1}]});start(f);
+ const before=f.r.snapshot(),result=f.g.operationalHistory("manager-proof","instant-a","booking-support",clock);
+ result.cases[0].status="confirmed";const audit=f.g.operationsAuditSnapshot();audit[0].cases.length=0;
+ assert.equal(f.g.operationsAuditSnapshot()[0].cases.length,1);
+ assert.deepEqual(f.r.snapshot(),before);
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","booking-support",t1),null);
+ const stale=fixture();start(stale);let calls=0;
+ stale.hook(ref=>{if(ref==="manager-proof"&&++calls===1)stale.refs.delete(ref);});
+ assert.equal(stale.g.operationalHistory("manager-proof","instant-a","booking-support",clock),null);
+ assert.deepEqual(stale.g.operationsAuditSnapshot(),[]);
+});
+test("CA-03 deactivation flags outstanding cases without granting schedule authority or changing history",()=>{
+ const f=fixture();confirm(f);const before=f.r.snapshot();
+ ok(f.ids.deactivateArtist(0,t2,"manager-proof",resident.id));
+ const dash=f.g.dashboard("manager-proof","studio-operations",t2);
+ assert.equal(dash.artists.deactivated,1);assert.equal(dash.offboarding.outstanding,2);
+ assert.equal(dash.appointments.confirmed,1);
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","booking-support",t2).cases[0].status,"confirmed");
+ assert.equal(f.g.transact(2,t2,"manager-proof",{kind:"propose-price",bookingId:"instant-a",proposal:{id:"forged",price:usd(1)}}).ok,false);
+ assert.deepEqual(f.r.snapshot(),before);
+});

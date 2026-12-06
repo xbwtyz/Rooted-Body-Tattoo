@@ -17,6 +17,7 @@ import {checkoutContract,privateDepositReceipt} from "./sealed-vault.ts";
 import {reservationFinancialProjection} from "./reservations.ts";
 import {financialRecoveryProjection,reviewProposal} from "./balanced-harvest.ts";
 import type {FinancialReviewProposal} from "./balanced-harvest.ts";
+import {operationalDashboard,operationalCaseProjection} from "./keepers-ledger.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -34,6 +35,8 @@ type Actor=Extract<Principal,{kind:"customer"|"artist"|"management"}>;
 type Stamp=Readonly<{booking:number;identity:number;passage:number}>;
 type ReviewRecord=Readonly<{id:string;bookingId:string;accountId:string;grantId:string;at:string;bookingRevision:number;proposal:FinancialReviewProposal}>;
 type Plan=Readonly<{command:Obj;grant?:OperationalGrant;actor:Actor}>;
+type OperationsAudit=Readonly<{at:string;actorAccountId:string;purpose:"studio-operations"|"booking-support";action:"dashboard-read"|"case-history-read";
+ cases:readonly Readonly<{bookingId:string;grantId:string}>[];bookingRevision:number;authorityRevision:number}>;
 export class GuardianVines {
  private readonly engine:SyntheticBookingRepository;
  private readonly directory:TrustedIdentityDirectory;
@@ -41,10 +44,45 @@ export class GuardianVines {
  private readonly grants:readonly OperationalGrant[];
  private audit:Audit[]=[];
  private reviews:ReviewRecord[]=[];
+ private operationsAudit:OperationsAudit[]=[];
  constructor(engine:SyntheticBookingRepository,directory:TrustedIdentityDirectory,passage:PrivatePassage,grants:unknown){
   if(!denseArray(grants)||!grants.every(validGrant)||new Set(grants.map(g=>g.id)).size!==grants.length)
    throw new Error("INVALID_OPERATIONAL_GRANTS");
   this.engine=engine;this.directory=directory;this.passage=passage;this.grants=copy(grants);
+ }
+ // Private synthetic evidence only; not a staff notes feature or public log.
+ operationsAuditSnapshot():readonly OperationsAudit[]{return copy(this.operationsAudit);}
+ // Management capability permits aggregate operational counts, not identity rows.
+ // Explicit fixed purpose, current verified session, and audit before release.
+ dashboard(reference:unknown,why:unknown,now:string){
+  if(why!=="studio-operations"||!this.validTime(now))return null;
+  const s=this.stamp(),count=this.operationsAudit.length,p=this.actor(reference,now);
+  if(!p||p.kind!=="management"||decide(p,"studio.dashboard.read",{kind:"studio"},now)!=="allow-intent"||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  const output=operationalDashboard(this.engine.operationalRows(now),this.directory.snapshot(),now);
+  const final=this.actor(reference,now);
+  if(!final||!same(p,final)||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:"studio-operations",action:"dashboard-read",cases:[],bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy(output);
+ }
+ // A live booking-support grant anchors the case. Other history for that
+ // customer is visible ONLY when separately covered by live support grants.
+ // No customer search, caller-selected customer ID, financial or contact data.
+ operationalHistory(reference:unknown,id:unknown,why:unknown,now:string){
+  if(why!=="booking-support"||!isId(id)||!this.validTime(now))return null;
+  const s=this.stamp(),count=this.operationsAudit.length,p=this.actor(reference,now);
+  if(!p||p.kind!=="management"||!this.grant(p,id,why,now)||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  const rows=this.engine.operationalRows(now),anchors=rows.filter(x=>x.id===id);
+  if(anchors.length!==1)return null; // ambiguous record identity fails closed
+  const anchor=anchors[0],state=this.directory.snapshot();
+  if(!this.activeCustomer(anchor.customerId,state))return null;
+  const scoped=rows.filter(x=>x.customerId===anchor.customerId&&rows.filter(y=>y.id===x.id).length===1)
+   .flatMap(x=>{const grant=this.grant(p,x.id,why,now);return grant?[{row:x,grant}]:[];});
+  const final=this.actor(reference,now);
+  if(!final||!same(p,final)||!this.unchanged(s)||count!==this.operationsAudit.length||
+   !scoped.every(x=>this.grant(final,x.row.id,why,now)?.id===x.grant.id))return null;
+  const cases=scoped.map(x=>({bookingId:x.row.id,grantId:x.grant.id}));
+  this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:"booking-support",action:"case-history-read",cases,bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy({anchor:id,scope:"granted-cases-only" as const,cases:scoped.map(x=>operationalCaseProjection(x.row))});
  }
  // Private evidence inspection only. No audit/directory records exposed to visitors.
  auditSnapshot():readonly Audit[]{return copy(this.audit);}
