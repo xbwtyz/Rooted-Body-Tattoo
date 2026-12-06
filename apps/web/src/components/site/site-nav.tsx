@@ -16,7 +16,7 @@ export function SiteNav() {
   return (
     <nav aria-label="Primary navigation" className="site-nav">
       {links.map(({ href, label }) => (
-        <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>
+        <Link key={href} href={href} aria-current={pathname === href ? "page" : href !== "/" && pathname.startsWith(href + "/") ? "location" : undefined}>{label}</Link>
       ))}
     </nav>
   );

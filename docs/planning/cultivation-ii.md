@@ -1,13 +1,13 @@
 # 🌿 Cultivation II — The Living Gallery (proposed)
 
-First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes only operations 01–02, with synthetic staging after qualification. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
+First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes operations 01–02 and D-017 authorizes 03–05 with supplied logo/portrait and otherwise synthetic preview; protected staging after qualification. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
 
 | Operation | Scope | Exit witness / dependency |
 |---|---|---|
 | 01 — The Herbarium | Inventory existing website routes, logo, brand files, copy and rights-cleared assets; no live change | Owner-approved inventory and migration map; do not copy private material |
 | 02 — The Color of Growth | Refine greens, teals, lavenders, typography and temporary wordmark replacement | Owner approves logo/assets and design direction; contrast tests |
 | 03 — The Open Gate | Refine homepage, navigation and mobile layout | Desktop/mobile keyboard and visual review |
-| 04 — Artist Grove | Artist directory and individual profile route, using synthetic records/public projection | Hidden/draft/deactivated/unknown route tests |
+| 04 — Artist Grove | Artist directory and individual profile route, using owner-approved name, role and portrait plus synthetic account identifiers/public projection | Hidden/draft/deactivated/unknown route tests |
 | 05 — The Living Canvas | Artist portfolio display, image aspect ratios, alt text and empty/error states | Rights-cleared assets later; no style filters |
 | 06 — The Knowledge Leaves | Preparation, aftercare and FAQs content structures | Approved studio copy before publication; no invented health/policy claims |
 | 07 — The Booking Threshold | Public artist selection and clearly disabled booking entry until engine approved | No data submission; correct dual-mode preview |
@@ -17,4 +17,4 @@ First Leaves was the foundation shell operation; this next cultivation expands t
 
 Recommended batching: 01–02 inventory and visual decisions first; 03–05 public experience; 06–08 content and entry contracts; 09–10 review and qualification. No real upload, authentication, database provisioning, booking engine, payment or production deployment. Protected Vercel staging only for explicitly approved qualified candidates. The public gallery is not a substitute for the later authenticated artist portal. Parallel planning for Booking Grove may resolve R01–R04 before transaction work. Real data and provider setup need separately approved environment/role model and cost ceiling.
 
-First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and rights-cleared content pending owner input; qualification and staging must be verified before advancing.
+First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and portrait supplied and approved; binary transfer pending. Other rights-cleared content pending. Qualification and staging must be verified before advancing.

@@ -48,3 +48,7 @@ Local synthetic previews: `/preview/artist` and `/preview/management`. These are
 ## Botanical Identity
 
 [Public content inventory](docs/brand/content-migration-inventory.md) · [Design refinement](docs/development/botanical-identity.md). Original logo and content approvals still required. Protected Vercel staging only after exact-head qualification, explicit staging target and owner-authorized scope.
+
+## Public Garden
+
+[Batch scope](docs/development/public-garden.md). Original approved logo/portrait transfer is required at apps/web/public/brand. Garden Guard checks exact bytes before qualification; no unqualified deployment.

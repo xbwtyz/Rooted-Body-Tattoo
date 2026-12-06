@@ -1,3 +1,4 @@
+import {approvedAsset} from "../../content/asset-status";
 import { Surface } from "../../components/ui/surface";
 import { Palette } from "../../components/ui/palette";
 
@@ -22,7 +23,7 @@ export default function DesignPreview() {
           <p>Editorial headings, readable body text and spacious, responsive layouts.</p>
           <div className="brand-samples"><a className="primary-link" href="#preview-note">Primary action</a><a className="brand-secondary-sample" href="#preview-note">Secondary action</a></div>
           <a className="sample-link" href="#preview-note">Preview information</a>
-          <p className="brand-logo-note">Existing logo reserved for approved original artwork. Temporary text wordmark only.</p>
+          <p className="brand-logo-note">{approvedAsset("logo")?"Original approved logo displayed without alteration.":"Original logo supplied; asset transfer pending. Temporary text wordmark only."}</p>
         </Surface>
       </div>
       <footer id="preview-note" className="preview-note">No appointments, payments, accounts or external services are available in this preview. Existing studio website remains unchanged.</footer>

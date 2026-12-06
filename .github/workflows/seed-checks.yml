@@ -76,6 +76,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Audit isolated browser tooling (high and critical)
         run: npm --prefix tests/browser audit --audit-level=high
+      - name: Verify original approved brand assets
+        run: node --experimental-strip-types scripts/check-public-assets.mjs
   canopy-witness:
     name: Canopy Witness (${{ matrix.browser }})
     needs: foundation

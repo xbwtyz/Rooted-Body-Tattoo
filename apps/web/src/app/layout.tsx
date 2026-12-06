@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import {BrandLogo} from "../components/site/brand-image";
 import { SiteNav } from "../components/site/site-nav";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <div className="preview-banner" role="note">Development preview · Not accepting bookings or payments</div>
         <header className="site-header">
           <div className="site-width header-inner">
-            <Link href="/" className="wordmark">Rooted Body <span>Tattoo</span></Link>
+            <Link href="/" className="wordmark" aria-label="Rooted Body Tattoo home"><BrandLogo/></Link>
             <SiteNav />
           </div>
         </header>

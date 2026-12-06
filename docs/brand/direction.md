@@ -16,3 +16,7 @@ Suggested review: inventory existing logo, typography, color palette, photograph
 ## Botanical Identity review candidate
 
 See [content inventory](content-migration-inventory.md). Refined forest/canopy, teal, lavender and wisteria semantic palette, editorial system type and accessible control boundaries. Exact shades and samples are proposed for QA; existing logo remains required and unprovided. No actual assets or final copy migrated.
+
+## Original artwork received
+
+Owner supplied corrected transparent WebP logo and owner/lead artist portrait for website use. Preserve the exact originals and use localized light lavender backing for black wordmark/roots. No redesign. Source digests and upload instructions in apps/web/src/content/brand-assets.ts and apps/web/public/brand/README.md. Binary transfer pending; other content approvals remain open.

@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -42,10 +42,25 @@ try {
         assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
         assert.ok(await page.getByText("Development preview · Not accepting bookings or payments", { exact: true }).isVisible());
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), route + " overflows " + profile);
-        if (route !== "/design-preview" && !route.startsWith("/preview/")) {
+        if(route === "/artists/sara-berlin") { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/artists"); }
+        if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin") {
           const current = page.locator('nav [aria-current="page"]');
           assert.equal(await current.count(), 1);
           assert.equal(await current.getAttribute("href"), route);
+        }
+        if(route==="/artists"||route==="/artists/sara-berlin"){
+          assert.ok(await page.getByText("Owner & lead artist",{exact:true}).isVisible());
+          const portrait=page.locator(".artist-photo img");
+          if(await portrait.count()) {await portrait.first().scrollIntoViewIfNeeded();assert.ok(await portrait.first().evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));}
+          else assert.ok(await page.getByTestId("portrait-fallback").isVisible());
+        }
+        if(route==="/gallery"){
+          assert.equal(await page.locator(".gallery-figure").count(),3);
+          assert.ok(await page.getByText(/These are not tattoos/).isVisible());
+        }
+        if(route==="/"||route==="/artists"||route==="/artists/sara-berlin"||route==="/gallery"){
+          for(const img of await page.locator(".logo-plate img").all())assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
+          if(profile!=="narrow"&&route!=="/")await page.screenshot({path:dir+"/"+profile+"-"+(route==="/artists"?"directory":route==="/gallery"?"gallery":"profile")+".png",fullPage:true});
         }
         if (route === "/booking") {
           assert.equal(await page.locator("form").count(), 0);
@@ -53,7 +68,7 @@ try {
         }
         if(route === "/design-preview") {
           assert.equal(await page.getByRole("list", {name:"Proposed brand colors"}).getByRole("listitem").count(),6);
-          assert.ok(await page.getByText("Existing logo reserved for approved original artwork. Temporary text wordmark only.").isVisible());
+          assert.ok(await page.getByText(/Original approved logo displayed|Original logo supplied; asset transfer pending/).isVisible());
           await page.keyboard.press("Tab");
           await page.getByRole("link",{name:"Primary action",exact:true}).focus();
           assert.equal(await page.getByRole("link",{name:"Primary action",exact:true}).evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
@@ -61,6 +76,11 @@ try {
         }
         if (profile !== "narrow" && (route === "/" || route === "/booking")) await page.screenshot({ path: dir + "/" + profile + (route === "/" ? "-home" : "-booking") + ".png", fullPage: true });
       }
+      assert.equal((await page.goto(origin+"/artists/unknown-artist")).status(),404);
+      await page.goto(origin + "/artists");
+      await page.getByRole("link",{name:"View Sara Berlin's profile"}).click();
+      await page.waitForURL(origin+"/artists/sara-berlin");
+      assert.equal(await page.locator("h1").innerText(),"Sara Berlin");
       await page.goto(origin + "/preview/artist");
       await page.getByRole("button",{name:"Save sample profile"}).waitFor();
       await page.getByLabel("Display name").fill("Sample revised");
@@ -145,14 +165,14 @@ try {
       assert.deepEqual(errors, [], "uncaught browser errors");
       assert.deepEqual(external, [], "unexpected external network requests");
       assert.deepEqual(writes, [], "prototype must not send mutation requests");
-      console.log(engine + " " + profile + ": eight routes, artist and management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
+      console.log(engine + " " + profile + ": nine routes, public profile/gallery and artist/management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
     } catch (error) {
       await page.screenshot({ path: dir + "/" + profile + "-failure.png", fullPage: true }).catch(() => {});
       throw error;
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
