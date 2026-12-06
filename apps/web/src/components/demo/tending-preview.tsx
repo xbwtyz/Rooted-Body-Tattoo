@@ -17,8 +17,8 @@ export function TendingPreview({store,reference,artistId,onCommit}:Props){
  <h2 id="tending-heading">The Tending Hands</h2><p data-testid="tending-message" role="note" aria-live="polite">{message}</p>
  {artist&&<div className="demo-grid">
   <Surface><h3>Appointment requests</h3><p data-testid="tending-schedule-conflicts">{artist.conflicts.length} current schedule conflicts</p><p>Offers are not reservations and never occupy time.</p>
-   {artist.requests.map(r=><div key={r.id} className="demo-inset grove-art"><p data-testid="tending-request-status">{r.status} · revision {r.revision}</p>
-    {r.intake.map(a=><p key={a.fieldId}>{a.fieldId}: {typeof a.value==="string"?a.value:"$"+(a.value.minor/100).toFixed(2)}</p>)}
+   {artist.requests.map(r=><div key={r.id} data-testid={"artist-request-"+r.id} className="demo-inset grove-art"><p data-testid="tending-request-status">{r.status} · revision {r.revision}</p>
+    {r.referenceCount>0&&<p>Mock references: {r.referenceCount}</p>}{r.intake.map(a=><p key={a.fieldId}>{a.fieldId}: {typeof a.value==="string"?a.value:"$"+(a.value.minor/100).toFixed(2)}</p>)}
     {r.offer&&<p data-testid="tending-offer">{r.offer.acceptedAt?"Customer accepted — checkout still required":"Awaiting explicit customer acceptance"} · {r.offer.price.minor} cents</p>}
     {r.status==="requested"&&<button type="button" onClick={()=>apply(store.requestAction(reference,artist.revision,r.id,r.revision,"review",null,groveNow))}>Review sample request</button>}
     {["requested","under_review"].includes(r.status)&&<button type="button" onClick={()=>apply(store.requestAction(reference,artist.revision,r.id,r.revision,"decline",null,groveNow))}>Decline sample request</button>}

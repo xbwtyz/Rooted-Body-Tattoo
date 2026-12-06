@@ -3,7 +3,7 @@
 import {isId,isInstant,isMoney,isTimeRange} from "./contracts.ts";
 import type {Money,TimeRange} from "./contracts.ts";
 import {decide} from "./authorization.ts";
-import {artistQueueSummary,isAppointmentRequest,reviewRequest,issueOffer,acceptOffer} from "./requests.ts";
+import {artistQueueSummary,isAppointmentRequest,reviewRequest,issueOffer,acceptOffer,submitRequest} from "./requests.ts";
 import type {AppointmentRequest,RequestResult} from "./requests.ts";
 import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceUse} from "./resources.ts";
@@ -13,8 +13,9 @@ import {customerAppointmentProjection} from "./guest-access.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,TimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
-import {denseArray} from "./intake.ts";
-import {resolveBookingLink,availabilityForOffering,isBookingCatalog} from "./offerings.ts";
+import {denseArray,isIntakeConfig} from "./intake.ts";
+import type {IntakeConfig} from "./intake.ts";
+import {resolveBookingLink,availabilityForOffering,isBookingCatalog,revalidateOfferingCandidate} from "./offerings.ts";
 import type {BookingCatalog,PublicBookingPage} from "./offerings.ts";
 import type {Money as VisitorMoney} from "./contracts.ts";
 type Obj=Record<string,unknown>;
@@ -37,7 +38,7 @@ function allocationsFit(config:ResourceConfig){
 }
 function requestView(r:AppointmentRequest,now:string){
  return {id:r.id,status:liveRequestStatus(r,now),revision:r.revision,preferred:copy(r.preferred),durationMinutes:r.selection.duration.minutes,
-  intake:r.intake.answers.map(a=>({fieldId:a.fieldId,value:copy(a.value)})),
+  intake:r.intake.answers.map(a=>({fieldId:a.fieldId,value:copy(a.value)})),referenceCount:r.intake.references.length,
   offer:r.offer?{id:r.offer.id,price:copy(r.offer.price),session:copy(r.offer.candidate.session),durationMinutes:r.offer.selection.duration.minutes,expiresAt:r.offer.expiresAt,acceptedAt:r.offer.acceptedAt}:null};
 }
 export class TendingHands {
@@ -49,10 +50,13 @@ export class TendingHands {
  private readonly directory:TrustedIdentityDirectory;
  private readonly time:TimeGarden;
  private readonly offeringOwners:Readonly<Record<string,string>>;
- constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string){
+ private readonly visitorIntake:readonly IntakeConfig[];
+ constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[]){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
    !isResourceConfig(resources)||!allocationsFit(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
    !requests.every(r=>r.updatedAt<=now&&offeringOwners[r.selection.offeringId]===r.artistId&&directory.snapshot().customers.some(c=>c.id===r.customerId)))throw Error("INVALID_TENDING_SEED");
+  if(!denseArray(visitorIntake)||!visitorIntake.every(isIntakeConfig)||new Set(visitorIntake.map(c=>c.artistId)).size!==visitorIntake.length||!visitorIntake.every(c=>Object.values(offeringOwners).includes(c.artistId)))throw Error("INVALID_VISITOR_INTAKE_SEED");
+  this.visitorIntake=copy(visitorIntake);
   this.directory=directory;this.time=time;this.ledger=ledger.fork();this.requests=copy(requests);this.resources=copy(resources);this.offeringOwners=copy(offeringOwners);this.clock=now;
  }
  private stamp(){return {revision:this.revision,authority:this.directory.snapshot().revision,ledger:this.ledger.snapshot().revision};}
@@ -75,6 +79,9 @@ export class TendingHands {
  }
  private manager(reference:unknown,now:string){const p=this.actor(reference,now);return p?.kind==="management"&&p.status==="active"?p:null;}
  private finish(now:string){this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};}
+ private currentOccupancy(t:TimeRecord,now:string):OccupiedInterval[]{
+  return [...occupied(t),...this.ledger.snapshot().reservations.flatMap(r=>{const i=reservationOccupancy(r,now);return i?[i]:[];})];
+ }
  private resourceCheck(offeringId:string,range:TimeRange){
   const needs=this.resources.rules.find(r=>r.offeringId===offeringId)?.needs??[];
   return capacityAvailable(this.resources,needs,range,[]);
@@ -138,6 +145,83 @@ export class TendingHands {
   // This is advisory only. No request, accepted terms, hold or allocation.
   return {ok:true as const,session:copy(session)};
  }
+ // VP-04–06: derive the customer from the verified synthetic session.
+ visitorIntakeView(slug:unknown,now:string){
+  const catalog=this.visitorCatalog(now),row=catalog?.find(r=>r.slug===slug);
+  if(!row||resolveBookingLink(catalog,slug).kind!=="artist")return null;
+  const c=this.visitorIntake.find(c=>c.artistId===row.artist.id);
+  return c?copy({revision:c.revision,fields:[...c.studioFields,...c.artistFields],mockReference:c.references.enabled}):null;
+ }
+ submitVisitorRequest(reference:unknown,expected:unknown,input:unknown,now:string){
+  const err=this.check(expected,now);if(err)return fail(err);
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(p?.kind!=="customer")return fail("DENIED");
+  const ctx=this.customer(reference,p.customerId,now);
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  if(!obj(input)||typeof input.artistSlug!=="string"||typeof input.offeringSlug!=="string"||
+    typeof input.version!=="string"||typeof input.mockReference!=="boolean"||!(input.preferred===null||isTimeRange(input.preferred)))return fail("INVALID_REQUEST");
+  const catalog=this.visitorCatalog(now);
+  if(!catalog)return fail("OFFERING_UNAVAILABLE");
+  const link=resolveBookingLink(catalog,input.artistSlug,input.offeringSlug);
+  if(link.kind!=="offering")return fail("OFFERING_UNAVAILABLE");
+  const row=catalog.find(r=>r.slug===link.page.artistSlug)!,o=row.offerings.find(o=>o.slug===link.offering.slug)!;
+  const t=this.time.trustedRecord(row.artist.id,now),c=this.visitorIntake.find(c=>c.artistId===row.artist.id);
+  if(!t||!c||!same(row,t.catalog)||input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_WORKSPACE");
+  if(input.intakeRevision!==c.revision)return fail("INVALID_INTAKE");
+  const id="visitor-request-"+(this.revision+1);
+  if(this.requests.some(r=>r.id===id)||this.ledger.snapshot().reservations.some(r=>r.id===id))return fail("DUPLICATE_BOOKING");
+  const selection={artistId:row.artist.id,offeringId:o.id,mode:"approval",durationMinutes:input.durationMinutes};
+  const preferred=input.preferred;
+  if(preferred!==null){
+   const end=Date.parse(preferred.start)+1;
+   const slots=availabilityForOffering(catalog,selection,now,{start:preferred.start,end:new Date(end).toISOString()},this.currentOccupancy(t,now));
+   if(!slots.ok)return fail(slots.reason);
+   const candidate=slots.slots.find(s=>same(s.session,preferred));
+   if(!candidate)return fail("STALE_CANDIDATE");
+   if(!this.resourceCheck(o.id,candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  }
+  // Internally generated mock descriptor only: no files, user paths or storage.
+  const references=input.mockReference?[{id:"sample-reference",bookingId:id,storageKey:"references/"+id+"/sample-reference",contentType:"image/png",bytes:128}]:[];
+  const result=submitRequest(catalog,c,ctx.p,ctx.c,{id,selection,preferred,intake:{revision:c.revision,answers:input.answers,references}},now,this.currentOccupancy(t,now));
+  if(!result.ok)return result;
+  if(!same(ctx,this.customer(reference,p.customerId,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
+    !same(stamp,this.stamp())||input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
+  this.requests=[...this.requests,copy(result.request)];
+  return {...this.finish(now),requestId:id};
+ }
+ // Read-only CAS contract: future checkout must validate inside the same
+ // transaction that acquires the hold. This is not a credential or reservation.
+ prepareCheckoutHandoff(reference:unknown,expected:unknown,id:unknown,requestRevision:unknown,now:string){
+  const err=this.check(expected,now);if(err)return fail(err);
+  const stamp=this.stamp(),r=this.requests.find(r=>r.id===id);
+  if(!r)return fail("DENIED");
+  const ctx=this.customer(reference,r.customerId,now);
+  if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
+  if(r.revision!==requestRevision)return fail("STALE_REQUEST");
+  const o=r.offer;
+  if(!o||r.status!=="approved_offer"||!o.acceptedAt)return fail("OFFER_NOT_ACCEPTED");
+  if(now<r.updatedAt)return fail("INVALID_TIME");
+  if(now>=o.expiresAt)return fail("OFFER_EXPIRED");
+  if(this.ledger.snapshot().reservations.some(b=>b.id===r.id))return fail("DUPLICATE_BOOKING");
+  const t=this.time.trustedRecord(r.artistId,now);
+  if(!t)return fail("OFFERING_UNAVAILABLE");
+  const version=this.visitorVersion(t.catalog.slug,now);
+  if(!version)return fail("OFFERING_UNAVAILABLE");
+  const selection={artistId:r.artistId,offeringId:o.selection.offeringId,mode:"approval",durationMinutes:o.selection.duration.minutes};
+  const window={start:o.candidate.session.start,end:new Date(Date.parse(o.candidate.session.start)+1).toISOString()};
+  const checked=revalidateOfferingCandidate([t.catalog],selection,now,window,this.currentOccupancy(t,now),o.selection,o.candidate);
+  if(!checked.ok)return fail(checked.reason);
+  if(!this.resourceCheck(o.selection.offeringId,checked.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||
+    !same(stamp,this.stamp())||version!==this.visitorVersion(t.catalog.slug,now))return fail("STALE_AUTHORITY");
+  return {ok:true as const,handoff:copy({workspaceRevision:this.revision,version,requestId:r.id,requestRevision:r.revision,offerId:o.id,acceptedPrice:o.price,session:o.candidate.session,expiresAt:o.expiresAt})};
+ }
+ validateCheckoutHandoff(reference:unknown,input:unknown,now:string){
+  if(!obj(input))return fail("STALE_HANDOFF");
+  const current=this.prepareCheckoutHandoff(reference,input.workspaceRevision,input.requestId,input.requestRevision,now);
+  if(!current.ok)return current;
+  return same(current.handoff,input)?current:fail("STALE_HANDOFF");
+ }
  artistView(reference:unknown,artistId:unknown,now:string){
   if(!isId(artistId))return null;
   const s=this.stamp(),ctx=this.live(reference,artistId,now);if(!ctx||!same(s,this.stamp()))return null;
@@ -169,7 +253,7 @@ export class TendingHands {
   if(!ctx||!same(stamp,this.stamp()))return fail("DENIED");
   const {p,t}=ctx;let result:RequestResult;
   if(action==="review"||action==="decline")result=reviewRequest(r,p,t.catalog.artist,requestRevision,now,action);
-  else if(action==="quote")result=issueOffer(r,p,[t.catalog],requestRevision,now,copy(proposal),occupied(t));
+  else if(action==="quote")result=issueOffer(r,p,[t.catalog],requestRevision,now,copy(proposal),this.currentOccupancy(t,now));
   else return fail("DENIED");
   if(!result.ok)return result;
   if(action==="quote"&&result.request.offer&&!this.resourceCheck(result.request.offer.selection.offeringId,result.request.offer.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");
@@ -182,7 +266,7 @@ export class TendingHands {
   const r=this.requests.find(r=>r.id===id);if(!r)return fail("DENIED");
   const stamp=this.stamp(),ctx=this.customer(reference,r.customerId,now),t=this.time.trustedRecord(r.artistId,now);
   if(!ctx||!t||!same(stamp,this.stamp()))return fail("DENIED");
-  const result=acceptOffer(r,ctx.p,ctx.c,[t.catalog],requestRevision,now,copy(terms),occupied(t));
+  const result=acceptOffer(r,ctx.p,ctx.c,[t.catalog],requestRevision,now,copy(terms),this.currentOccupancy(t,now));
   if(!result.ok)return result;
   const o=result.request.offer!;
   if(!this.resourceCheck(o.selection.offeringId,o.candidate.occupied))return fail("RESOURCE_UNAVAILABLE");

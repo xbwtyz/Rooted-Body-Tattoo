@@ -331,6 +331,44 @@ try {
       assert.equal(await page.getByTestId("visitor-message").getAttribute("aria-live"),"polite");
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-welcoming-gate.png",fullPage:true});
+      // VP-04–06: new synthetic request moves across the existing shared workspaces.
+      await page.reload();
+      await page.getByRole("button",{name:"Open visitor preview"}).click();
+      await page.getByLabel("Fictional session").selectOption("customer-a");
+      await page.getByLabel("Sample booking link").fill("/book/sample-artist-1/fixed-session");
+      await page.getByRole("button",{name:"Resolve sample booking link"}).click();
+      await page.getByLabel("Visitor booking method").selectOption("approval");
+      await page.getByRole("button",{name:"Submit sample consultation"}).click();
+      assert.match(await page.getByTestId("consultation-message").innerText(),/REQUIRED_FIELD/);
+      await page.getByLabel("Sample concept (required)").fill("Fictional fern");
+      await page.getByLabel("Sample placement (required)").fill("Sample arm");
+      await page.getByLabel("Sample size (required)").fill("Sample 5 cm");
+      await page.getByLabel("Sample budget (optional)").fill("200");
+      await page.getByLabel("Include fictional reference metadata").check();
+      await page.getByRole("button",{name:"Submit sample consultation"}).click();
+      assert.match(await page.getByTestId("consultation-message").innerText(),/no time held/);
+      assert.equal(await page.getByTestId("visitor-request-count").innerText(),"2 own sample requests");
+      await page.getByLabel("Fictional session").selectOption("customer-b");
+      assert.equal(await page.getByTestId("visitor-request-count").innerText(),"1 own sample requests");
+      assert.equal(await page.getByTestId("visitor-request-visitor-request-1").count(),0);
+      await page.getByLabel("Fictional session").selectOption("resident");
+      const consultation=page.getByTestId("artist-request-visitor-request-1");
+      assert.match(await consultation.innerText(),/Fictional fern/);
+      assert.match(await consultation.innerText(),/Mock references: 1/);
+      await consultation.getByRole("button",{name:"Review sample request"}).click();
+      await consultation.getByRole("button",{name:"Issue sample quote"}).click();
+      await consultation.getByLabel("Quote price (USD cents)").fill("17000");
+      await consultation.getByRole("button",{name:"Issue counteroffer"}).click();
+      await page.getByLabel("Fictional session").selectOption("customer-a");
+      const ownConsultation=page.getByTestId("visitor-request-visitor-request-1");
+      assert.match(await ownConsultation.innerText(),/\$170\.00/);
+      await ownConsultation.getByRole("button",{name:"Accept current visitor quote"}).click();
+      assert.match(await ownConsultation.innerText(),/Accepted — no time held/);
+      await ownConsultation.getByRole("button",{name:"Validate sample checkout handoff"}).click();
+      assert.match(await page.getByTestId("consultation-message").innerText(),/checkout disabled; no time held/);
+      assert.equal(await page.getByTestId("consultation-message").getAttribute("aria-live"),"polite");
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-first-consultation.png",fullPage:true});
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
       await page.getByRole("button",{name:"Add sample invitation"}).click();
@@ -383,7 +421,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

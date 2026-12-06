@@ -5,6 +5,7 @@ import type {TimeRange} from "../../domain/contracts.ts";
 import type {PublicOffering} from "../../domain/offerings.ts";
 import {groveNow} from "../../demo/grove-preview.ts";
 import {Surface} from "../ui/surface";
+import {ConsultationPreview} from "./consultation-preview";
 type Found=Extract<ReturnType<TendingHands["visitorAvailability"]>,{ok:true}>;
 const money=(minor:number)=>"$"+(minor/100).toFixed(2);
 const duration=(o:PublicOffering)=>o.duration.kind==="defined"?o.duration.minutes:o.duration.minimum;
@@ -15,7 +16,7 @@ function windowFor(date:string):TimeRange|null{
  if(!Number.isFinite(epoch)||new Date(epoch).toISOString()!==start)return null;
  const end=new Date(epoch+86400000).toISOString();return {start,end};
 }
-export function VisitorPreview({store}:{store:TendingHands}){
+export function VisitorPreview({store,reference,onCommit}:{store:TendingHands;reference:string;onCommit:()=>void}){
  const [artist,setArtist]=useState(""),[service,setService]=useState("");
  const [link,setLink]=useState(""),[mode,setMode]=useState("instant"),[minutes,setMinutes]=useState("60");
  const [day,setDay]=useState("2030-01-07"),[found,setFound]=useState<Found|null>(null),[selected,setSelected]=useState("");
@@ -91,5 +92,6 @@ export function VisitorPreview({store}:{store:TendingHands}){
     <p data-testid="visitor-message" aria-live="polite">{message}</p>
    </Surface>
   </div>
+  <ConsultationPreview key={reference} store={store} reference={reference} artist={artist} service={service} mode={actualMode} minutes={actualMinutes} preferred={found?.slots.find(s=>s.start===selected)??null} selectionVersion={found?.version??null} onCommit={onCommit}/>
  </section>;
 }

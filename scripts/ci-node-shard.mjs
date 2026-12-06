@@ -2,7 +2,7 @@
 import {readdirSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import assert from "node:assert/strict";
-const groups=[["reservations"],["payment-bud"],["calendar","time-garden"],["offerings","flourishing-calendar","welcoming-gate"],["requests","tending-hands"],["woven-garden"],["booking-bloom"],["authorization","first-sprout","trusted-identity"],["contracts","foundation","guardian-vines"],["demo","living-content","golden-key"],["design","public-garden","artist-grove"],["second-bloom","security","private-passage"]];
+const groups=[["reservations"],["payment-bud"],["calendar","time-garden"],["offerings","flourishing-calendar","welcoming-gate"],["requests","tending-hands","first-consultation"],["woven-garden"],["booking-bloom"],["authorization","first-sprout","trusted-identity"],["contracts","foundation","guardian-vines"],["demo","living-content","golden-key"],["design","public-garden","artist-grove"],["second-bloom","security","private-passage"]];
 const all=groups.flat().map(x=>"tests/"+x+".test.mjs");
 const actual=readdirSync("tests").filter(x=>x.endsWith(".test.mjs")).map(x=>"tests/"+x).sort();
 assert.equal(new Set(all).size,all.length,"Duplicate test assignment");

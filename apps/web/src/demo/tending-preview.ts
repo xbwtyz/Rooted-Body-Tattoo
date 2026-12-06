@@ -34,5 +34,7 @@ export function createTendingPreview(directory:TrustedIdentityDirectory,time:Tim
  const offeringOwners=Object.fromEntries(catalog.flatMap(r=>r.offerings.map(o=>[o.id,r.artist.id])));
  const resources={resources:[{id:"shared-chair",capacity:2}],rules:Object.keys(offeringOwners).map(offeringId=>({offeringId,needs:[{resourceId:"shared-chair",units:1}]})),
   occupied:records.flatMap(r=>r.appointments.map(a=>({resourceId:"shared-chair",units:1,range:a.occupied})))};
- return new TendingHands(directory,time,ledger,requests,resources,offeringOwners,groveNow);
+ // New mock-only visitor fixture; original historical intake limits unchanged.
+ const visitorIntake:IntakeConfig[]=intakeConfigs.map(c=>({...c,revision:"visitor-intake-v1",references:{enabled:true,required:false,maxCount:1,maxBytes:128,allowedTypes:["image/png"]}}));
+ return new TendingHands(directory,time,ledger,requests,resources,offeringOwners,groveNow,visitorIntake);
 }

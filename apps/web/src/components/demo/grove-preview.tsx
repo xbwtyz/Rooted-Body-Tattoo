@@ -74,6 +74,6 @@ export function GrovePreview(){
   </>}
   <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   <Surface><h2>Customer journey simulation</h2><button type="button" disabled={!ready} aria-expanded={showVisitor} onClick={()=>setShowVisitor(v=>!v)}>{showVisitor?"Close visitor preview":"Open visitor preview"}</button></Surface>
-  {showVisitor&&<VisitorPreview store={environment.tending}/> }
+  {showVisitor&&<VisitorPreview store={environment.tending} reference={scenario} onCommit={()=>refreshWorkspace(n=>n+1)}/> }
  </>;
 }
