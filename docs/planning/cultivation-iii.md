@@ -52,3 +52,8 @@ Owner approved OG-01–OG-10 as a bounded provider-independent offering and link
 ## Request Bud authorization (D-025)
 
 Owner approved RB-01–RB-10 as one provider-independent request batch. See [Request Bud](../development/request-bud.md). No reservations, real data, active routes, integrations, provisioning, merge, production or deployment. Remaining intake/privacy, transactional checkout handoff and policy values explicitly gated. Subsequent operations separately authorized.
+
+
+## Reservation Vine and Twin Paths authorization (D-026)
+
+Owner approved operations 05–06 as one synthetic batch. See [Reservation Vine](../development/reservation-vine.md). No payment processing or client-reported payment confirmation, live booking, integration, provisioning, production, merge or deployment. Payment Bud and Woven Garden remain separate gates.
