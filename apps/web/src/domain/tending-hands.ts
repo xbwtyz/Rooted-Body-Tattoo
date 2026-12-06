@@ -26,8 +26,14 @@ function occupied(t:TimeRecord):OccupiedInterval[]{
  const artistId=t.catalog.artist.id;
  return [...t.appointments.map(a=>({artistId,kind:"confirmed" as const,range:a.occupied})),...t.busy.map(b=>({artistId,kind:"external-busy" as const,range:b.range}))];
 }
-function requestView(r:AppointmentRequest){
- return {id:r.id,status:r.status,revision:r.revision,preferred:copy(r.preferred),durationMinutes:r.selection.duration.minutes,
+function liveRequestStatus(r:AppointmentRequest,now:string){
+ return r.status==="approved_offer"&&r.offer&&now>=r.offer.expiresAt?"expired" as const:r.status;
+}
+function allocationsFit(config:ResourceConfig){
+ return config.occupied.every((u,i)=>capacityAvailable({...config,occupied:[]},[u],u.range,config.occupied.filter((_,j)=>i!==j)));
+}
+function requestView(r:AppointmentRequest,now:string){
+ return {id:r.id,status:liveRequestStatus(r,now),revision:r.revision,preferred:copy(r.preferred),durationMinutes:r.selection.duration.minutes,
   intake:r.intake.answers.map(a=>({fieldId:a.fieldId,value:copy(a.value)})),
   offer:r.offer?{id:r.offer.id,price:copy(r.offer.price),session:copy(r.offer.candidate.session),durationMinutes:r.offer.selection.duration.minutes,expiresAt:r.offer.expiresAt,acceptedAt:r.offer.acceptedAt}:null};
 }
@@ -42,7 +48,7 @@ export class TendingHands {
  private readonly offeringOwners:Readonly<Record<string,string>>;
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
-   !isResourceConfig(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
+   !isResourceConfig(resources)||!allocationsFit(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
    !requests.every(r=>r.updatedAt<=now&&offeringOwners[r.selection.offeringId]===r.artistId&&directory.snapshot().customers.some(c=>c.id===r.customerId)))throw Error("INVALID_TENDING_SEED");
   this.directory=directory;this.time=time;this.ledger=ledger.fork();this.requests=copy(requests);this.resources=copy(resources);this.offeringOwners=copy(offeringOwners);this.clock=now;
  }
@@ -74,7 +80,7 @@ export class TendingHands {
   if(!isId(artistId))return null;
   const s=this.stamp(),ctx=this.live(reference,artistId,now);if(!ctx||!same(s,this.stamp()))return null;
   const {p,t}=ctx;
-  const requests=artistQueueSummary(p,t.catalog.artist,this.requests).map(q=>requestView(this.requests.find(r=>r.id===q.id)!));
+  const requests=artistQueueSummary(p,t.catalog.artist,this.requests.filter(r=>liveRequestStatus(r,now)!=="expired")).map(q=>requestView(this.requests.find(r=>r.id===q.id)!,now));
   const appointments=this.ledger.snapshot().reservations.filter(r=>r.artistId===artistId&&decide(p,"booking.read",{kind:"booking",booking:reservationBooking(r),artist:t.catalog.artist},now)==="allow-intent").map(r=>({
    ...customerAppointmentProjection(r),customer:{reference:r.customerId},priceProposals:copy(r.priceProposals),occupied:copy(r.candidate.occupied)
   }));
@@ -83,14 +89,14 @@ export class TendingHands {
  customerView(reference:unknown,now:string){
   const s=this.stamp(),p=this.actor(reference,now);if(p?.kind!=="customer"||!this.customer(reference,p.customerId,now)||!same(s,this.stamp()))return null;
   return copy({revision:this.revision,requests:this.requests.filter(r=>r.customerId===p.customerId).map(r=>{
-   const v=requestView(r);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
+   const v=requestView(r,now);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
   }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...customerAppointmentProjection(r),priceProposals:copy(r.priceProposals)}))});
  }
  managementView(reference:unknown,now:string){
   const s=this.stamp(),p=this.manager(reference,now);if(!p||!same(s,this.stamp()))return null;
   const state=this.directory.snapshot(),inactive=new Set(state.artists.filter(a=>a.status==="deactivated").map(a=>a.id));
   // Derive from current authoritative synthetic records, not stale directory seed bookings.
-  const resolutionFlags=[...this.requests.filter(r=>inactive.has(r.artistId)&&!["declined","expired"].includes(r.status)).map(r=>({id:r.id,artistId:r.artistId,status:r.status})),
+  const resolutionFlags=[...this.requests.filter(r=>inactive.has(r.artistId)&&!["declined","expired"].includes(liveRequestStatus(r,now))).map(r=>({id:r.id,artistId:r.artistId,status:r.status})),
    ...this.ledger.snapshot().reservations.filter(r=>inactive.has(r.artistId)&&r.status!=="expired").map(r=>({id:r.id,artistId:r.artistId,status:r.status}))];
   return copy({revision:this.revision,resources:this.resources.resources,artists:state.artists.map(a=>({id:a.id,name:a.displayName,status:a.status})),resolutionFlags});
  }
@@ -129,7 +135,7 @@ export class TendingHands {
   const candidate={...this.resources,resources:this.resources.resources.map(r=>r.id===id?{...r,capacity}:r)};
   if(!isResourceConfig(candidate))return fail("INVALID_RESOURCE");
   // Every accepted allocation must fit concurrently. Never delete or rewrite uses.
-  if(!candidate.occupied.every((u,i)=>capacityAvailable({...candidate,occupied:[]},[u],u.range,candidate.occupied.filter((_,j)=>i!==j))))return fail("RESOURCE_CONFLICT");
+  if(!allocationsFit(candidate))return fail("RESOURCE_CONFLICT");
   if(!same(p,this.manager(reference,now))||!same(stamp,this.stamp()))return fail("STALE_AUTHORITY");
   this.resources=copy(candidate);return this.finish(now);
  }
@@ -165,7 +171,7 @@ export class TendingHands {
   const err=this.check(expected,now);if(err)return fail(err);
   const stamp=this.stamp(),p=this.manager(reference,now);
   if(!p||!same(stamp,this.stamp()))return fail("DENIED");
-  const result=this.directory.deactivateArtist(stamp.authority,now,reference,artistId);
+  const result=this.directory.deactivateArtist(stamp.authority,now,reference,artistId,()=>same(stamp,this.stamp()));
   if(!result.ok)return result;
   // Directory transition is already committed, never mutate historical records.
   return this.finish(now);

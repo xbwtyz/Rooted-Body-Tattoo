@@ -143,11 +143,17 @@ export class TrustedIdentityDirectory {
    {actorAccountId:a.id,action:"customer.link",targetAccountId:a.id,targetId:c.id});
  }
  // No calendar mutation. Preserve all booking records and flag outstanding ones.
- deactivateArtist(expected:unknown,now:string,managerReference:unknown,artistId:unknown):Result{
+ deactivateArtist(expected:unknown,now:string,managerReference:unknown,artistId:unknown,beforeCommit?:()=>boolean):Result{
   const err=this.preflight(expected,now);if(err)return err;
   const manager=this.sessionAccount(managerReference,now);
   const artist=this.state.artists.find(x=>x.id===artistId);
   if(!manager||!artist||decide(principal(manager),"artist.deactivate",{kind:"artist",artist},now)!=="allow-intent")return fail("DENIED");
+  // Trusted synchronous caller may guard a coupled workspace revision. No I/O
+  // or caller-controlled callback. Recheck our own CAS after the guard as well.
+  if(beforeCommit){
+   try{if(beforeCommit()!==true)return fail("STALE_IDENTITY");}catch{return fail("STALE_IDENTITY");}
+   const stale=this.preflight(expected,now);if(stale)return stale;
+  }
   const outstanding=this.state.bookings.filter(b=>b.artistId===artist.id&&!["completed","canceled","declined","expired"].includes(b.status)).map(b=>b.id);
   return this.commit(now,{accounts:this.state.accounts.map(a=>a.id===artist.accountId?{...a,status:"deactivated"}:a),
    artists:this.state.artists.map(x=>x.id===artist.id?{...x,status:"deactivated"}:x),

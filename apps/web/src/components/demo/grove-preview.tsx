@@ -19,6 +19,7 @@ function describe(r:GroveRecord){
 export function GrovePreview(){
  const [environment,setEnvironment]=useState(()=>{const e=createGroveEnvironment(),time=createTimePreview(e.grove);return {...e,time,tending:createTendingPreview(e.directory,time)};});
  const store=environment.grove,timeStore=environment.time;
+ const [,refreshWorkspace]=useState(0);
  const [scenario,setScenario]=useState<Scenario>("anonymous");
  const [ready,setReady]=useState(false);
  const [record,setRecord]=useState<GroveRecord|null>(null);
@@ -67,7 +68,7 @@ export function GrovePreview(){
     <Surface><h2>Saved public projection</h2><p data-testid="grove-public-name">{projected?.profile?.displayName??"Profile hidden"}</p>{projected?.profile&&<><p>{projected.profile.biography}</p><p data-testid="grove-public-price">{projected.profile.startingPrice?money(projected.profile.startingPrice.minor):"Price hidden"}</p></>}<p data-testid="grove-public-art">{projected?.portfolio.length??0} published artworks</p><p data-testid="grove-saved-deposit">Saved deposit: {describe(record)}</p></Surface>
     <Surface><h2 id="grove-review">Review and commit</h2>{review?<><p>Proposed revision {review.revision}. Review the proposed settings before committing.</p><dl><dt>Display name</dt><dd>{review.artist.displayName}</dd><dt>Biography</dt><dd>{review.artist.biography||"None"}</dd><dt>Profile</dt><dd>{review.artist.published?"Published":"Hidden"}</dd><dt>Pricing</dt><dd>{review.artist.publicPricing?"Visible":"Hidden"}</dd><dt>Booking mode</dt><dd>{review.artist.bookingMode}</dd><dt>Deposit</dt><dd>{describe(review)}</dd><dt>Artwork</dt><dd>{review.portfolio.map(i=>i.alt+" ("+(i.published?"published":"draft")+")").join("; ")}</dd></dl><button type="button" onClick={commit}>Commit reviewed changes</button><button type="button" onClick={()=>{setReview(null);setReviewedEdit(null);setMessage("Review discarded. Draft retained.");}}>Return to editing</button></>:<><p>Saved settings stay unchanged until a reviewed draft is committed.</p><button type="button" onClick={reviewChanges}>Review artist changes</button><button type="button" onClick={()=>load(scenario)}>Discard draft</button></>}</Surface>
    </div>
-   <TimePreview key={scenario+"-"+record.revision} store={timeStore} reference={scenario} artistId={target.artistId}/>
+   <TimePreview key={scenario+"-"+record.revision} store={timeStore} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   </>}
   <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId}/>
  </>;

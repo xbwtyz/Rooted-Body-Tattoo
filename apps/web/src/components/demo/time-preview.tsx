@@ -7,7 +7,7 @@ import {sampleBusy,sampleWindow} from "../../demo/time-preview.ts";
 import {Surface} from "../ui/surface";
 const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const format=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
-export function TimePreview({store,reference,artistId}:{store:TimeGarden;reference:string;artistId:string}){
+export function TimePreview({store,reference,artistId,onCommit}:{store:TimeGarden;reference:string;artistId:string;onCommit?:()=>void}){
  const [saved,setSaved]=useState(()=>store.read(reference,artistId,groveNow));
  const [draft,setDraft]=useState(()=>saved?timeDraft(saved):null);
  const [review,setReview]=useState<TimeRecord|null>(null);
@@ -27,7 +27,7 @@ export function TimePreview({store,reference,artistId}:{store:TimeGarden;referen
   if(!saved||!draft||commit&&!review)return;
   const r=commit?store.commit(reference,artistId,saved.revision,saved.profileRevision,draft,groveNow):store.review(reference,artistId,saved.revision,saved.profileRevision,draft,groveNow);
   if(!r.ok){setReview(null);setMessage("Time Garden rejected: "+r.reason);return;}
-  if(commit){reload();setMessage("Schedule and offering settings committed.");}else{setReview(r.record);setMessage("Review ready. Existing appointments are unchanged.");}
+  if(commit){reload();setMessage("Schedule and offering settings committed.");onCommit?.();}else{setReview(r.record);setMessage("Review ready. Existing appointments are unchanged.");}
  }
  const link=store.link(reference,artistId,groveNow);
  const publicPage=link?.kind==="artist"?link.page:null;
@@ -41,7 +41,7 @@ export function TimePreview({store,reference,artistId}:{store:TimeGarden;referen
  }
  return <section aria-labelledby="time-garden-heading">
   <h2 id="time-garden-heading">The Time Garden</h2><p>Local fictional schedule and service editor. Weekly times use the selected time zone; busy intervals use explicit UTC. Existing appointments are read-only.</p>
-  <p role="note" data-testid="time-message">{message}</p><p>Schedule revision: <strong data-testid="time-revision">{saved.revision}</strong></p>
+  <p role="note" aria-live="polite" data-testid="time-message">{message}</p><p>Schedule revision: <strong data-testid="time-revision">{saved.revision}</strong></p>
   <div className="demo-grid">
    <Surface><h3>Weekly availability</h3><fieldset disabled={!!review} className="demo-fields">
     <label>Time zone<input value={c.timeZone} onChange={e=>calendar({timeZone:e.target.value})}/></label>
@@ -76,7 +76,7 @@ export function TimePreview({store,reference,artistId}:{store:TimeGarden;referen
    </Surface>
    <Surface><h3>Read-only appointment calendar</h3><p data-testid="time-conflicts">{saved.conflicts.length} saved conflicts</p>
     {saved.appointments.map(a=><div key={a.id} className="demo-inset"><p>Confirmed sample appointment</p><p data-testid="time-appointment">{a.session.start} — {a.session.end}</p><p>Accepted occupied interval: {a.occupied.start} — {a.occupied.end}</p>{saved.conflicts.includes(a.id)&&<p>Conflict flagged — appointment preserved.</p>}</div>)}
-    <button type="button" onClick={sampleSlots}>Check saved sample availability</button><p data-testid="time-slots">{slotMessage}</p>
+    <button type="button" onClick={sampleSlots}>Check saved sample availability</button><p>Calendar-only preview. Shared resources are checked during consultation.</p><p aria-live="polite" data-testid="time-slots">{slotMessage}</p>
    </Surface>
    <Surface><h3>Review schedule and services</h3>{review?<><p>Proposed revision {review.revision}</p><p data-testid="time-review-conflicts">{review.conflicts.length} proposed conflicts</p><p>{review.catalog.calendar.timeZone} · {review.catalog.calendar.weekly.length} weekly windows · {review.catalog.calendar.exceptions.length} exceptions · {review.busy.length} busy intervals</p><p>Booking path: {review.catalog.slug}</p><p>{review.catalog.offerings.map(o=>o.name+(o.enabled?" (enabled)":" (disabled)")).join("; ")}</p><button type="button" onClick={()=>evaluate(true)}>Commit Time Garden changes</button><button type="button" onClick={()=>{setReview(null);setMessage("Review discarded. Draft retained.");}}>Return to schedule editing</button></>:<><button type="button" onClick={()=>evaluate(false)}>Review Time Garden changes</button><button type="button" onClick={reload}>Discard schedule draft</button></>}</Surface>
   </div>
