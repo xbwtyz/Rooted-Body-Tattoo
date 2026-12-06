@@ -18,6 +18,7 @@ import {reservationFinancialProjection} from "./reservations.ts";
 import {financialRecoveryProjection,reviewProposal} from "./balanced-harvest.ts";
 import type {FinancialReviewProposal} from "./balanced-harvest.ts";
 import {operationalDashboard,operationalCaseProjection} from "./keepers-ledger.ts";
+import {financialStatement,consentFormReadiness,calendarReadiness,busyImportReadiness} from "./orchards-yield.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -35,7 +36,7 @@ type Actor=Extract<Principal,{kind:"customer"|"artist"|"management"}>;
 type Stamp=Readonly<{booking:number;identity:number;passage:number}>;
 type ReviewRecord=Readonly<{id:string;bookingId:string;accountId:string;grantId:string;at:string;bookingRevision:number;proposal:FinancialReviewProposal}>;
 type Plan=Readonly<{command:Obj;grant?:OperationalGrant;actor:Actor}>;
-type OperationsAudit=Readonly<{at:string;actorAccountId:string;purpose:"studio-operations"|"booking-support";action:"dashboard-read"|"case-history-read";
+type OperationsAudit=Readonly<{at:string;actorAccountId:string;purpose:"studio-operations"|"booking-support"|"studio-finance"|"artist-finance"|"studio-analytics"|"financial-reconciliation"|"refund-review";action:"dashboard-read"|"case-history-read"|"financial-statement-read"|"analytics-read"|"financial-review-read";
  cases:readonly Readonly<{bookingId:string;grantId:string}>[];bookingRevision:number;authorityRevision:number}>;
 export class GuardianVines {
  private readonly engine:SyntheticBookingRepository;
@@ -83,6 +84,66 @@ export class GuardianVines {
   const cases=scoped.map(x=>({bookingId:x.row.id,grantId:x.grant.id}));
   this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:"booking-support",action:"case-history-read",cases,bookingRevision:s.booking,authorityRevision:s.identity});
   return copy({anchor:id,scope:"granted-cases-only" as const,cases:scoped.map(x=>operationalCaseProjection(x.row))});
+ }
+ // Studio aggregate or own active artist statement. No caller-selected artist.
+ financeStatement(reference:unknown,why:unknown,now:string){
+  if(!this.validTime(now)||(why!=="studio-finance"&&why!=="artist-finance"))return null;
+  const s=this.stamp(),count=this.operationsAudit.length,p=this.actor(reference,now);
+  if(!p||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  if(why==="studio-finance"){
+   if(p.kind!=="management"||decide(p,"studio.finance.read",{kind:"studio"},now)!=="allow-intent")return null;
+  }else if(p.kind!=="artist"||!this.activeArtist(p.artistId,this.directory.snapshot()))return null;
+  const output=financialStatement(this.engine.snapshot().ledger,now,p.kind==="artist"?p.artistId:undefined);
+  const final=this.actor(reference,now);
+  if(!final||!same(p,final)||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:why,action:"financial-statement-read",cases:[],bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy(output);
+ }
+ analytics(reference:unknown,why:unknown,now:string){
+  if(why!=="studio-analytics"||!this.validTime(now))return null;
+  const s=this.stamp(),count=this.operationsAudit.length,p=this.actor(reference,now);
+  if(!p||p.kind!=="management"||decide(p,"studio.dashboard.read",{kind:"studio"},now)!=="allow-intent"||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  const result=this.engine.lifecycleAnalytics(now),final=this.actor(reference,now);
+  if(!result||!final||!same(p,final)||!this.unchanged(s)||count!==this.operationsAudit.length)return null;
+  this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:why,action:"analytics-read",cases:[],bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy(result);
+ }
+ // Review history belongs to the current case and purpose, never all staff cases.
+ financialReviewHistory(reference:unknown,id:unknown,why:unknown,now:string){
+  if(!isId(id)||!this.validTime(now)||(why!=="financial-reconciliation"&&why!=="refund-review"))return null;
+  const s=this.stamp(),count=this.operationsAudit.length,reviewCount=this.reviews.length,p=this.actor(reference,now);
+  const grant=p?this.grant(p,id,why,now):undefined;
+  if(!p||p.kind!=="management"||!grant||!this.record(id)||!this.unchanged(s)||count!==this.operationsAudit.length||reviewCount!==this.reviews.length)return null;
+  const kind=why==="refund-review"?"refund-review":"reconciliation-review";
+  const output=this.reviews.filter(x=>x.bookingId===id&&x.proposal.kind===kind).map(x=>({at:x.at,proposal:copy(x.proposal),status:"policy-pending" as const}));
+  const final=this.actor(reference,now);
+  if(!final||!same(p,final)||this.grant(final,id,why,now)?.id!==grant.id||!this.unchanged(s)||count!==this.operationsAudit.length||reviewCount!==this.reviews.length)return null;
+  this.operationsAudit.push({at:now,actorAccountId:p.accountId,purpose:why,action:"financial-review-read",cases:[{bookingId:id,grantId:grant.id}],bookingRevision:s.booking,authorityRevision:s.identity});
+  return copy(output);
+ }
+ // No legal signature or sensitive guest action. Reuse qualified appointment access.
+ consentReadiness(reference:unknown,id:unknown,now:string){
+  const s=this.stamp();
+  if(!this.appointment(reference,id,now)||!this.unchanged(s))return null;
+  const r=this.record(id);
+  return r&&this.unchanged(s)?consentFormReadiness(r):null;
+ }
+ // Own artist only. No external event details, calendar credentials or mutation.
+ calendarPlan(reference:unknown,now:string){
+  if(!this.validTime(now))return null;
+  const s=this.stamp(),p=this.actor(reference,now);
+  if(!p||p.kind!=="artist"||!this.activeArtist(p.artistId,this.directory.snapshot())||!this.unchanged(s))return null;
+  const result=calendarReadiness(this.engine.snapshot().ledger,p.artistId);
+  const final=this.actor(reference,now);
+  return final&&same(p,final)&&this.unchanged(s)?result:null;
+ }
+ calendarBusyPreview(reference:unknown,range:unknown,now:string){
+  if(!this.validTime(now))return null;
+  let input:unknown;try{input=copy(range);}catch{return null;}
+  const s=this.stamp(),p=this.actor(reference,now);
+  if(!p||p.kind!=="artist"||!this.activeArtist(p.artistId,this.directory.snapshot())||!this.unchanged(s))return null;
+  const result=busyImportReadiness(this.engine.snapshot().ledger,p.artistId,input),final=this.actor(reference,now);
+  return final&&same(p,final)&&this.unchanged(s)?result:null;
  }
  // Private evidence inspection only. No audit/directory records exposed to visitors.
  auditSnapshot():readonly Audit[]{return copy(this.audit);}

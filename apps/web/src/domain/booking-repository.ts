@@ -13,6 +13,7 @@ import type {AppointmentRequest} from "./requests.ts";
 import {isSupportedEpoch} from "./calendar-time.ts";
 import {samePaymentEvent,hasUnresolvedCollection} from "./payment-events.ts";
 import {operationalRows} from "./keepers-ledger.ts";
+import {lifecycleAnalytics} from "./orchards-yield.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -169,6 +170,11 @@ export class SyntheticBookingRepository implements BookingRepository{
   const ctx=this.context(actor,r.id,r.customerId,action,now);
   const intent=appointmentIntent(ctx,reservationBooking(r),action,this.policies.find(p=>p.artistId===r.artistId),now);
   return intent==="balance-intent"&&hasUnresolvedCollection(r.id,this.ledger.snapshot().receipts)?"policy-pending":intent;
+ }
+ // Trusted cumulative snapshot; keep consumed inquiry history in denominator.
+ lifecycleAnalytics(now:string){
+  if(!isInstant(now)||now<this.clock)return null;
+  return lifecycleAnalytics(this.requests,this.ledger.snapshot(),now);
  }
  // Trusted-only minimal case rows for Guardian Vines. Never pass directly to
  // clients: customer binding is necessary for case authorization only.

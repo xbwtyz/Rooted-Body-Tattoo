@@ -336,3 +336,86 @@ test("CA-03 deactivation flags outstanding cases without granting schedule autho
  assert.equal(f.g.transact(2,t2,"manager-proof",{kind:"propose-price",bookingId:"instant-a",proposal:{id:"forged",price:usd(1)}}).ok,false);
  assert.deepEqual(f.r.snapshot(),before);
 });
+
+import {financialStatement,lifecycleAnalytics} from "../apps/web/src/domain/orchards-yield.ts";
+test("CA-04 own artist and studio statements separate confirmed value, credit and outstanding balance",()=>{
+ const f=fixture();start(f);
+ const pending=f.g.financeStatement("manager-proof","studio-finance",clock);
+ assert.equal(pending.agreedAppointmentValue.minor,0);assert.equal(pending.confirmedAppointments,0);
+ ok(f.r.transact(1,t1,[{kind:"verified-event",eventId:"bloom-event"}]));
+ const studio=f.g.financeStatement("manager-proof","studio-finance",t1),artist=f.g.financeStatement("artist-proof","artist-finance",t1);
+ assert.equal(studio.agreedAppointmentValue.minor,18000);assert.equal(studio.creditedDeposits.minor,2700);assert.equal(studio.remainingBalances.minor,15300);
+ assert.equal(studio.actualRevenue,null);assert.equal(studio.settlement,"policy-pending");
+ assert.equal(artist.creditedDeposits.minor,2700);assert.equal(f.g.financeStatement("guest-artist-proof","artist-finance",t1).creditedDeposits.minor,0);
+ for(const [ref,why] of [["artist-proof","studio-finance"],["manager-proof","artist-finance"],["client-proof","artist-finance"],["missing","studio-finance"]])assert.equal(f.g.financeStatement(ref,why,t1),null);
+ assert.ok(!JSON.stringify(studio).includes("bloom-charge"));assert.ok(!JSON.stringify(studio).includes(customer.id));
+ assert.equal(f.g.operationsAuditSnapshot().length,4);
+});
+test("CA-04 unresolved collection and duplicate notification are not credited revenue",()=>{
+ const f=fixture({events:[event(),event({id:"extra-event",chargeId:"extra-charge",occurredAt:t2}),event({id:"duplicate-event",occurredAt:t3})]});
+ confirm(f);ok(f.r.transact(2,t2,[{kind:"verified-event",eventId:"extra-event"}]));
+ ok(f.r.transact(3,t3,[{kind:"verified-event",eventId:"duplicate-event"}]));
+ const report=f.g.financeStatement("manager-proof","studio-finance",t3);
+ assert.equal(report.creditedDeposits.minor,2700);assert.equal(report.unresolvedCollections.amount.minor,2700);
+ assert.equal(report.unresolvedCollections.count,1);assert.equal(report.reconciliationCases,1);assert.equal(report.actualRevenue,null);
+});
+test("CA-04 exact aggregate overflow remains null rather than silently rounding",()=>{
+ const f=fixture();confirm(f);const ledger=f.r.snapshot().ledger,r=ledger.reservations[0];
+ const huge={...r,finalPrice:usd(Number.MAX_SAFE_INTEGER)};
+ const report=financialStatement({...ledger,reservations:[huge,{...huge,id:"another-booking"}]},t1);
+ assert.equal(report.agreedAppointmentValue,null);assert.equal(report.creditedDeposits.minor,5400);
+});
+test("CA-04 financial review history needs exact live case purpose and is detached",()=>{
+ const f=fixture({grants:[grant("refund-review"),grant("financial-reconciliation")]});confirm(f);
+ ok(f.g.financialReview(2,t1,"manager-proof",{kind:"refund-review",id:"sample-review",bookingId:"instant-a",amount:usd(100)}));
+ const output=f.g.financialReviewHistory("manager-proof","instant-a","refund-review",t1);
+ assert.equal(output.length,1);assert.equal(output[0].status,"policy-pending");
+ assert.deepEqual(f.g.financialReviewHistory("manager-proof","instant-a","financial-reconciliation",t1),[]);
+ assert.equal(f.g.financialReviewHistory("artist-proof","instant-a","refund-review",t1),null);
+ assert.equal(f.g.financialReviewHistory("manager-proof","instant-a","refund-review",end),null);
+ output[0].proposal.amount.minor=0;
+ assert.equal(f.g.financialReviewHistory("manager-proof","instant-a","refund-review",t1)[0].proposal.amount.minor,100);
+});
+test("CA-05 consultation and direct conversion have independent explicit denominators",()=>{
+ const f=fixture(),initial=f.g.analytics("manager-proof","studio-analytics",clock);
+ assert.deepEqual(initial.consultationConversion,{numerator:0,denominator:1,fraction:0});
+ assert.deepEqual(initial.directBookingConversion,{numerator:0,denominator:0,fraction:null});
+ confirm(f);const report=f.g.analytics("manager-proof","studio-analytics",t1);
+ assert.equal(report.inquiries,1);assert.equal(report.confirmedAppointments,1);
+ assert.deepEqual(report.directBookingConversion,{numerator:1,denominator:1,fraction:1});
+ assert.deepEqual(report.consultationConversion,initial.consultationConversion);
+ assert.equal(report.cancellations.count,null);assert.equal(report.completion.count,null);
+ assert.equal(f.g.analytics("artist-proof","studio-analytics",t1),null);
+ const ledger=f.r.snapshot().ledger;
+ const converted={...ledger.reservations[0],id:request.id,source:{kind:"approval",requestRevision:request.revision,offerId:request.offer.id}};
+ const a=lifecycleAnalytics([request,request],{...ledger,reservations:[converted,converted]},t1);
+ assert.equal(a.inquiries,1);assert.equal(a.confirmedAppointments,1);assert.deepEqual(a.consultationConversion,{numerator:1,denominator:1,fraction:1});
+});
+test("CA-06 form readiness is scoped and does not imply signed consent or eligibility",()=>{
+ const f=fixture();confirm(f);const v=f.g.consentReadiness("client-proof","instant-a",t1);
+ assert.equal(v.signatureCapture,"disabled");assert.equal(v.acceptedFormVersion,null);assert.equal(v.completionEvidence,null);
+ assert.deepEqual(f.g.consentReadiness("artist-proof","instant-a",t1),v);
+ for(const ref of ["other-proof","guest-artist-proof","manager-proof","missing"])assert.equal(f.g.consentReadiness(ref,"instant-a",t1),null);
+});
+test("CA-06 own confirmed UTC calendar manifest and busy conflict preview never mutate bookings",()=>{
+ const f=fixture();start(f);assert.deepEqual(f.g.calendarPlan("artist-proof",clock).appointments,[]);
+ ok(f.r.transact(1,t1,[{kind:"verified-event",eventId:"bloom-event"}]));
+ const before=f.r.snapshot(),plan=f.g.calendarPlan("artist-proof",t1),r=before.ledger.reservations[0];
+ assert.deepEqual(plan.appointments,[{bookingId:r.id,range:r.candidate.session}]);assert.equal(plan.connection,"disabled");
+ assert.deepEqual(f.g.calendarPlan("guest-artist-proof",t1).appointments,[]);
+ assert.equal(f.g.calendarPlan("manager-proof",t1),null);
+ const conflict=f.g.calendarBusyPreview("artist-proof",r.candidate.occupied,t1);
+ assert.deepEqual(conflict.conflictingAppointments,[r.id]);assert.equal(conflict.appliesChanges,false);
+ assert.equal(f.g.calendarBusyPreview("artist-proof",{start:"bad",end:"bad"},t1),null);
+ assert.deepEqual(f.r.snapshot(),before);
+ ok(f.ids.deactivateArtist(0,t2,"manager-proof",resident.id));
+ assert.equal(f.g.calendarPlan("artist-proof",t2),null);assert.equal(f.g.financeStatement("artist-proof","artist-finance",t2),null);
+ assert.equal(f.g.financeStatement("manager-proof","studio-finance",t2).confirmedAppointments,1);
+});
+test("CA-04/05 reporting revalidates session before releasing or auditing aggregate",()=>{
+ for(const method of ["financeStatement","analytics"]){
+  const f=fixture();let calls=0;f.hook(ref=>{if(ref==="manager-proof"&&++calls===1)f.refs.delete(ref);});
+  assert.equal(f.g[method]("manager-proof",method==="analytics"?"studio-analytics":"studio-finance",clock),null);
+  assert.deepEqual(f.g.operationsAuditSnapshot(),[]);
+ }
+});

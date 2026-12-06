@@ -45,3 +45,7 @@ Last qualified exact head b62c4ba1df41cd66b2f0f8c595317ef08f771a63, Seed Checks 
 
 ## D-064 — The Keeper's Ledger
 Last qualified exact head 1782768e1328c5a62d7b43c26a724eb93fc31897, Seed Checks 47716969047 all 22 passed. D-063 qualified; Messenger Vines complete in synthetic scope. Owner approved CA-01–03. See ../keepers-ledger.md. Six additional routine deterministic cases. Guardian Vines aggregate operational dashboard and independently granted case history, detached access audits; no real customer directory, contact details, staff notes or durable persistence. Existing preview unchanged. Next verify exact head, propose CA-04–06. Candidate CI pending; do not poll. No hosted changes, providers, credentials, payments, emails, charges, Root Audit, deployment, merge or production.
+
+
+## D-065 — The Orchard's Yield
+Last qualified exact head 363be155c4921ccde35706a7e5370c2124d132b6, Seed Checks 47718038952 all 22 passed. D-064 qualified. Owner approved CA-04–06. See ../orchards-yield.md. Eight additional deterministic cases, exact synthetic financial statements, audited aggregate analytics and scoped review, consent/calendar readiness only. Cancellation/completion analytics unavailable, actual revenue/settlement and legal consent/provider policies gated. Protected preview unchanged. Candidate CI pending; do not poll. Next verify exact head and propose CA-07–09. No hosted changes, credentials, actual refunds/settlements/signatures/calendar connections/payments/emails, charges, Root Audit, deployment, merge or production.
