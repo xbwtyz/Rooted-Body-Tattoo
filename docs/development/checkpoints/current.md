@@ -1,9 +1,11 @@
 # Current cultivation checkpoint
 
-Cycle IV — The Living Roots, Soil Blueprint (02). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1 remains unmerged.
+Cycle IV — The Living Roots, Isolated Nursery (03). Version 0.1.0-dev. Branch feature/studio-foundation; draft PR #1 unmerged.
 
-Cultivation III fully qualified: exact head 099c463f6c421f88f917d7b1559f2fc0d9197f36, run 47621279870, five jobs succeeded (independently verified exact PR head and run). Handoff reports 259/259 Node tests, no skipped, 17.902s suite, 142s CI. Second Bloom protected staging unchanged. No deep Root Audit.
+Last verified qualified head 4f4272ec681ec6b74f758d5f594920c7d014d0e5, run 47623169072, all five jobs passed. Soil Blueprint D-031/D-032 recorded 29 ratifications and architecture; Booking Grove baseline 259 Node tests preserved.
 
-D-031 owner ratified all 29 Root Covenant policies; recorded in ../../operations/root-covenant.md. D-032 approved SB-01–SB-10 as bounded documentation/design only. See ../soil-blueprint.md for relational schema, RLS, identity, transaction, capacity, payment, guest access, storage, migration/recovery and review design. No application code, tests, workflow, dependencies, migrations or external settings changed. New candidate qualification pending routine PR CI; no polling. No actual DB security/concurrency evidence yet.
+D-033–D-035: owner approved read-only survey, accepted $0 additional project quote, manually provided Ohio project and ratified as DEV-only. See ../isolated-nursery.md. Provider readback healthy PostgreSQL 17, Free organization, zero public tables/migrations, btree_gist available not installed. Project label differs from organization DEV label; immutable owner-supplied ref is authority; private operator configuration to be established later. No external changes by assistant, no hosted credentials/schema, no paid upgrades, no production or deployment. Existing staging unchanged per prior inspection.
 
-Next: verify exact candidate head after owner green/red signal. If qualified, propose IV-03 Isolated Nursery separately, with explicit cost and environment review and provisioning authorization. No infrastructure, migration execution, deployment, merge, live data or production approval. Unresolved privacy/eligibility, retention and operational policy details remain gated.
+New Nursery Witness candidate extends routine Seed Checks with a credential-free, no-network disposable PostgreSQL 17 read-only capability check and cleanup; aggregate requires six jobs including all previous gates. No application source, existing tests, lockfiles or actual migrations changed. Qualification pending; no waiting/polling. No deep Root Audit.
+
+Next: verify exact candidate on owner signal; propose IV-04 Root Network and separate isolated migration authorization. Actual target guard/credentials, persistent adapter, DB schema, RLS, recovery drills, staging and production remain gated.
