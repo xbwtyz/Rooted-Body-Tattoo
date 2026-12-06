@@ -13,3 +13,7 @@ Second correction: run 47704179663 passed all Node, Nursery, Foundation and Guar
 
 ## D-055 — The Sealed Vault
 Last independently verified head 0550ae36a8ce9daed773d3f3a11811b35d807641, Seed Checks 47704645476 passed. Operation 07 qualified in synthetic scope. Owner approved SV-01–03; interrupted session left no committed batch. Reconstructed bounded candidate on feature/studio-foundation, draft PR #1. See ../sealed-vault.md. Eight new deterministic cases; existing tests and limits unchanged. Candidate routine CI pending; do not poll. Next verify exact head and seek approval for SV-04–06. No actual provider, hosted change, credentials, payments, emails, charges, Root Audit, deployment, merge or production.
+
+
+## D-056 — The Tempered Seed
+Last qualified exact head 4e2ade643c181e9daa0a7f3c3b9d8a1c28698cc4, Seed Checks 47706956381 all 22 successful. D-055 qualified. Owner approved SV-04–06. See ../tempered-seed.md. Ten added routine cases. Advisory restart only; new booking identity, accepted policy version and conclusive settlement remain gated. Candidate CI pending; do not poll. Next verify exact head and propose SV-07–09. All existing limits and tests preserved. No actual provider, hosted changes, credentials, payments, emails, charges, Root Audit, deployment, merge or production.

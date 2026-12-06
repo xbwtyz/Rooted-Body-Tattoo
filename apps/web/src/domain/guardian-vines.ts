@@ -165,7 +165,18 @@ export class GuardianVines {
   if(!p||p.kind!=="customer"||!r||!this.unchanged(s))return null;
   const state=this.directory.snapshot();
   if(this.customerActor(p,state)?.id!==r.customerId||!this.activeArtist(r.artistId,state)||!this.unchanged(s))return null;
-  return checkoutContract(r,now);
+  const result=checkoutContract(r,now,this.engine.snapshot().ledger.receipts);
+  return this.unchanged(s)?result:null;
+ }
+ // Account-only restart advisory. Guest sensitive actions remain gated.
+ restartEligibility(reference:unknown,id:unknown,now:string){
+  if(!isId(id)||!this.validTime(now))return null;
+  const s=this.stamp(),p=this.actor(reference,now),r=this.record(id);
+  if(!p||p.kind!=="customer"||!r||!this.unchanged(s))return null;
+  const state=this.directory.snapshot();
+  if(this.customerActor(p,state)?.id!==r.customerId||!this.activeArtist(r.artistId,state)||!this.unchanged(s))return null;
+  const result=this.engine.restartEligibility({kind:"account",accountId:p.accountId},id,now);
+  return this.unchanged(s)?result:null;
  }
  // Receipt access is customer-only. A verified guest view can read its own credited
  // deposit, but cannot initiate any payment, retry or other sensitive action here.

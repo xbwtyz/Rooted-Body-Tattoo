@@ -6,7 +6,7 @@ import {decide} from "./authorization.ts";
 import {isResourceConfig,capacityAvailable} from "./resources.ts";
 import type {ResourceConfig,ResourceNeed,ResourceUse} from "./resources.ts";
 import {depositAmount,calculateBalance} from "./money.ts";
-import {isSyntheticPaymentEvent,samePaymentEvent} from "./payment-events.ts";
+import {isSyntheticPaymentEvent,samePaymentEvent,hasRecordedAttemptFailure} from "./payment-events.ts";
 import type {PaymentIntent,PaymentReceipt,SyntheticPaymentEvent,WaiverAudit,PriceProposal,EventDisposition} from "./payment-events.ts";
 import {isBookingCatalog,availabilityForOffering,revalidateOfferingCandidate,sameSelection} from "./offerings.ts";
 import type {BookingCatalog,PreparedOffering} from "./offerings.ts";
@@ -33,6 +33,9 @@ export type Reservation=Readonly<{
 export function reservationBalance(r:Reservation){return calculateBalance(r.finalPrice,r.creditedDeposit);}
 export type ReservationSnapshot=Readonly<{revision:number;now:string;reservations:readonly Reservation[];receipts:readonly PaymentReceipt[]}>;
 export type ReservationResult=Readonly<{ok:true;revision:number;reservation:Reservation}>|Readonly<{ok:false;reason:string}>;
+// Advisory only: no reservation, new identity, charge or policy decision is made.
+export type RestartEligibility=Readonly<{bookingId:string;kind:"hold-active"|"unavailable"|"reconciliation-required"|
+ "payment-evidence-pending"|"terms-changed"|"offer-unavailable"|"slot-unavailable"|"identity-policy-pending"}>;
 export type ExpiryResult=Readonly<{ok:true;revision:number;expired:readonly string[]}>|Readonly<{ok:false;reason:string}>;
 const fail=(reason:string):Readonly<{ok:false;reason:string}>=>({ok:false,reason});
 export function reservationBooking(r:Reservation):Booking{
@@ -266,7 +269,49 @@ export class SyntheticReservationLedger{
   if(!i||r.status!=="awaiting_deposit"||now>=i.holdEnd||now>=r.candidate.session.start)return fail("HOLD_INACTIVE");
   if(i.state!=="failed"||i.attempt===Number.MAX_SAFE_INTEGER)return fail("RETRY_NOT_ALLOWED");
   if(this.receipts.some(x=>x.event.bookingId===id&&x.event.outcome==="succeeded"))return fail("RECONCILIATION_REQUIRED");
+  if(!hasRecordedAttemptFailure(i,i.attempt,this.receipts))return fail("RETRY_NOT_ALLOWED");
   return this.replace({...r,updatedAt:now,intent:{...i,state:"pending",attempt:i.attempt+1,attemptStartedAt:now,attemptStarts:[...i.attemptStarts,now]}},now);
+ }
+ // RC06: revalidate the original session against current authoritative inputs.
+ // Read-only by design: identity allocation, policy-version acceptance and
+ // conclusive provider settlement evidence remain separately gated.
+ restartEligibility(principal:unknown,customer:unknown,id:unknown,now:string):RestartEligibility|null{
+  if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<this.clock||!isId(id))return null;
+  const r=this.records.find(r=>r.id===id);
+  if(!r||!ownsCustomer(principal,customer,reservationBooking(r),now))return null;
+  const result=(kind:RestartEligibility["kind"]):RestartEligibility=>({bookingId:r.id,kind});
+  const i=r.intent;
+  if(!i||r.status==="confirmed")return result("unavailable");
+  if(this.receipts.some(x=>x.event.bookingId===id&&x.event.outcome==="succeeded"))return result("reconciliation-required");
+  if(now<i.holdEnd)return result("hold-active");
+  // Require recorded failed evidence for every original attempt. Missing evidence
+  // and failures delivered only after logical expiry remain conservatively gated.
+  if(i.attemptStarts.length!==i.attempt||!i.attemptStarts.every((_,a)=>hasRecordedAttemptFailure(i,a+1,this.receipts)))
+   return result("payment-evidence-pending");
+  if(now>=r.candidate.session.start)return result("slot-unavailable");
+  const artist=this.seed.catalog.find(a=>a.artist.id===r.artistId)?.artist;
+  if(!artist||artist.status!=="active")return result("slot-unavailable");
+  const due=depositAmount(r.acceptedPrice,artist.deposit);
+  if(!due||due.minor!==r.depositDue.minor||JSON.stringify(artist.deposit)!==JSON.stringify(r.depositBasis)||
+   !validateIntake(this.seed.intakeConfigs.find(c=>c.artistId===r.artistId),id,r.intake).ok)return result("terms-changed");
+  if(r.source.kind==="approval"){
+   const source=r.source;
+   const request=this.seed.requests.find(q=>q.id===id),offer=request?.offer;
+   if(!request||request.revision!==source.requestRevision||request.status!=="approved_offer"||
+    request.customerId!==r.customerId||!offer||offer.id!==source.offerId||offer.acceptedAt===null||
+    now<offer.acceptedAt||now>=offer.expiresAt||offer.price.minor!==r.acceptedPrice.minor||
+    !sameSelection(r.selection,offer.selection)||!sameCandidate(r.candidate,offer.candidate))return result("offer-unavailable");
+  }
+  const s=r.selection,window=startWindow(r.candidate.session);
+  if(!window)return result("slot-unavailable");
+  const available=availabilityForOffering(this.seed.catalog,{artistId:s.artistId,offeringId:s.offeringId,mode:s.mode,durationMinutes:s.duration.minutes},now,window,this.occupancy(now));
+  if(!available.ok)return result("slot-unavailable");
+  if(!sameSelection(available.selection,s))return result("terms-changed");
+  if(s.mode==="instant"&&(available.selection.price.kind==="rounding-pending"||
+    available.selection.price.amount.minor!==r.acceptedPrice.minor))return result("terms-changed");
+  if(!available.slots.some(c=>sameCandidate(c,r.candidate))||!this.resourceAvailable(s.offeringId,r.candidate,now))
+   return result("slot-unavailable");
+  return result("identity-policy-pending");
  }
  waiveDeposit(expected:unknown,now:string,principal:unknown,id:unknown,reason:unknown):ReservationResult{
   const error=this.check(expected,now);if(error)return fail(error);

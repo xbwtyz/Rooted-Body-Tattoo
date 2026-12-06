@@ -4,7 +4,7 @@ import {isId,isInstant} from "./contracts.ts";
 import type {Money} from "./contracts.ts";
 import {isSupportedEpoch} from "./calendar-time.ts";
 import {denseArray} from "./intake.ts";
-import {isSyntheticPaymentEvent,samePaymentEvent} from "./payment-events.ts";
+import {isSyntheticPaymentEvent,samePaymentEvent,hasUnresolvedCollection} from "./payment-events.ts";
 import type {SyntheticPaymentEvent,PaymentReceipt} from "./payment-events.ts";
 import type {Reservation} from "./reservations.ts";
 import type {SyntheticBookingRepository,TransactionResult} from "./booking-repository.ts";
@@ -20,12 +20,13 @@ function validDelivery(v:unknown):v is Delivery{
  isSyntheticPaymentEvent(v.event);
 }
 export type CheckoutContract=Readonly<{kind:"payment-required";bookingId:string;intentId:string;attempt:number;amount:Money;holdExpiresAt:string}>
- |Readonly<{kind:"no-payment-required"|"paid"|"waived"|"retry-required"|"unavailable";bookingId:string}>;
+ |Readonly<{kind:"no-payment-required"|"paid"|"waived"|"retry-required"|"reconciliation-required"|"unavailable";bookingId:string}>;
  // Only call on authoritative owned reservation data. No client-selected amount, URL,
  // card data, provider identifier or claim that money has actually been collected.
-export function checkoutContract(r:Reservation,now:string):CheckoutContract{
+export function checkoutContract(r:Reservation,now:string,receipts:readonly PaymentReceipt[]=[]):CheckoutContract{
  const bookingId=r.id,i=r.intent;
  if(!isInstant(now)||!isSupportedEpoch(Date.parse(now))||now<r.updatedAt)return {kind:"unavailable",bookingId};
+ if(hasUnresolvedCollection(bookingId,receipts))return {kind:"reconciliation-required",bookingId};
  if(r.status==="confirmed"){
   if(r.depositDue.minor===0&&i===null)return {kind:"no-payment-required",bookingId};
   if(i?.state==="paid")return {kind:"paid",bookingId};

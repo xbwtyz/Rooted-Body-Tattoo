@@ -245,3 +245,91 @@ test("SV-03 only credited deposits produce detached private receipts",()=>{
  assert.ok(adapter.ingest(l,1,deadline,delivery(late)).ok);
  const s=l.snapshot();assert.equal(privateDepositReceipt(s.ledger.reservations[0],s.ledger.receipts),null);
 });
+
+import {intakeConfig as vaultIntakeConfig} from "./fixtures/requests.ts";
+test("SV-04 retry races, old failure and current attempt preserve original hold",()=>{
+ const a=failed(),b=failed({id:"event-two",occurredAt:t2}),c=event({id:"event-three",attempt:2,occurredAt:t3});
+ const r=vaultStart([a,b,c]),adapter=new SyntheticVerifiedPaymentAdapter([delivery(a),delivery(b,"fixture-b"),delivery(c,"fixture-c")]);
+ assert.ok(adapter.ingest(r,1,t1,delivery(a)).ok);
+ const retry={kind:"retry",bookingId:"instant-a",actor:{kind:"account",accountId:customer.accountId}};
+ assert.ok(r.transact(2,t2,[retry]).ok);
+ const before=r.snapshot();
+ assert.equal(r.transact(2,t2,[retry]).reason,"STALE_REPOSITORY");
+ assert.equal(r.transact(3,t2,[retry]).reason,"RETRY_NOT_ALLOWED");assert.deepEqual(r.snapshot(),before);
+ assert.ok(adapter.ingest(r,3,t2,delivery(b,"fixture-b")).ok);
+ assert.equal(r.snapshot().ledger.receipts.at(-1).disposition,"ignored-stale-failure");
+ assert.equal(r.snapshot().ledger.reservations[0].intent.state,"pending");
+ assert.ok(adapter.ingest(r,4,t3,delivery(c,"fixture-c")).ok);
+ const i=r.snapshot().ledger.reservations[0].intent;
+ assert.deepEqual(i.attemptStarts,[clock,t2]);assert.equal(i.holdEnd,deadline);assert.equal(i.state,"paid");
+});
+test("SV-04 replay of failed event cannot reset retry or consume a revision",()=>{
+ const e=failed(),r=vaultStart([e]),a=new SyntheticVerifiedPaymentAdapter([delivery(e)]);
+ assert.ok(a.ingest(r,1,t1,delivery(e)).ok);
+ assert.ok(r.transact(2,t2,[{kind:"retry",bookingId:"instant-a",actor:{kind:"account",accountId:customer.accountId}}]).ok);
+ const before=r.snapshot();
+ assert.deepEqual(a.ingest(r,3,t3,delivery(e)),{ok:true,revision:3,applied:0});
+ assert.deepEqual(r.snapshot(),before);
+});
+test("SV-05 restart advisory requires expiry, ownership and recorded failure",()=>{
+ const e=failed(),l=start([e]),read=now=>l.restartEligibility(client,customer,"instant-a",now);
+ assert.equal(read(clock).kind,"hold-active");
+ assert.equal(read(deadline).kind,"payment-evidence-pending");
+ unwrap(apply(l));const before=l.snapshot();
+ assert.deepEqual(read(deadline),{bookingId:"instant-a",kind:"identity-policy-pending"});
+ assert.equal(l.restartEligibility(manager,customer,"instant-a",deadline),null);
+ assert.equal(l.restartEligibility(client,{...customer,id:"other"},"instant-a",deadline),null);
+ assert.deepEqual(l.snapshot(),before);
+ assert.equal(l.beginInstant(2,deadline,client,customer,instantInput()).reason,"DUPLICATE_BOOKING");
+});
+test("SV-05 pending retry and late failure do not prove expired checkout safe",()=>{
+ const l=start([failed()]);unwrap(apply(l));unwrap(l.retryPayment(2,t2,client,customer,"instant-a"));
+ assert.equal(l.restartEligibility(client,customer,"instant-a",deadline).kind,"payment-evidence-pending");
+ const delayed=start([failed()]);unwrap(apply(delayed,"event-one",deadline));
+ assert.equal(delayed.restartEligibility(client,customer,"instant-a",deadline).kind,"payment-evidence-pending");
+});
+test("SV-05 expired checkout revalidates occupancy and current terms without mutation",()=>{
+ const l=start([failed()]);unwrap(apply(l));
+ const r=l.snapshot().reservations[0],inputs={catalog,intakeConfigs:[vaultIntakeConfig,{...vaultIntakeConfig,artistId:guestRecord.artist.id}],requests:[],occupancy:[]};
+ const changed=[{...artistRecord,offerings:[{...fixed,price:usd(19000)},custom]},guestRecord];
+ const price=l.forkCurrent({...inputs,catalog:changed},deadline);
+ assert.equal(price.restartEligibility(client,customer,r.id,deadline).kind,"terms-changed");
+ const dep=l.forkCurrent({...inputs,catalog:[{...artistRecord,artist:{...artistRecord.artist,deposit:{kind:"percentage",basisPoints:2000}}},guestRecord]},deadline);
+ assert.equal(dep.restartEligibility(client,customer,r.id,deadline).kind,"terms-changed");
+ const busy=l.forkCurrent({...inputs,occupancy:[{artistId:r.artistId,kind:"confirmed",range:r.candidate.occupied}]},deadline);
+ assert.equal(busy.restartEligibility(client,customer,r.id,deadline).kind,"slot-unavailable");
+ const resources={resources:[{id:"chair",capacity:1}],rules:[{offeringId:fixed.id,needs:[{resourceId:"chair",units:1}]}],occupied:[{resourceId:"chair",units:1,range:r.candidate.occupied}]};
+ const resource=l.forkCurrent({...inputs,resources},deadline);
+ assert.equal(resource.restartEligibility(client,customer,r.id,deadline).kind,"slot-unavailable");
+ unwrap(l.beginInstant(2,deadline,client,customer,instantInput(catalog,"instant-b")));
+ const before=l.snapshot();assert.equal(l.restartEligibility(client,customer,r.id,deadline).kind,"slot-unavailable");
+ assert.deepEqual(l.snapshot(),before);
+});
+test("SV-06 known stale collection blocks further checkout and all restart paths",()=>{
+ const f=failed(),stale=event({id:"event-two",occurredAt:t3}),current=event({id:"event-three",attempt:2,occurredAt:t3,chargeId:"charge-two"});
+ const l=start([f,stale,current]);unwrap(apply(l));unwrap(l.retryPayment(2,t2,client,customer,"instant-a"));
+ unwrap(apply(l,"event-two",t3));
+ const view=()=>{const s=l.snapshot();return checkoutContract(s.reservations[0],s.now,s.receipts);};
+ assert.equal(view().kind,"reconciliation-required");
+ assert.equal(l.restartEligibility(client,customer,"instant-a",deadline).kind,"reconciliation-required");
+ unwrap(apply(l,"event-three",t3));assert.equal(disposition(l),"reconcile-additional");
+ const s=l.snapshot();assert.equal(s.reservations[0].creditedDeposit.minor,0);
+ assert.equal(privateDepositReceipt(s.reservations[0],s.receipts),null);
+ assert.equal(view().kind,"reconciliation-required");
+});
+test("SV-06 delayed collection after reassignment cannot create receipt or reopen expired booking",()=>{
+ const e=event(),l=start([e]);unwrap(l.beginInstant(1,deadline,client,customer,instantInput(catalog,"instant-b")));
+ unwrap(apply(l,"event-one",late));const s=l.snapshot(),old=s.reservations[0],replacement=s.reservations[1];
+ assert.equal(old.status,"expired");assert.equal(replacement.status,"awaiting_deposit");
+ assert.equal(checkoutContract(old,late,s.receipts).kind,"reconciliation-required");
+ assert.equal(privateDepositReceipt(old,s.receipts),null);
+ assert.equal(l.restartEligibility(client,customer,old.id,late).kind,"reconciliation-required");
+ assert.equal(replacement.creditedDeposit.minor,0);
+});
+test("SV-06 credited receipt survives additional collection but checkout signals reconciliation",()=>{
+ const l=start([event(),event({id:"event-two",chargeId:"charge-two",occurredAt:t2})]);
+ unwrap(apply(l));unwrap(apply(l,"event-two",t2));const s=l.snapshot(),r=s.reservations[0];
+ assert.equal(checkoutContract(r,t2,s.receipts).kind,"reconciliation-required");
+ assert.deepEqual(privateDepositReceipt(r,s.receipts),{bookingId:r.id,amount:usd(2700),creditedAt:t1});
+ assert.equal(r.creditedDeposit.minor,2700);
+});

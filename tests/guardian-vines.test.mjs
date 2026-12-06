@@ -202,3 +202,20 @@ test("SV guest read is scoped and checkout remains step-up gated",()=>{
  assert.equal(f.g.guestDepositReceipt("bloom-grant",guestBooking.id,clock),null);
  assert.equal(f.g.guestDepositReceipt("guest-proof",guestBooking.id,clock),null);
 });
+
+test("SV restart advisory is owner scoped, read-only and does not enable guest mutation",()=>{
+ const f=fixture();start(f);const expires="2030-01-07T00:31:00.000Z",before=f.r.snapshot();
+ assert.deepEqual(f.g.restartEligibility("client-proof","instant-a",expires),{bookingId:"instant-a",kind:"payment-evidence-pending"});
+ for(const ref of ["other-proof","artist-proof","manager-proof","client-a","bloom-grant","missing"])
+  assert.equal(f.g.restartEligibility(ref,"instant-a",expires),null);
+ assert.equal(f.g.transact(1,expires,"client-proof",{kind:"restart",bookingId:"instant-a"}).ok,false);
+ assert.deepEqual(f.r.snapshot(),before);
+ f.refs.delete("client-proof");assert.equal(f.g.restartEligibility("client-proof","instant-a",expires),null);
+});
+test("SV delayed verified collection changes authoritative checkout to reconciliation without receipt",()=>{
+ const f=fixture();start(f);const expires="2030-01-07T00:31:00.000Z";
+ ok(f.r.transact(1,expires,[{kind:"verified-event",eventId:"bloom-event"}]));
+ assert.deepEqual(f.g.checkout("client-proof","instant-a",expires),{kind:"reconciliation-required",bookingId:"instant-a"});
+ assert.equal(f.g.depositReceipt("client-proof","instant-a",expires),null);
+ assert.equal(f.g.restartEligibility("client-proof","instant-a",expires).kind,"reconciliation-required");
+});
