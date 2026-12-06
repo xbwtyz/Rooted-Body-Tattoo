@@ -20,3 +20,6 @@ Engineering boundaries: existing ledger extended; seeded event registry is a tru
 Qualification target: 30 new deterministic tests, 216 total, existing browser regressions retained. Exact-head CI pending.
 
 Retry history records each attempt start; impossible prior-attempt occurrence times rejected. Known successful collection awaiting reconciliation blocks additional retry and waiver. Deposit basis snapshots the artist setting at reservation creation. The legacy rounding-pending type remains a defensive guard for historical invalid/unresolved selections; new offering estimates use P01.
+
+
+Corrective qualification: 4ba9bf7c8389dc44ee08e0cb33c10a23c4a858a2 run 47619156127 passed 212/216 tests, four management waiver tests failed because their calls omitted booking ID (the reason was passed in the ID position). Garden Guard passed; build and browser qualification not reached. Corrected eight test calls to use the existing five-argument contract, retained all assertions and added explicit malformed/missing-ID regression with unchanged ledger assertion. Engine and validation unchanged. New target 217 tests. Exact corrective-head qualification pending.

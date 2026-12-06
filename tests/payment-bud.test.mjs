@@ -116,24 +116,24 @@ test("last millisecond before deadline can confirm",()=>{
  const l=start([event({occurredAt:beforeDeadline})]);assert.equal(unwrap(apply(l,"event-one",beforeDeadline)).status,"confirmed");
 });
 test("management waiver audited, original deposit basis retained, no collection",()=>{
- const l=start();for(const p of [anon,client,artistA,{...manager,status:"deactivated"}])assert.deepEqual(l.waiveDeposit(1,t1,p,"Synthetic exception"),fail("DENIED"));
- assert.deepEqual(l.waiveDeposit(1,t1,manager," "),fail("INVALID_WAIVER"));
- const r=unwrap(l.waiveDeposit(1,t1,manager,"Synthetic exception"));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"waived");
+ const l=start();for(const p of [anon,client,artistA,{...manager,status:"deactivated"}])assert.deepEqual(l.waiveDeposit(1,t1,p,"instant-a","Synthetic exception"),fail("DENIED"));
+ assert.deepEqual(l.waiveDeposit(1,t1,manager,"instant-a"," "),fail("INVALID_WAIVER"));
+ const r=unwrap(l.waiveDeposit(1,t1,manager,"instant-a","Synthetic exception"));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"waived");
  assert.deepEqual(r.waiver.waivedAmount,usd(2700));assert.equal(r.waiver.accountId,manager.accountId);assert.equal(r.creditedDeposit.minor,0);
  assert.deepEqual(reservationBalance(r).due,usd(18000));
 });
 test("waiver rejected after collection or expiry; no stale revision race",()=>{
- const l=start([event()]);unwrap(apply(l));assert.deepEqual(l.waiveDeposit(1,t2,manager,"Synthetic"),fail("STALE_LEDGER"));
- assert.deepEqual(l.waiveDeposit(2,t2,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
- const other=start();assert.deepEqual(other.waiveDeposit(1,deadline,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+ const l=start([event()]);unwrap(apply(l));assert.deepEqual(l.waiveDeposit(1,t2,manager,"instant-a","Synthetic"),fail("STALE_LEDGER"));
+ assert.deepEqual(l.waiveDeposit(2,t2,manager,"instant-a","Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+ const other=start();assert.deepEqual(other.waiveDeposit(1,deadline,manager,"instant-a","Synthetic"),fail("WAIVER_NOT_ALLOWED"));
 });
 test("payment arriving after waiver requires reconciliation and no credit",()=>{
- const l=start([event({occurredAt:t2})]);unwrap(l.waiveDeposit(1,t1,manager,"Synthetic"));
+ const l=start([event({occurredAt:t2})]);unwrap(l.waiveDeposit(1,t1,manager,"instant-a","Synthetic"));
  const r=unwrap(apply(l,"event-one",t2));assert.equal(r.status,"confirmed");assert.equal(r.intent.state,"waived");assert.equal(disposition(l),"reconcile-additional");assert.equal(r.creditedDeposit.minor,0);
 });
 test("known unresolved collection prevents waiver",()=>{
  const l=start([failed(),event({id:"event-two",occurredAt:t2})]);unwrap(apply(l));unwrap(apply(l,"event-two",t2));
- assert.deepEqual(l.waiveDeposit(3,t3,manager,"Synthetic"),fail("WAIVER_NOT_ALLOWED"));
+ assert.deepEqual(l.waiveDeposit(3,t3,manager,"instant-a","Synthetic"),fail("WAIVER_NOT_ALLOWED"));
 });
 test("price proposals require artist ownership and exact customer acceptance",()=>{
  const l=start([event()]);unwrap(apply(l));
@@ -176,4 +176,13 @@ test("historical attempt start times reject impossible occurrence timestamps",()
 test("deposit basis snapshot preserves artist setting independently of final price",()=>{
  const l=start([event()]);const r=unwrap(apply(l));assert.deepEqual(r.depositBasis,{kind:"percentage",basisPoints:1500});
  assert.equal(r.depositDue.minor,2700);
+});
+
+test("management waiver requires explicit correct booking ID and separate reason",()=>{
+ const l=start();const before=l.snapshot();
+ assert.deepEqual(l.waiveDeposit(1,t1,manager,"Synthetic exception"),fail("INVALID_WAIVER"));
+ assert.deepEqual(l.waiveDeposit(1,t1,manager,"missing-booking","Synthetic exception"),fail("WAIVER_NOT_ALLOWED"));
+ assert.deepEqual(l.snapshot(),before);
+ const r=unwrap(l.waiveDeposit(1,t1,manager,"instant-a","Synthetic exception"));
+ assert.equal(r.waiver.bookingId,"instant-a");assert.equal(r.waiver.reason,"Synthetic exception");
 });
