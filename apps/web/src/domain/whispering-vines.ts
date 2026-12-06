@@ -79,13 +79,23 @@ export function renderNotice(n:Notice,settings:TemplateSettings):RenderedNotice{
 export type OutboxEntry=Readonly<{key:string;notice:Notice;rendered:RenderedNotice;state:"pending"|"failed"|"simulated-delivered"|"policy-pending"|"suppressed";attempt:number;updatedAt:string;suppression?:"appointment-obsolete"|"appointment-started"}>;
 export type Outbox=readonly OutboxEntry[];
 const keyFor=(n:Notice)=>JSON.stringify([n.kind,n.bookingId,n.version,n.recipient.kind,n.recipient.id]);
+// Reject malformed or category-confused internal records at the staging boundary.
+// Shape validation is not authority: trusted transitions still own recipient IDs.
+function validNotice(n:Notice):boolean{
+ if(!n||typeof n!=="object"||!Object.hasOwn(headings,n.kind)||!isId(n.bookingId)||!isId(n.artistId)||!isInstant(n.at)||
+  !n.recipient||!isId(n.recipient.id)||!Number.isSafeInteger(n.version)||n.version<0)return false;
+ const artistKind=n.kind==="artist-new-request"||n.kind==="quote-accepted";
+ if(n.recipient.kind!==(artistKind?"artist":"customer"))return false;
+ const appointmentKind=n.kind==="appointment-confirmed"||n.kind==="appointment-reminder";
+ return appointmentKind?isTimeRange(n.session)&&n.version===0:n.session===null&&n.version>=1;
+}
 // Immutable staging before authoritative commit; collision with changed content
 // rejects the entire draft. Eligibility loss never silently discards a required
 // notice: it remains queued, and delivery is blocked by the current directory.
 export function stageNotices(base:Outbox,events:readonly Notice[],settings:TemplateSettings):Outbox|null{
  const draft=[...base];
  for(const n of events){
-  if(!isId(n.bookingId)||!isId(n.artistId)||!isId(n.recipient.id)||!isInstant(n.at))return null;
+  if(!validNotice(n))return null;
   if(n.kind==="appointment-reminder"){
    if(n.recipient.kind!=="customer"||!isTimeRange(n.session)||!isInstant(n.dueAt)||n.dueAt!==reminderDueAt(n.session.start))return null;
   }else if(n.dueAt!==undefined)return null;
@@ -138,7 +148,7 @@ const fail=(reason:string):DeliveryResult=>({ok:false,reason});
 // retry schedule, provider idempotency claim or actual delivery.
 export function simulateNoticeDelivery(base:Outbox,key:unknown,expectedAttempt:unknown,now:string,identity:IdentitySnapshot,action:unknown,bookings?:readonly Booking[]):DeliveryResult{
  const row=base.find(x=>x.key===key);
- if(!row||!isInstant(now)||now<row.updatedAt||now<identity.now||!recipientEligible(row.notice,identity))return fail("DENIED");
+ if(!row||!validNotice(row.notice)||!isInstant(now)||now<row.updatedAt||now<identity.now||!recipientEligible(row.notice,identity))return fail("DENIED");
  if(expectedAttempt!==row.attempt)return fail("STALE_ATTEMPT");
  if(action!=="fail"&&action!=="deliver"&&action!=="retry")return fail("INVALID_ACTION");
  if(row.notice.kind==="appointment-reminder"){

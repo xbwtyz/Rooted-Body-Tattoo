@@ -37,3 +37,7 @@ Last qualified exact head 8a2a2737c3910ef28301c6916753de4ffbe1dd3b, Seed Checks 
 
 ## D-062 — The Secret Petals
 Last qualified exact head 6321bbc5cc3d5fccb08625b81b0bc0d248e2ec5d, Seed Checks 47715296025 all 22 passed. D-061 qualified. Owner approved MV-07–09. See ../secret-petals.md. Eight added deterministic routine cases. Existing guest link/session limits retained; simulated delivery, independent customer consent and scoped audit only. Actual token generation, consent/transport, provider and durable persistence remain gated. Preview unchanged; candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.
+
+
+## D-063 — The Singing Garden
+Last qualified exact head b62c4ba1df41cd66b2f0f8c595317ef08f771a63, Seed Checks 47716004567 all 22 passed. D-062 qualified. Owner approved MV-10/SG-01–10. See ../singing-garden.md. Four added deterministic cases, browser expansion and screenshot inventory; SINGING_ENGINE/BROWSER pending. Scoped preview and preferences only, actual token/delivery/consent/persistence gates remain. Protected preview unchanged. Next verify exact head, collect timing, seek approval for Living Canopy roadmap ../../planning/living-canopy.md. Candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.

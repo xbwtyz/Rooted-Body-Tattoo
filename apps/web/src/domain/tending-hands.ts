@@ -110,6 +110,16 @@ export class TendingHands {
    ...(x.notice.dueAt?{dueAt:x.notice.dueAt}:{}),...(x.suppression?{suppression:x.suppression}:{})
   })));
  }
+ // Role-scoped settings; no global message history or other artist's choices.
+ notificationSettings(reference:unknown,now:string){
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(!p||!same(stamp,this.stamp()))return null;
+  if(p.kind==="management")return copy({revision:this.revision,artistId:null,courtesy:this.templates.studio,optional:this.optionalMessages.studio});
+  if(p.kind!=="artist"||!this.live(reference,p.artistId,now)||!same(stamp,this.stamp()))return null;
+  return copy({revision:this.revision,artistId:p.artistId,
+   courtesy:Object.hasOwn(this.templates.artists,p.artistId)?this.templates.artists[p.artistId]:this.templates.studio,
+   optional:Object.hasOwn(this.optionalMessages.artists,p.artistId)?this.optionalMessages.artists[p.artistId]:this.optionalMessages.studio});
+ }
  // Only a fixed synthetic courtesy choice may be edited. Required content,
  // recipient, transactional status and existing rendered messages are immutable.
  setNotificationCourtesy(reference:unknown,expected:unknown,artistId:unknown,choice:unknown,now:string):Result{

@@ -410,6 +410,21 @@ try {
       assert.match(await booked.innerText(),/Sample deposit receipt: \$50\.00/);
       assert.equal(await booked.getByRole("button",{name:"Simulate deposit confirmation"}).count(),0);
       goldenTimes.depositMs=returningTimes.depositMs;
+      const singingTimes={};let singingStart=performance.now();
+      const inbox=page.getByTestId("notification-inbox");
+      await inbox.getByTestId("notification-appointment-confirmed").waitFor();
+      singingTimes.inboxMs=performance.now()-singingStart;
+      assert.equal(await inbox.getByTestId("notification-appointment-confirmed").count(),1);
+      assert.equal(await inbox.getByTestId("notification-appointment-reminder").count(),1);
+      assert.match(await inbox.innerText(),/Reminder due: 2030-01-05T22:00:00.000Z/);
+      assert.ok(!(await inbox.innerText()).includes("Fictional fern"));
+      singingStart=performance.now();
+      await page.getByLabel("Sample marketing email preference").check();
+      assert.match(await page.getByTestId("notification-consent").innerText(),/marketing-policy-pending/);
+      singingTimes.consentMs=performance.now()-singingStart;
+      await page.getByLabel("Sample marketing email preference").uncheck();
+      assert.match(await page.getByTestId("notification-consent").innerText(),/marketing-consent-required/);
+      assert.equal(await page.getByTestId("notification-message").getAttribute("aria-live"),"polite");
       await booked.getByRole("button",{name:"Request sample cancellation"}).click();
       assert.match(await booked.innerText(),/cancel · awaiting review/);
       returningStart=performance.now();
@@ -417,7 +432,14 @@ try {
       returningTimes.changeIntentMs=performance.now()-returningStart;
       assert.match(await booked.innerText(),/reschedule · awaiting review/);
       assert.match(await booked.innerText(),/confirmed/);
+      singingStart=performance.now();
       await page.getByLabel("Fictional session").selectOption("resident");
+      await inbox.getByTestId("notification-artist-new-request").waitFor();
+      singingTimes.artistSwitchMs=performance.now()-singingStart;
+      assert.equal(await inbox.getByTestId("notification-appointment-confirmed").count(),0);
+      assert.equal(await page.getByLabel("Sample marketing email preference").count(),0);
+      await page.getByLabel("Sample courtesy message").selectOption("welcome");
+      assert.match(await page.getByTestId("notification-message").innerText(),/saved/);
       await page.getByLabel("Display starting price").check();
       await page.getByRole("button",{name:"Review artist changes"}).click();
       await page.getByRole("button",{name:"Commit reviewed changes"}).click();
@@ -441,6 +463,12 @@ try {
       await page.getByRole("button",{name:"Redeem fictional mailbox link"}).click();
       returningTimes.redeemMs=performance.now()-returningStart;
       assert.match(await page.getByTestId("guest-appointment").innerText(),/awaiting_deposit/);
+      singingStart=performance.now();
+      const audit=page.getByTestId("sample-recovery-audit");
+      await audit.waitFor();assert.match(await audit.innerText(),/consumed.*simulated-delivered/);
+      singingTimes.recoveryAuditMs=performance.now()-singingStart;
+      assert.ok(!(await audit.innerText()).includes("fixture-link"));
+      assert.equal(await inbox.count(),0);
       await page.getByRole("button",{name:"Check guest cancellation access"}).click();
       assert.match(await page.getByTestId("appointment-message").innerText(),/Additional guest verification/);
       await page.getByRole("button",{name:"Link optional sample account"}).click();
@@ -490,6 +518,12 @@ try {
       console.log("RETURNING_BROWSER "+JSON.stringify({engine,profile,...returningTimes}));
       for(const ms of Object.values(goldenTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
       console.log("GOLDEN_BROWSER "+JSON.stringify({engine,profile,...goldenTimes}));
+      assert.equal(await inbox.getByTestId("notification-appointment-confirmed").count(),1);
+      assert.equal(await inbox.getByTestId("notification-artist-new-request").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      for(const ms of Object.values(singingTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
+      console.log("SINGING_BROWSER "+JSON.stringify({engine,profile,...singingTimes}));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-singing-garden.png",fullPage:true});
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-golden-vault.png",fullPage:true});
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-returning-visitor.png",fullPage:true});
       await page.goto(origin+"/preview/management");
@@ -544,7 +578,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

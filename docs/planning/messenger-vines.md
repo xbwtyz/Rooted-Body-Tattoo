@@ -9,5 +9,5 @@ Each batch requires separate owner approval. Provider-independent synthetic only
 - MV-07: bind synthetic recovery delivery to committed PrivatePassage intents and live recipient/link lifecycle; no actual token.
 - MV-08: customer-owned synthetic marketing email and future SMS consent separation; no marketing/SMS delivery.
 - MV-09: sanitized appointment-scoped recovery audit, current identity checks and revoked/expired delivery suppression.
-- MV-10 proposed: integrated synthetic qualification, accessible notification preview, performance measurements, defect correction and Living Canopy roadmap. Separate approval required.
+- MV-10: integrated synthetic qualification, accessible recipient-only preview and preference controls, performance measurements, contract defect correction and Living Canopy roadmap; exact-head CI pending.
 RC19–21/28 and F14 apply. Actual sender, delivery, token transport, unsubscribe/consent policy, durable outbox, Resend sandbox and live communication remain distinct approval gates. No SMS or marketing activation.

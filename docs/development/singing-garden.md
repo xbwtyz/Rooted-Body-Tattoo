@@ -1,0 +1,10 @@
+# The Singing Garden — D-063 / MV-10 / SG-01–10
+Baseline b62c4ba1df41cd66b2f0f8c595317ef08f771a63, run 47716004567 all 22 passed.
+
+SG-01 audit: D36–42, F05/F14 and RC07/08/10/19–21/24/27/28 retained. Required synthetic acknowledgment, confirmation, assigned artist notifications, 48 elapsed hour reminders, separate consent and verified guest lifecycle implemented. Preparation/aftercare content and timing, short-notice behavior, contact verification, real token generation, sender, unsubscribe, purpose-specific SMS, durable outbox and real delivery remain gated. No claim of production compliance.
+
+SG-02–06: integrated consultation/confirmation, role-scoped templates and history, preference withdrawal, reminder preservation, deactivation and adversarial staging. Verified static contract defect: previously stageNotices checked IDs/time but not known kind, expected recipient role, event version or required session shape for ordinary notices; reject malformed records before publication and worker transitions. Existing recipient/authority checks retained. No new business rule.
+
+SG-07: SINGING_ENGINE three independent synthetic samples each, confirmation with outbox, customer/artist inbox, consent, settings, scheduled delivery, recovery request/redemption/audit. SG-08/09: accessible recipient-scoped notification and preference UI in existing fictional Grove; no global management inbox, no public delivery controls; guest audit only after verified session. Browser witnesses expand existing workflow, screenshot inventory, named controls, live region, role switching and no external writes; SINGING_BROWSER measures action/visibility including automation overhead. Preserve previous RETURNING/GOLDEN evidence. No timing claims until exact-head CI.
+
+SG-10: see [Living Canopy roadmap](../planning/living-canopy.md). Four new deterministic cases and expanded browser witnesses. No tests, limits, privacy or artist autonomy removed. Protected preview unchanged. No actual tokens, emails, SMS, hosted changes, credentials, additional charges, Root Audit, deployment, merge or production. Qualification pending.

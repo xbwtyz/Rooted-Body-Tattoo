@@ -8,6 +8,7 @@ export function AppointmentPreview({store,reference,now,onAdvance,onCommit}:{sto
  const [booking,setBooking]=useState(""),[message,setMessage]=useState("Synthetic appointment management. No real payment or email.");
  const customer=store.customerView(reference,now);
  const guest=store.guestAppointment(reference,booking,now);
+ const recovery=guest?store.recoveryAudit(reference,booking,now):null;
  const changes=store.ownChanges(reference,now);
  function apply(r:{ok:boolean;reason?:string},success:string){setMessage(r.ok?success:"Operation rejected: "+r.reason);if(r.ok)onCommit();}
  return <section aria-labelledby="appointment-heading"><h2 id="appointment-heading">Sample appointment management</h2>
@@ -38,7 +39,7 @@ export function AppointmentPreview({store,reference,now,onAdvance,onCommit}:{sto
     <button type="button" onClick={()=>{store.requestGuestRecovery({bookingId:booking,email:sampleGuest.email},now);setMessage("If access is available, simulated recovery instructions would be sent.");}}>Request sample guest recovery</button>
     {reference==="guest-checkout"&&<><button type="button" onClick={()=>apply(store.redeemGuestMailbox(reference,booking,now),"Fictional mailbox link redeemed.")}>Redeem fictional mailbox link</button>
      {store.visitorCanCheckout(reference,now)&&<button type="button" onClick={()=>apply(store.linkGuestAccount(reference,store.visitorWorkspaceRevision(reference,now),now),"Optional sample account linked. Select the linked account session above.")}>Link optional sample account</button>}</>}
-    {guest&&<div data-testid="guest-appointment"><p>{guest.id} · {guest.status}</p><p>{guest.session.start} — {guest.session.end}</p><p>Balance: {money(guest.balance?.due.minor??0)}</p><button type="button" onClick={()=>setMessage(store.guestAction(reference,booking,"cancel",now)==="step-up-required"?"Additional guest verification required; no change made.":"Guest action denied.")}>Check guest cancellation access</button></div>}
+    {guest&&<div data-testid="guest-appointment"><p>{guest.id} · {guest.status}</p><p>{guest.session.start} — {guest.session.end}</p><p>Balance: {money(guest.balance?.due.minor??0)}</p>{recovery&&<div data-testid="sample-recovery-audit"><h4>Sample recovery history</h4>{recovery.map((r,i)=><p key={i}>Issued: {r.issuedAt} · {r.lifecycle} · {r.delivery}</p>)}</div>}<button type="button" onClick={()=>setMessage(store.guestAction(reference,booking,"cancel",now)==="step-up-required"?"Additional guest verification required; no change made.":"Guest action denied.")}>Check guest cancellation access</button></div>}
    </Surface>
   </div><p aria-live="polite" data-testid="appointment-message">{message}</p>
  </section>;

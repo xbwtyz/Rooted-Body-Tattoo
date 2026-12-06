@@ -424,3 +424,63 @@ test("MV-07 exact recovery expiry rejects simulated mailbox delivery; replacemen
  assert.equal(audit.length,2);
  assert.equal(audit[1].delivery,"simulated-delivered");assert.equal(audit[1].lifecycle,"consumed");
 });
+
+test("SG-03 malformed and category-confused notification records fail closed without partial staging",()=>{
+ const {notice,queue,identity,booking}=reminderFixture();
+ for(const invalid of [{...notice,kind:"marketing"},{...notice,version:-1},{...notice,session:null},{...notice,recipient:{kind:"artist",id:a}},{...notice,recipient:null},{...notice,kind:"quote-issued",dueAt:undefined,session:null,version:0}]){
+  assert.equal(stageNotices([], [notice,invalid],notificationDefaults),null);
+ }
+ const forged=[{...queue[0],notice:{...notice,kind:"marketing"}}];
+ assert.equal(simulateNoticeDelivery(forged,queue[0].key,1,notice.dueAt,identity,"deliver",[booking]).ok,false);
+ assert.equal(queue[0].state,"pending");
+});
+test("SG-02/06 notification settings and projections remain role-scoped through consultation and confirmation",()=>{
+ const {h}=fixture();
+ const s=h.notificationSettings("management",now);
+ assert.equal(s.artistId,null);
+ assert.equal(h.notificationSettings("customer-a",now),null);
+ assert.equal(h.notificationSettings("anonymous",now),null);
+ assert.equal(h.notificationSettings("resident",now).artistId,a);
+ ok(h.setNotificationCourtesy("resident",s.revision,a,"welcome",now));
+ const c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+ ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ const customer=h.notificationView("customer-a",now),artist=h.notificationView("resident",now);
+ assert.deepEqual(customer.map(n=>n.kind).sort(),["appointment-confirmed","appointment-reminder","quote-issued","request-acknowledgment"]);
+ assert.deepEqual(artist.map(n=>n.kind),["artist-new-request","quote-accepted"]);
+ assert.ok(customer.every(n=>n.rendered.body.includes("Thank you for visiting our studio.")));
+ assert.deepEqual(h.notificationView("management",now),[]);
+ assert.deepEqual(h.notificationView("customer-b",now),[]);
+ ok(h.deactivate("management",own(h).revision,a,now));
+ assert.equal(h.notificationSettings("resident",now),null);
+ assert.deepEqual(h.notificationView("resident",now),[]);
+ assert.deepEqual(h.notificationView("customer-a",now),customer);
+});
+test("SG-04/06 consent withdrawal and optional preferences do not alter committed reminder or appointment",()=>{
+ const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ const before=h.notificationView("customer-a",now),appointments=own(h).appointments;
+ ok(h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:true,sms:true},now));
+ ok(h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:false,sms:false},now));
+ ok(h.setOptionalCommunications("resident",own(h).revision,a,{preparation:false,aftercare:false},now));
+ assert.deepEqual(h.notificationView("customer-a",now),before);
+ assert.deepEqual(own(h).appointments,appointments);
+ assert.equal(h.optionalCommunications("customer-a",r.appointment.id,now).preparation,"disabled");
+});
+test("SG-07 measured integrated notification operations, three independent synthetic samples",()=>{
+ const samples={};
+ const measure=(key,fn)=>{const t=performance.now(),r=fn(),ms=performance.now()-t;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;};
+ for(let i=0;i<3;i++){
+  const {h}=fixture(),c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+  ok(measure("confirmWithOutbox",()=>h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now)));
+  assert.equal(measure("customerInbox",()=>h.notificationView("customer-a",now)).length,4);
+  assert.equal(measure("artistInbox",()=>h.notificationView("resident",now)).length,2);
+  ok(measure("consentUpdate",()=>h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:true,sms:false},now)));
+  assert.ok(measure("settingsRead",()=>h.notificationSettings("resident",now)));
+  const f=reminderFixture();
+  ok(measure("scheduledDelivery",()=>simulateNoticeDelivery(f.queue,f.key,1,f.notice.dueAt,f.identity,"deliver",[f.booking])));
+  const g=fixture();visible(g);const guest=g.h.acquireInstant("guest-checkout",g.h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(g.h),now);ok(guest);
+  measure("recoveryRequest",()=>g.h.requestGuestRecovery({bookingId:guest.appointment.id,email:sampleGuest.email},now));
+  ok(measure("recoveryRedemption",()=>g.h.redeemGuestMailbox("guest-checkout",guest.appointment.id,now)));
+  assert.equal(measure("recoveryAudit",()=>g.h.recoveryAudit("guest-checkout",guest.appointment.id,now)).length,1);
+ }
+ console.log("SINGING_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
+});

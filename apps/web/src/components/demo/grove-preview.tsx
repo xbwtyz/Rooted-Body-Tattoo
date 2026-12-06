@@ -11,6 +11,7 @@ import {TimePreview} from "./time-preview";
 import {createTendingPreview} from "../../demo/tending-preview.ts";
 import {TendingPreview} from "./tending-preview";
 import {VisitorPreview} from "./visitor-preview";
+import {NotificationPreview} from "./notification-preview";
 type Kind="none"|"amount"|"percentage";
 const money=(n:number)=>"$"+(n/100).toFixed(2);
 function describe(r:GroveRecord){
@@ -74,6 +75,7 @@ export function GrovePreview(){
    <TimePreview key={scenario+"-"+record.revision+"-"+now} store={timeStore} reference={scenario} artistId={target.artistId} now={now} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   </>}
   <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId} now={now} onCommit={()=>refreshWorkspace(n=>n+1)}/>
+  <NotificationPreview key={"notification-"+scenario} store={environment.tending} reference={scenario} now={now} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   <Surface><h2>Customer journey simulation</h2><button type="button" disabled={!ready} aria-expanded={showVisitor} onClick={()=>setShowVisitor(v=>!v)}>{showVisitor?"Close visitor preview":"Open visitor preview"}</button></Surface>
   {showVisitor&&<VisitorPreview store={environment.tending} reference={scenario} now={now} onAdvance={()=>{const next=new Date(Date.parse(now)+30*60000).toISOString();const revision=environment.tending.visitorWorkspaceRevision(scenario,now);if(revision!==null&&environment.tending.expireCheckoutHolds(revision,next).ok){setNow(next);load(scenario,store,next);refreshWorkspace(n=>n+1);}}} onCommit={()=>refreshWorkspace(n=>n+1)}/> }
  </>;
