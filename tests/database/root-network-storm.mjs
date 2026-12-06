@@ -88,6 +88,13 @@ const store={
  async commitFinancial(c){return run(financialSQL(c))==="t";}
 };
 
+
+// Default retains original complete witness. CI selects the independent workload explicitly.
+const flag=process.argv[2]??"--all";
+assert.ok(["--all","--integrity","--benchmark"].includes(flag));
+const target=flag==="--benchmark"&&process.argv[3]!==undefined?Number(process.argv[3]):null;
+assert.ok(target===null||[10,50,100,250,500].includes(target));
+if(flag!=="--benchmark"){
 // ST-01–07: independent SQL sessions with observed lock contention, no sleep-based winner assumption.
 const ok=x=>assert.equal(x.ok,true,JSON.stringify(x));
 const count=t=>Number(run("SELECT count(*) FROM root_private."+t+";"));
@@ -197,6 +204,12 @@ const alloc=id=>"INSERT INTO root_private.resource_allocations SELECT case_id,'c
 await race(alloc("sql-resource-a"),alloc("sql-resource-b"),"storm-capacity",/RESOURCE_UNAVAILABLE/);
 assert.equal(run("SELECT count(*) FROM root_private.resource_allocations WHERE case_id LIKE 'sql-resource-%';"),"1");
 console.log("ST-01/ST-02 direct GiST and capacity races passed");
+
+console.log("STORM_INTEGRITY_COMPLETE");
+}
+if(flag!=="--integrity"){
+const ok=x=>assert.equal(x.ok,true,JSON.stringify(x));
+const count=t=>Number(run("SELECT count(*) FROM root_private."+t+";"));
 // ST-08/09: actual durable engine-created bookings, cumulative 10–500. Separate empty migrated DB.
 db="nursery_benchmark";
 const benchCatalog=baseCatalog.map(x=>({...x,artist:{...x.artist,deposit:{kind:"amount",amount:usd(0)}},
@@ -215,19 +228,21 @@ function benchmarkCommand(i){
 const measure=async f=>{const t=performance.now();const value=await f();return {value,ms:performance.now()-t};};
 const stats=arr=>{const s=[...arr].sort((a,b)=>a-b);return {minMs:s[0],medianMs:s[Math.floor(s.length/2)],maxMs:s.at(-1)};};
 let prior=0,revision=0;
-for(const size of [10,50,100,250,500]){
+for(const size of [10,50,100,250,500].filter(n=>target===null||n<=target)){
  const commands=Array.from({length:size-prior-1},(_,i)=>benchmarkCommand(prior+i));
  const batch=await measure(()=>bench.transact(revision,clock,commands));ok(batch.value);revision++;
  const single=await measure(()=>bench.transact(revision,clock,[benchmarkCommand(size-1)]));ok(single.value);revision++;
  const loads=[],restores=[];
- for(let i=0;i<3;i++){
+ for(let i=0;i<(target===null||size===target?3:0);i++){
   loads.push((await measure(()=>store.load())).ms);
   const restored=await measure(()=>bench.snapshot());assert.equal(restored.value.ledger.reservations.length,size);restores.push(restored.ms);
  }
  assert.equal(count("reservations"),size);assert.equal(count("repository_batches"),revision);
  const bytes=Number(run("SELECT pg_database_size(current_database());"));
  const journalBytes=Number(run("SELECT coalesce(sum(pg_column_size(commands)),0) FROM root_private.repository_batches;"));
- console.log("ROOT_NETWORK_PERFORMANCE "+JSON.stringify({bookings:size,batchSize:commands.length,batchMs:batch.ms,singleCheckoutMs:single.ms,load:stats(loads),restore:stats(restores),databaseBytes:bytes,journalBytes,revision}));
+ if(target===null||size===target)console.log("ROOT_NETWORK_PERFORMANCE "+JSON.stringify({bookings:size,batchSize:commands.length,batchMs:batch.ms,singleCheckoutMs:single.ms,load:stats(loads),restore:stats(restores),databaseBytes:bytes,journalBytes,revision}));
  prior=size;
 }
 console.log("ROOT_NETWORK_STORM_OK");
+
+}

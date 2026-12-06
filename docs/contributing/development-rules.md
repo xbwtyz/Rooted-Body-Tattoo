@@ -32,3 +32,6 @@ Use adaptive formatting: status, outcome, before/after, check counts and timing 
 Green = verified pass for scoped gate; red = confirmed failure; pending = unresolved. If the owner says green/red/fire, inspect the exact run before promotion or diagnosis.
 
 For PR qualification the tested checkout is GitHub's synthetic merge candidate; explicitly verify its first and second parents match the event base and head. For main push verify the checkout SHA. Never claim the PR has actually merged. Require screenshot inventory in browser witnesses. See docs/development/first-sprout.md.
+
+### D-041 qualification reform
+See [Nursery Reform](../development/nursery-reform.md). Routine Seed Checks includes complete sharded Node suite and conditional Nursery correctness witnesses; manual Storm Trial and Evergreen Tournament are distinct exact-head gates. Routine green does not imply manual qualification. Root Audit still needs explicit permission. Never accept a missing required witness as a pass.

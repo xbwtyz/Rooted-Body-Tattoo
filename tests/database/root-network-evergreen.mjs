@@ -93,6 +93,13 @@ const store={...referenceStore,
  async loadCheckpoint(){const raw=run("SELECT root_private.load_verified_checkpoint();");return raw?JSON.parse(raw):null;},
  async commitCheckpoint(c,s){return run("SELECT root_private.commit_checkpoint_batch("+[lit(c.expected),lit(c.at),json(c.commands),json(c.add),json(c.expire),json(c.updates),json(c.receipts),json(s)].join(",")+");")==="t";}
 };
+
+// Default retains original complete witness. CI selects the independent workload explicitly.
+const flag=process.argv[2]??"--all";
+assert.ok(["--all","--integrity","--benchmark"].includes(flag));
+const target=flag==="--benchmark"&&process.argv[3]!==undefined?Number(process.argv[3]):null;
+assert.ok(target===null||[10,50,100,250,500].includes(target));
+if(flag!=="--benchmark"){
 const ok=x=>assert.equal(x.ok,true,JSON.stringify(x));
 const count=t=>Number(run("SELECT count(*) FROM root_private."+t+";"));
 const verified=event({id:"evergreen-payment",occurredAt:t1,chargeId:"evergreen-charge"});
@@ -147,6 +154,12 @@ run("CREATE ROLE evergreen_unbound NOLOGIN INHERIT NOBYPASSRLS; GRANT root_booki
 for(const statement of ["SELECT * FROM root_private.checkpoint_header;","SELECT * FROM root_private.checkpoint_reservations;","SELECT * FROM root_private.checkpoint_receipts;","SELECT root_private.load_verified_checkpoint();"])
  assert.throws(()=>run("SET SESSION AUTHORIZATION evergreen_unbound;"+statement),/permission denied/);
 console.log("EVERGREEN_INTEGRITY_OK");
+
+console.log("EVERGREEN_INTEGRITY_COMPLETE");
+}
+if(flag!=="--integrity"){
+const ok=x=>assert.equal(x.ok,true,JSON.stringify(x));
+const count=t=>Number(run("SELECT count(*) FROM root_private."+t+";"));
 // ST-08/09: actual durable engine-created bookings, cumulative 10–500. Separate empty migrated DB.
 db="nursery_evergreen_benchmark";
 const benchCatalog=baseCatalog.map(x=>({...x,artist:{...x.artist,deposit:{kind:"amount",amount:usd(0)}},
@@ -165,19 +178,21 @@ function benchmarkCommand(i){
 const measure=async f=>{const t=performance.now();const value=await f();return {value,ms:performance.now()-t};};
 const stats=arr=>{const s=[...arr].sort((a,b)=>a-b);return {minMs:s[0],medianMs:s[Math.floor(s.length/2)],maxMs:s.at(-1)};};
 let prior=0,revision=0;
-for(const size of [10,50,100,250,500]){
+for(const size of [10,50,100,250,500].filter(n=>target===null||n<=target)){
  const commands=Array.from({length:size-prior-1},(_,i)=>benchmarkCommand(prior+i));
  const batch=await measure(()=>bench.transact(revision,clock,commands));ok(batch.value);revision++;
  const single=await measure(()=>bench.transact(revision,clock,[benchmarkCommand(size-1)]));ok(single.value);revision++;
  const loads=[],restores=[];
- for(let i=0;i<3;i++){
+ for(let i=0;i<(target===null||size===target?3:0);i++){
   loads.push((await measure(()=>store.loadCheckpoint())).ms);
   const restored=await measure(()=>bench.snapshot());assert.equal(restored.value.ledger.reservations.length,size);restores.push(restored.ms);
  }
  assert.equal(count("reservations"),size);assert.equal(count("checkpoint_reservations"),size);assert.equal((await store.loadCheckpoint()).revision,revision);assert.equal(count("repository_batches"),revision);
  const bytes=Number(run("SELECT pg_database_size(current_database());"));
  const journalBytes=Number(run("SELECT coalesce(sum(pg_column_size(commands)),0) FROM root_private.repository_batches;"));
- console.log("EVERGREEN_PERFORMANCE "+JSON.stringify({bookings:size,batchSize:commands.length,batchMs:batch.ms,singleCheckoutMs:single.ms,load:stats(loads),restore:stats(restores),databaseBytes:bytes,journalBytes,checkpointBytes:Number(run("SELECT coalesce(sum(pg_column_size(payload)),0) FROM root_private.checkpoint_reservations;")),revision}));
+ if(target===null||size===target)console.log("EVERGREEN_PERFORMANCE "+JSON.stringify({bookings:size,batchSize:commands.length,batchMs:batch.ms,singleCheckoutMs:single.ms,load:stats(loads),restore:stats(restores),databaseBytes:bytes,journalBytes,checkpointBytes:Number(run("SELECT coalesce(sum(pg_column_size(payload)),0) FROM root_private.checkpoint_reservations;")),revision}));
  prior=size;
 }
 console.log("EVERGREEN_BENCHMARK_OK");
+
+}

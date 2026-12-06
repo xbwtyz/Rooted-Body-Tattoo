@@ -9,6 +9,66 @@ concurrency:
   group: seed-checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  route:
+    name: Qualification scope
+    runs-on: ubuntu-latest
+    outputs:
+      database: ${{ steps.scope.outputs.database }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - name: Determine safe change scope
+        id: scope
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci-scope.mjs
+  node-tests:
+    name: Node Scout (${{ matrix.shard }}/12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install from committed lock
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          npm ci --no-audit --no-fund
+      - name: Run assigned test files
+        run: node scripts/ci-node-shard.mjs ${{ matrix.shard }}
   foundation:
     name: Foundation structure and application
     runs-on: ubuntu-latest
@@ -39,8 +99,6 @@ jobs:
         run: git ls-files --error-unmatch package-lock.json
       - name: Install from lock
         run: npm ci --no-audit --no-fund
-      - name: Structure, design, data and authorization tests
-        run: npm test
       - name: Production build
         run: npm run build
       - name: Type check
@@ -129,9 +187,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   nursery-witness:
-    name: Nursery Witness (PostgreSQL 17)
+    name: Nursery Witness (${{ matrix.witness }})
+    needs: route
+    if: needs.route.outputs.database == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        witness: [foundation, transactions, finance, evergreen]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -148,82 +213,13 @@ jobs:
           else
             test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           fi
-      - name: Start disposable isolated database
-        run: |
-          set -euo pipefail
-          docker pull postgres:17
-          docker image inspect postgres:17 --format '{{json .RepoDigests}}'
-          docker run --detach --name nursery-db --network none \
-            -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          for attempt in $(seq 1 40); do
-            if docker exec nursery-db pg_isready -h 127.0.0.1 -U postgres -d postgres >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo 'Disposable database did not become ready' >&2
-          exit 1
-      - name: Read-only database capability witness
-        run: |
-          set -euo pipefail
-          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < tests/database/nursery-capabilities.sql
-      - name: Apply approved foundational migrations inside disposable container
-        run: |
-          set -euo pipefail
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          for migration in supabase/migrations/20261206000100_root_identity.sql supabase/migrations/20261206000200_root_catalog.sql supabase/migrations/20261206000300_root_booking.sql; do
-            echo "Applying $migration to disposable CI only"
-            docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < "$migration"
-          done
-      - name: Root Network foundational integrity
-        run: |
-          set -euo pipefail
-          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < tests/database/root-network-foundation.sql
-      - name: Apply transaction migration after foundational witness
-        run: |
-          set -euo pipefail
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d postgres < supabase/migrations/20261206000400_root_transactions.sql
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: '.nvmrc'
-      - name: Root Network transaction witness
-        run: node --experimental-strip-types tests/database/root-network-transactions.mjs
-      - name: Prepare separate disposable finance database
-        run: |
-          set -euo pipefail
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          docker exec nursery-db createdb -U postgres -h 127.0.0.1 nursery_finance
-          for migration in supabase/migrations/20261206000100_root_identity.sql supabase/migrations/20261206000200_root_catalog.sql supabase/migrations/20261206000300_root_booking.sql supabase/migrations/20261206000400_root_transactions.sql supabase/migrations/20261206000500_root_finance_security.sql; do
-            echo "Applying $migration to disposable finance CI only"
-            docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d nursery_finance < "$migration"
-          done
-      - name: Clone empty migrated schema for isolated Storm and benchmark witnesses
-        run: |
-          set -euo pipefail
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_storm
-          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_benchmark
-      - name: Clone empty schema for Evergreen witnesses
-        run: |
-          set -euo pipefail
-          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' nursery-db)" = none
-          test "$(docker inspect -f '{{len .HostConfig.PortBindings}}' nursery-db)" = 0
-          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_finance nursery_evergreen
-          docker exec nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d nursery_evergreen < supabase/migrations/20261206000600_evergreen_checkpoint.sql
-          docker exec nursery-db createdb -U postgres -h 127.0.0.1 -T nursery_evergreen nursery_evergreen_benchmark
-      - name: Root Network finance and restricted-role witness
-        run: node --experimental-strip-types tests/database/root-network-finance.mjs
-      - name: Root Network Storm Trial and measured performance
-        run: node --experimental-strip-types tests/database/root-network-storm.mjs
-      - name: Evergreen checkpoint integrity and matched benchmark
-        run: node --experimental-strip-types tests/database/root-network-evergreen.mjs
+      - name: Run isolated database witness
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: bash scripts/ci-nursery.sh "$WITNESS"
       - name: Destroy disposable database
         if: always()
         run: |
@@ -233,17 +229,28 @@ jobs:
   qualify:
     name: Root System qualification
     if: always()
-    needs: [foundation, garden-guard, canopy-witness, nursery-witness]
+    needs: [route, node-tests, foundation, garden-guard, canopy-witness, nursery-witness]
     runs-on: ubuntu-latest
     steps:
-      - name: Require all gates
+      - name: Require all applicable routine gates
         env:
+          ROUTE: ${{ needs.route.result }}
+          DATABASE: ${{ needs.route.outputs.database }}
+          NODE_TESTS: ${{ needs.node-tests.result }}
           FOUNDATION: ${{ needs.foundation.result }}
           GUARD: ${{ needs.garden-guard.result }}
           WITNESS: ${{ needs.canopy-witness.result }}
           NURSERY: ${{ needs.nursery-witness.result }}
         run: |
+          set -euo pipefail
+          test "$ROUTE" = success
+          test "$NODE_TESTS" = success
           test "$FOUNDATION" = success
           test "$GUARD" = success
           test "$WITNESS" = success
-          test "$NURSERY" = success
+          case "$DATABASE" in
+            true) test "$NURSERY" = success ;;
+            false) test "$NURSERY" = skipped; echo 'Database witness not applicable to conservative candidate diff' ;;
+            *) exit 1 ;;
+          esac
+          echo 'Routine scope only; manual Storm and Evergreen qualification separate'
