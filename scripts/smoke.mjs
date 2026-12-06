@@ -21,6 +21,8 @@ try {
     ["/booking", "Booking"],
     ["/information", "Information"],
     ["/design-preview", "Root System Foundation"],
+    ["/preview/artist", "Artist portal preview"],
+    ["/preview/management", "Management preview"],
   ];
   for (const [route, heading] of routes) {
     const page = await fetch("http://127.0.0.1:" + port + route);
@@ -44,7 +46,7 @@ try {
   }
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (six routes, security headers, noindex, booking guard, missing route)");
+  console.log("Production HTTP smoke: passed (eight routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

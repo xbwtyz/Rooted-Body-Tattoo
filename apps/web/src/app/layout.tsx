@@ -5,6 +5,7 @@ import { SiteNav } from "../components/site/site-nav";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/site.css";
+import "../styles/demo.css";
 
 export const metadata: Metadata = {
   title: { default: "Rooted Body Tattoo | Development preview", template: "%s | Rooted Body Tattoo" },
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <footer className="site-footer">
           <div className="site-width footer-inner">
             <span>Rooted Body Tattoo · Studio website preview</span>
-            <Link href="/design-preview">Design foundation</Link>
+            <div className="footer-preview-links"><Link href="/design-preview">Design foundation</Link><Link href="/preview/artist">Artist prototype</Link><Link href="/preview/management">Management prototype</Link></div>
           </div>
         </footer>
       </body>

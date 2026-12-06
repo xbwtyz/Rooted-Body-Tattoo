@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/design-preview", "Root System Foundation"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/management", "Management preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -42,7 +42,7 @@ try {
         assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
         assert.ok(await page.getByText("Development preview · Not accepting bookings or payments", { exact: true }).isVisible());
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), route + " overflows " + profile);
-        if (route !== "/design-preview") {
+        if (route !== "/design-preview" && !route.startsWith("/preview/")) {
           const current = page.locator('nav [aria-current="page"]');
           assert.equal(await current.count(), 1);
           assert.equal(await current.getAttribute("href"), route);
@@ -53,6 +53,48 @@ try {
         }
         if (profile !== "narrow" && (route === "/" || route === "/booking")) await page.screenshot({ path: dir + "/" + profile + (route === "/" ? "-home" : "-booking") + ".png", fullPage: true });
       }
+      await page.goto(origin + "/preview/artist");
+      await page.getByRole("button",{name:"Save sample profile"}).waitFor();
+      await page.getByLabel("Display name").fill("Sample revised");
+      await page.getByRole("button",{name:"Save sample profile"}).click();
+      assert.equal(await page.getByTestId("public-name").innerText(),"Sample revised");
+      await page.getByLabel("Show sample starting price").check();
+      assert.equal(await page.getByTestId("public-price").innerText(),"Starting at $125.00");
+      await page.getByLabel("Publish sample artwork").check();
+      assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork published in demo");
+      await page.getByRole("button",{name:"Block sample time",exact:true}).click();
+      assert.equal(await page.getByTestId("availability-status").innerText(),"Unavailable");
+      await page.getByLabel("Booking mode").selectOption("approval");
+      assert.equal(await page.getByLabel("Booking mode").inputValue(),"approval");
+      await page.getByLabel("Deposit type").selectOption("percentage");
+      await page.getByLabel("Deposit value").fill("17.5");
+      await page.getByRole("button",{name:"Save sample deposit"}).click();
+      assert.equal(await page.getByTestId("deposit-status").innerText(),"17.5%");
+      await page.getByLabel("Deposit value").fill("101");
+      await page.getByRole("button",{name:"Save sample deposit"}).click();
+      assert.equal(await page.getByTestId("deposit-status").innerText(),"17.5%");
+      if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-artist.png",fullPage:true});
+      await page.reload();
+      await page.getByRole("button",{name:"Reset artist preview"}).click();
+      assert.equal(await page.getByTestId("public-name").innerText(),"Sample Artist A");
+      assert.equal(await page.getByTestId("availability-status").innerText(),"Available");
+      await page.goto(origin+"/preview/management");
+      await page.getByRole("button",{name:"Add sample invitation"}).click();
+      assert.equal(await page.getByTestId("status-demo-invitation").innerText(),"invited");
+      await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
+      await page.getByRole("button",{name:"Cancel",exact:true}).click();
+      assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
+      await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
+      await page.getByRole("button",{name:"Confirm sample deactivation"}).click();
+      assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"deactivated");
+      await page.getByLabel("Account filter").selectOption("deactivated");
+      assert.equal(await page.getByTestId("status-demo-artist-b").count(),0);
+      assert.equal(await page.getByRole("button",{name:/block sample time|refund|waive/i}).count(),0);
+      if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-management.png",fullPage:true});
+      await page.getByRole("button",{name:"Reset management preview"}).click();
+      assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
+      assert.equal(await page.getByTestId("status-demo-invitation").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -68,7 +110,7 @@ try {
       assert.ok(await page.getByRole("link", { name: "Return home" }).isVisible());
       assert.deepEqual(errors, [], "uncaught browser errors");
       assert.deepEqual(external, [], "unexpected external network requests");
-      console.log(engine + " " + profile + ": six routes, navigation, keyboard skip, layout, no live forms, 404, no external requests passed");
+      console.log(engine + " " + profile + ": eight routes, artist and management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
     } catch (error) {
       await page.screenshot({ path: dir + "/" + profile + "-failure.png", fullPage: true }).catch(() => {});
       throw error;

@@ -1,16 +1,15 @@
 # Current cultivation checkpoint
 
-Date: 2026-12-05 Pacific
 Cycle: Cultivation I — Root System Foundation
 Version: 0.1.0-dev
 Branch: feature/studio-foundation
 PR: #1 (draft)
 Base: main
 
-Five previous operations qualified: Seedbed, Living Soil, Green Palette on a3ea8b5 (47595192754); First Leaves and Garden Guard on 89146929d80d67902a0a698a1ec590d72d0ed05b (47595922750). All five jobs passed on latest prior head, both browser artifacts available; visual inspection not claimed.
+Seven operations qualified at 1a46fbcb27c82553ed0bdc315f1ee85652e473c4, run 47596556350: 40/40 Node tests, 36 browser page witnesses, all five jobs passed, 94 seconds run start to update.
 
-Owner approved Root Network and Walled Garden as one bounded batch: data contracts, roles/authorization contracts, synthetic fixtures and automated tests. No external provisioning, live database migrations, merge or deployment.
+D-014 owner-approved Artist Sanctuary and Studio Heart as interactive synthetic prototypes, reusable UI and browser qualification. Implemented /preview/artist and /preview/management with local in-memory sample records, explicit demo notices, shared components, contract-gated example edits, profile/portfolio/availability/booking/deposit settings, management invite/deactivate demonstration, account filter and illustrative aggregates. No server writes, forms submitted to server, persisted data, live authentication, financial actions, real client records, external provisioning, merge or deployment.
 
-Pure TypeScript record validators, explicit public artist/portfolio projections, 30-minute hold value contract, and intent-only fail-closed permission evaluator added. No booking state transition engine, real authentication, tokens, RLS, payment operations, migrations or provider SDKs. Pending decisions preserved in constitutional follow-up; capability matrix is a limited contract, not finalized business policy. New Node tests run with Node 22 type stripping and existing exact-head CI; no local pass claimed. No dependencies changed.
+Scope: unresolved business policies remain pending; no schedule override, no actual booking transition or action against existing appointments. No final logo or public content. Tests cover immutable sample changes and role isolation; browser witnesses expanded to 8 routes at 3 sizes in both engines plus interaction flows; screenshots are fictional. New qualification pending, no local build or browser pass claimed. No dependencies changed.
 
-Next: verify new exact-head qualification. Then propose Artist Sanctuary and Studio Heart only within separately approved scope. Before live features, resolve affected role/state rules, guest grant lifecycle, privacy and transaction semantics; independent database and server permission witnesses required.
+Next: verify exact-head CI and then propose First Sprout integrated foundation review. No approval for provider provisioning or real authentication.

@@ -36,3 +36,7 @@ Seed Checks builds and exercises the six preview routes; Garden Guard checks dep
 ## Underground Network
 
 Provider-independent TypeScript domain contracts and authorization-intent rules live under `apps/web/src/domain/`. `npm test` uses Node 22 TypeScript stripping for the synthetic contract and permission suites. No provider connection, live data, authentication or booking writes. See [contract boundaries](docs/development/underground-network.md).
+
+## Twin Canopies
+
+Local synthetic previews: `/preview/artist` and `/preview/management`. These are intentionally unauthenticated demo pages, not actual portals. No persistence, real users, payments or provider access. See [prototype scope](docs/development/twin-canopies.md).
