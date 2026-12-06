@@ -10,15 +10,16 @@ concurrency:
   cancel-in-progress: false
 jobs:
   witness:
-    name: Matched baseline and checkpoint (${{ matrix.size }} bookings)
+    name: Matched baseline and checkpoint (${{ matrix.size }} bookings, sample ${{ matrix.sample }}/3)
     if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'evergreen-tournament' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 15
       matrix:
         size: [10, 50, 100, 250, 500]
+        sample: [1, 2, 3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -41,7 +42,8 @@ jobs:
       - name: Run approved isolated workload
         env:
           SIZE: ${{ matrix.size }}
-        run: bash scripts/ci-nursery.sh tournament "$SIZE"
+          SAMPLE: ${{ matrix.sample }}
+        run: bash scripts/ci-nursery.sh tournament "$SIZE" "$SAMPLE"
       - name: Destroy disposable database
         if: always()
         run: |

@@ -63,12 +63,18 @@ case "$mode" in
   tournament)
     size="${2:?booking size required}"
     case "$size" in 10|50|100|250|500) ;; *) exit 2;; esac
+    sample="${3:-all}"
+    case "$sample" in all|1|2|3) ;; *) exit 2;; esac
     newdb nursery_benchmark
     migrate nursery_benchmark 5
     clone nursery_benchmark nursery_evergreen_benchmark
     psql_file nursery_evergreen_benchmark supabase/migrations/20261206000600_evergreen_checkpoint.sql
     test "$(psql_query nursery_evergreen_benchmark "SELECT to_regprocedure('root_private.load_verified_checkpoint()') IS NOT NULL")" = t
-    node --experimental-strip-types tests/database/root-network-storm.mjs --benchmark "$size"
-    node --experimental-strip-types tests/database/root-network-evergreen.mjs --benchmark "$size"
+    # Only tiny timing records are retained; no database snapshots or artifacts.
+    evidence="$(mktemp)"
+    trap 'rm -f "$evidence"' EXIT
+    node --experimental-strip-types tests/database/root-network-storm.mjs --benchmark "$size" "$sample" | tee -a "$evidence"
+    node --experimental-strip-types tests/database/root-network-evergreen.mjs --benchmark "$size" "$sample" | tee -a "$evidence"
+    node scripts/ci-tournament-evidence.mjs "$evidence" "$size" "$sample"
     ;;
 esac
