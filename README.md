@@ -23,7 +23,7 @@ Ratified stack: Next.js/TypeScript, Supabase, Vercel, Stripe and Resend. Only Ne
 
 ## Foundation checks
 
-Use Node.js 22. `npm test` runs structural and design-token checks without installing dependencies. After the lockfile is captured and committed, use `npm ci`, `npm run dev`, `npm run build`, `npm run typecheck` and `npm run smoke`. Initial CI bootstraps a lock candidate when missing, but deliberately cannot qualify reproducibility until it is committed. The internal preview is not a launch-ready website.
+Use Node.js 22. `npm test` runs structural and design-token checks without installing dependencies. Use `npm ci`, `npm run dev`, `npm run build`, `npm run typecheck` and `npm run smoke`. The dependency lockfile is committed; CI requires it and uses npm ci. Exact-head qualification is pending. The internal preview is not a launch-ready website.
 
 The current public website stays live until explicit, separately approved cutover. This public repository must never contain private customer or artist records, booking exports, consent forms, secret keys, private business terms or payment details.
 
