@@ -13,15 +13,15 @@ CREATE DOMAIN root_private.occupied_range AS tstzrange CHECK (
  NOT isempty(VALUE) AND NOT lower_inf(VALUE) AND NOT upper_inf(VALUE) AND
  isfinite(lower(VALUE)) AND isfinite(upper(VALUE)) AND lower_inc(VALUE) AND NOT upper_inc(VALUE)
  AND lower(VALUE)=date_trunc('milliseconds',lower(VALUE)) AND upper(VALUE)=date_trunc('milliseconds',upper(VALUE)));
-CREATE TABLE accounts (
+CREATE TABLE root_private.accounts (
  id domain_id PRIMARY KEY, auth_subject uuid UNIQUE,
  status text NOT NULL CHECK(status IN ('invited','active','deactivated'))
 );
-CREATE TABLE account_roles (
+CREATE TABLE root_private.account_roles (
  account_id domain_id REFERENCES accounts(id), role text CHECK(role IN ('management','artist','customer')),
  PRIMARY KEY(account_id,role)
 );
-CREATE TABLE artist_profiles (
+CREATE TABLE root_private.artist_profiles (
  id domain_id PRIMARY KEY, account_id domain_id NOT NULL UNIQUE,
  role text NOT NULL DEFAULT 'artist' CHECK(role='artist'),
  engagement text NOT NULL CHECK(engagement IN ('resident','guest')),
@@ -29,7 +29,7 @@ CREATE TABLE artist_profiles (
  published boolean NOT NULL,
  FOREIGN KEY(account_id,role) REFERENCES account_roles(account_id,role)
 );
-CREATE TABLE customers (
+CREATE TABLE root_private.customers (
  id domain_id PRIMARY KEY, account_id domain_id UNIQUE,
  role text NOT NULL DEFAULT 'customer' CHECK(role='customer'),
  name text NOT NULL CHECK(btrim(name)<>''), email text NOT NULL CHECK(email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'),

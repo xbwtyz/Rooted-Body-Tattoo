@@ -1,11 +1,11 @@
 -- RN-02: versioned artist catalog, schedules and policy records.
 BEGIN;
 SET LOCAL search_path = pg_catalog, root_private;
-CREATE TABLE artist_slugs (
+CREATE TABLE root_private.artist_slugs (
  slug slug PRIMARY KEY, artist_id domain_id NOT NULL REFERENCES artist_profiles(id),
  UNIQUE(artist_id,slug)
 );
-CREATE TABLE artist_settings (
+CREATE TABLE root_private.artist_settings (
  artist_id domain_id REFERENCES artist_profiles(id), revision domain_id,
  booking_mode text NOT NULL CHECK(booking_mode IN ('instant','approval','both')),
  public_pricing boolean NOT NULL, starting_price minor_units,
@@ -17,7 +17,7 @@ CREATE TABLE artist_settings (
  OR (deposit_kind IS NOT DISTINCT FROM 'amount' AND deposit_amount IS NOT NULL AND deposit_basis_points IS NULL)
  OR (deposit_kind IS NOT DISTINCT FROM 'percentage' AND deposit_amount IS NULL AND deposit_basis_points IS NOT NULL AND deposit_basis_points BETWEEN 0 AND 10000))
 );
-CREATE TABLE calendar_revisions (
+CREATE TABLE root_private.calendar_revisions (
  artist_id domain_id REFERENCES artist_profiles(id), revision domain_id,
  time_zone text NOT NULL CHECK(btrim(time_zone)<>''), custom_min minute_count, custom_max minute_count, custom_increment minute_count,
  start_increment integer NOT NULL CHECK(start_increment BETWEEN 1 AND 1440),
@@ -30,43 +30,43 @@ CREATE TABLE calendar_revisions (
  CHECK ((custom_min IS NULL AND custom_max IS NULL AND custom_increment IS NULL) OR
  (custom_min IS NOT NULL AND custom_max IS NOT NULL AND custom_increment IS NOT NULL AND custom_min>0 AND custom_max>=custom_min AND custom_increment>0))
 );
-CREATE TABLE weekly_windows (
+CREATE TABLE root_private.weekly_windows (
  artist_id domain_id, revision domain_id, weekday integer CHECK(weekday BETWEEN 0 AND 6),
  start_minute integer CHECK(start_minute BETWEEN 0 AND 1439), end_minute integer NOT NULL CHECK(end_minute BETWEEN 1 AND 1440),
  PRIMARY KEY(artist_id,revision,weekday,start_minute), FOREIGN KEY(artist_id,revision) REFERENCES calendar_revisions(artist_id,revision),
  CHECK(start_minute<end_minute)
 );
-CREATE TABLE date_exceptions (
+CREATE TABLE root_private.date_exceptions (
  artist_id domain_id, revision domain_id, local_date date CHECK(isfinite(local_date)),
  PRIMARY KEY(artist_id,revision,local_date), FOREIGN KEY(artist_id,revision) REFERENCES calendar_revisions(artist_id,revision)
 );
-CREATE TABLE exception_windows (
+CREATE TABLE root_private.exception_windows (
  artist_id domain_id, revision domain_id, local_date date,
  start_minute integer CHECK(start_minute BETWEEN 0 AND 1439), end_minute integer NOT NULL CHECK(end_minute BETWEEN 1 AND 1440),
  PRIMARY KEY(artist_id,revision,local_date,start_minute),
  FOREIGN KEY(artist_id,revision,local_date) REFERENCES date_exceptions(artist_id,revision,local_date), CHECK(start_minute<end_minute)
 );
-CREATE TABLE calendar_blocks (
+CREATE TABLE root_private.calendar_blocks (
  id domain_id PRIMARY KEY, artist_id domain_id NOT NULL REFERENCES artist_profiles(id),
  kind text NOT NULL CHECK(kind IN ('personal','external-busy')), occupied occupied_range NOT NULL,
  source_id domain_id, UNIQUE(artist_id,source_id),
  CHECK(kind='external-busy' OR source_id IS NULL)
 );
-CREATE TABLE artist_current (
+CREATE TABLE root_private.artist_current (
  artist_id domain_id PRIMARY KEY REFERENCES artist_profiles(id), settings_revision domain_id NOT NULL, calendar_revision domain_id NOT NULL,
  calendar_sealed boolean NOT NULL DEFAULT true CHECK(calendar_sealed),
  FOREIGN KEY(artist_id,settings_revision) REFERENCES artist_settings(artist_id,revision),
  FOREIGN KEY(artist_id,calendar_revision,calendar_sealed) REFERENCES calendar_revisions(artist_id,revision,sealed)
 );
-CREATE TABLE offerings (
+CREATE TABLE root_private.offerings (
  id domain_id PRIMARY KEY, artist_id domain_id NOT NULL REFERENCES artist_profiles(id), UNIQUE(artist_id,id)
 );
-CREATE TABLE offering_slugs (
+CREATE TABLE root_private.offering_slugs (
  artist_id domain_id, slug slug, offering_id domain_id NOT NULL,
  PRIMARY KEY(artist_id,slug), UNIQUE(artist_id,offering_id,slug),
  FOREIGN KEY(artist_id,offering_id) REFERENCES offerings(artist_id,id)
 );
-CREATE TABLE offering_versions (
+CREATE TABLE root_private.offering_versions (
  artist_id domain_id, offering_id domain_id, revision domain_id,
  current_slug slug NOT NULL, name text NOT NULL CHECK(btrim(name)<>''), description text NOT NULL,
  published boolean NOT NULL, enabled boolean NOT NULL,
@@ -78,23 +78,23 @@ CREATE TABLE offering_versions (
  CHECK((kind='defined' AND duration_minutes IS NOT NULL AND duration_minutes>0 AND fixed_price IS NOT NULL AND hourly_rate IS NULL)
  OR (kind='custom' AND duration_minutes IS NULL AND fixed_price IS NULL AND hourly_rate IS NOT NULL))
 );
-CREATE TABLE offering_current (
+CREATE TABLE root_private.offering_current (
  artist_id domain_id, offering_id domain_id, revision domain_id NOT NULL,
  PRIMARY KEY(artist_id,offering_id), FOREIGN KEY(artist_id,offering_id,revision) REFERENCES offering_versions(artist_id,offering_id,revision)
 );
-CREATE TABLE studio_policy_versions (
+CREATE TABLE root_private.studio_policy_versions (
  revision domain_id PRIMARY KEY, cancellation_notice minute_count NOT NULL, reschedule_notice minute_count NOT NULL,
  policy_document jsonb NOT NULL CHECK(jsonb_typeof(policy_document)='object'),
  created_at instant NOT NULL
 );
-CREATE TABLE artist_policy_versions (
+CREATE TABLE root_private.artist_policy_versions (
  artist_id domain_id REFERENCES artist_profiles(id), revision domain_id, studio_revision domain_id NOT NULL REFERENCES studio_policy_versions(revision),
  cancellation_mode text NOT NULL CHECK(cancellation_mode IN ('disabled','review','automatic')),
  reschedule_mode text NOT NULL CHECK(reschedule_mode IN ('disabled','review','automatic')),
  policy_document jsonb NOT NULL CHECK(jsonb_typeof(policy_document)='object'),
  PRIMARY KEY(artist_id,revision), UNIQUE(artist_id,revision,studio_revision)
 );
-CREATE TABLE intake_versions (
+CREATE TABLE root_private.intake_versions (
  artist_id domain_id REFERENCES artist_profiles(id), revision domain_id,
  definition jsonb NOT NULL CHECK(jsonb_typeof(definition)='object'),
  PRIMARY KEY(artist_id,revision)

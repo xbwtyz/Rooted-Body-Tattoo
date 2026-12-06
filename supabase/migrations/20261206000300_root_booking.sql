@@ -2,14 +2,14 @@
 -- Occupancy, transaction authority and payment lifecycle are later batches.
 BEGIN;
 SET LOCAL search_path = pg_catalog,root_private;
-CREATE TABLE booking_cases (
+CREATE TABLE root_private.booking_cases (
  id domain_id PRIMARY KEY, artist_id domain_id NOT NULL REFERENCES artist_profiles(id),
  customer_id domain_id NOT NULL REFERENCES customers(id),
  mode text NOT NULL CHECK(mode IN ('instant','approval')),
  created_at instant NOT NULL,
  UNIQUE(id,artist_id,customer_id,mode), UNIQUE(id,artist_id,customer_id), UNIQUE(id,artist_id)
 );
-CREATE TABLE appointment_requests (
+CREATE TABLE root_private.appointment_requests (
  case_id domain_id PRIMARY KEY, artist_id domain_id NOT NULL, customer_id domain_id NOT NULL,
  mode text NOT NULL DEFAULT 'approval' CHECK(mode='approval'),
  revision safe_revision NOT NULL, status text NOT NULL CHECK(status IN ('requested','under_review','approved_offer','declined','expired')),
@@ -25,7 +25,7 @@ CREATE TABLE appointment_requests (
  FOREIGN KEY(artist_id,calendar_revision,calendar_sealed) REFERENCES calendar_revisions(artist_id,revision,sealed),
  FOREIGN KEY(artist_id,intake_revision) REFERENCES intake_versions(artist_id,revision)
 );
-CREATE TABLE request_offers (
+CREATE TABLE root_private.request_offers (
  case_id domain_id, offer_id domain_id, artist_id domain_id NOT NULL, customer_id domain_id NOT NULL,
  request_revision safe_revision NOT NULL,
  offering_id domain_id NOT NULL, offering_revision domain_id NOT NULL,
@@ -43,14 +43,14 @@ CREATE TABLE request_offers (
  FOREIGN KEY(artist_id,calendar_revision,calendar_sealed) REFERENCES calendar_revisions(artist_id,revision,sealed),
  CHECK(extract(epoch FROM upper(session)-lower(session))=duration_minutes*60::numeric)
 );
-CREATE TABLE offer_acceptances (
+CREATE TABLE root_private.offer_acceptances (
  case_id domain_id, offer_id domain_id, artist_id domain_id NOT NULL, customer_id domain_id NOT NULL,
  issued_at instant NOT NULL, expires_at instant NOT NULL, accepted_at instant NOT NULL,
  PRIMARY KEY(case_id,offer_id), UNIQUE(case_id,offer_id,artist_id,customer_id),
  FOREIGN KEY(case_id,offer_id,artist_id,customer_id,issued_at,expires_at) REFERENCES request_offers(case_id,offer_id,artist_id,customer_id,issued_at,expires_at),
  CHECK(accepted_at>=issued_at AND accepted_at<expires_at)
 );
-CREATE TABLE intake_answers (
+CREATE TABLE root_private.intake_answers (
  case_id domain_id, artist_id domain_id NOT NULL, intake_revision domain_id, field_id domain_id,
  text_value text, money_value minor_units,
  PRIMARY KEY(case_id,intake_revision,field_id),
@@ -58,14 +58,14 @@ CREATE TABLE intake_answers (
  FOREIGN KEY(artist_id,intake_revision) REFERENCES intake_versions(artist_id,revision),
  CHECK((text_value IS NOT NULL AND money_value IS NULL) OR (text_value IS NULL AND money_value IS NOT NULL))
 );
-CREATE TABLE reference_assets (
+CREATE TABLE root_private.reference_assets (
  id domain_id PRIMARY KEY, case_id domain_id NOT NULL, artist_id domain_id NOT NULL,
  storage_key text NOT NULL UNIQUE, content_type text NOT NULL CHECK(content_type IN ('image/jpeg','image/png','image/webp')),
  bytes bigint NOT NULL CHECK(bytes BETWEEN 1 AND 9007199254740991),
  FOREIGN KEY(case_id,artist_id) REFERENCES booking_cases(id,artist_id),
  CHECK(storage_key='references/'||case_id||'/'||id)
 );
-CREATE TABLE accepted_terms (
+CREATE TABLE root_private.accepted_terms (
  case_id domain_id, revision domain_id, artist_id domain_id NOT NULL, customer_id domain_id NOT NULL,
  offering_id domain_id NOT NULL, offering_revision domain_id NOT NULL,
  settings_revision domain_id NOT NULL, calendar_revision domain_id NOT NULL, calendar_sealed boolean NOT NULL DEFAULT true CHECK(calendar_sealed),
@@ -80,7 +80,7 @@ CREATE TABLE accepted_terms (
  FOREIGN KEY(artist_id,artist_policy_revision,studio_policy_revision) REFERENCES artist_policy_versions(artist_id,revision,studio_revision),
  FOREIGN KEY(artist_id,intake_revision) REFERENCES intake_versions(artist_id,revision)
 );
-CREATE TABLE reservations (
+CREATE TABLE root_private.reservations (
  case_id domain_id PRIMARY KEY, artist_id domain_id NOT NULL, customer_id domain_id NOT NULL, mode text NOT NULL CHECK(mode IN ('instant','approval')),
  revision safe_revision NOT NULL, terms_revision domain_id NOT NULL,
  offer_id domain_id, request_revision safe_revision,
@@ -95,7 +95,7 @@ CREATE TABLE reservations (
  FOREIGN KEY(case_id,offer_id,artist_id,customer_id,request_revision) REFERENCES request_offers(case_id,offer_id,artist_id,customer_id,request_revision),
  CHECK((mode='instant' AND offer_id IS NULL AND request_revision IS NULL) OR (mode='approval' AND offer_id IS NOT NULL AND request_revision IS NOT NULL))
 );
-CREATE TABLE checkout_attempts (
+CREATE TABLE root_private.checkout_attempts (
  case_id domain_id REFERENCES reservations(case_id), generation safe_revision CHECK(generation>0),
  held_at instant NOT NULL, expires_at instant NOT NULL CHECK(expires_at=held_at+interval '30 minutes'),
  state text NOT NULL CHECK(state IN ('active','expired','released','converted')),

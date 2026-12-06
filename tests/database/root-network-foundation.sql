@@ -36,6 +36,7 @@ INSERT INTO checkout_attempts VALUES ('case-a',1,'2026-01-01 01:00+00','2026-01-
 INSERT INTO intake_answers VALUES ('case-a','artist-a','intake-1','concept','Synthetic concept',NULL);
 INSERT INTO reference_assets VALUES ('asset-a','case-a','artist-a','references/case-a/asset-a','image/png',100);
 -- Each expected failure is a subtransaction, never a swallowed unexpected success.
+CREATE TEMP TABLE nursery_test_namespace_anchor (unused boolean) ON COMMIT DROP;
 CREATE FUNCTION pg_temp.expect_failure(statement text, expected text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
  BEGIN
@@ -82,10 +83,18 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='root_private') THEN RAISE EXCEPTION 'Unexpected access policy'; END IF;
 END $verify$;
 CREATE ROLE nursery_untrusted NOLOGIN;
-GRANT EXECUTE ON FUNCTION pg_temp.expect_failure(text,text) TO nursery_untrusted;
 SET LOCAL ROLE nursery_untrusted;
--- No direct schema usage; permission checks run as non-owner.
-SELECT pg_temp.expect_failure($q$SELECT * FROM root_private.customers$q$,'42501');
+-- Assert actual non-owner identity and denial of the target table read.
+DO $denial$
+BEGIN
+ IF current_user <> 'nursery_untrusted' THEN RAISE EXCEPTION 'Wrong test role'; END IF;
+ BEGIN
+  PERFORM 1 FROM root_private.customers LIMIT 1;
+ EXCEPTION WHEN insufficient_privilege THEN
+  RETURN;
+ END;
+ RAISE EXCEPTION 'Untrusted table read unexpectedly succeeded';
+END $denial$;
 RESET ROLE;
 SELECT 'ROOT_NETWORK_BATCH_1_OK' AS result;
 ROLLBACK;
