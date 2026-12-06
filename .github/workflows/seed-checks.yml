@@ -27,7 +27,7 @@ jobs:
         run: git ls-files --error-unmatch package-lock.json
       - name: Install from lock
         run: npm ci --no-audit --no-fund
-      - name: Structure and design tests
+      - name: Structure, design, data and authorization tests
         run: npm test
       - name: Production build
         run: npm run build
@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   qualify:
-    name: Emerging Garden qualification
+    name: Root System qualification
     if: always()
     needs: [foundation, garden-guard, canopy-witness]
     runs-on: ubuntu-latest

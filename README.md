@@ -32,3 +32,7 @@ All rights reserved unless a separate license is approved.
 ## Emerging Garden qualification
 
 Seed Checks builds and exercises the six preview routes; Garden Guard checks dependency advisories and tracked-file credential heuristics; Canopy Witness runs locked Playwright Chromium and Firefox at desktop and two narrow viewports. Qualification requires all jobs on the exact candidate. Browser screenshots contain preview-only content. No booking, account, payment or external service is connected. See [batch scope](docs/development/emerging-garden.md).
+
+## Underground Network
+
+Provider-independent TypeScript domain contracts and authorization-intent rules live under `apps/web/src/domain/`. `npm test` uses Node 22 TypeScript stripping for the synthetic contract and permission suites. No provider connection, live data, authentication or booking writes. See [contract boundaries](docs/development/underground-network.md).

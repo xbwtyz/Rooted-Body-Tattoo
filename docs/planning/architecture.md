@@ -1,6 +1,6 @@
 # Architecture proposal — Root System Foundation
 
-Status: owner ratified 2026-12-05 Pacific. Initial runtime implementation is limited to The Seedbed, The Living Soil and The Green Palette. No provider provisioning, merge or deployment.
+Status: owner ratified 2026-12-05 Pacific. Current bounded work: initial runtime, public preview/security gates and provider-independent data and authorization contracts. No provider provisioning, merge or deployment.
 
 Approved direction: one modular Next.js/TypeScript application initially, with public, booking, optional client-account, artist-portal and protected management route groups. Deploy through Vercel after approval; use Supabase Postgres/Auth/Storage as appropriate, Stripe hosted payments and Resend transactional email. Split applications/packages only if measured operational or security needs justify it.
 
@@ -23,3 +23,7 @@ Detailed domain contracts and integration SDK versions; hosting/project ownershi
 ## Foundation toolchain
 
 Node.js 22, npm, Next.js App Router 16.5.0, React 19.3.1, TypeScript 5.9.3 and semantic CSS tokens. Exact direct versions are pinned; the CI-generated lockfile is committed, and reproducibility qualification requires a successful exact-head run. Keep runtime and service adapters absent until dependent work is approved. Use GitHub Actions for build/type/test/HTTP smoke evidence. No network integrations or data changes in the first batch.
+
+## Underground Network
+
+See [contract design and capability matrix](../development/underground-network.md). Pure TypeScript contracts validate runtime shapes and explicit public projections. Authorization is intent-only, default-deny and not wired to routes or persistence. The trusted principal/resource boundary must be enforced by future server adapters and independent RLS tests. Unresolved policies remain pending; no migrations or provider SDKs.

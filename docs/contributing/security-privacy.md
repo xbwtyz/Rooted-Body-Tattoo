@@ -12,3 +12,7 @@
 ## Initial implementation boundary
 
 Garden Guard is a partial security foundation: tracked-file secret heuristics, locked dependency audits, baseline response headers and same-run qualification. It does not inspect Git history, binary assets, all credential types, authentication, RLS, actual integrations or production settings. Full script CSP, transport policy and protected deployment are separately reviewed. Never claim production security from these checks alone.
+
+## Provider-independent authorization contracts
+
+The Underground Network adds an intent-only decision function, explicit public projections and synthetic regression tests. Never accept its principal or resource records from untrusted clients; future server adapters must derive them from authenticated sessions, verified guest grants and authoritative storage. `policy-pending` is not permission. No real authentication, token generation, RLS, SQL, payment or booking mutations are implemented. Deny unspecified actions and preserve artist schedule autonomy. See docs/development/underground-network.md.
