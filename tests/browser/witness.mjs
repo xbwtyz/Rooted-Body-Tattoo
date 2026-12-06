@@ -51,6 +51,14 @@ try {
           assert.equal(await page.locator("form").count(), 0);
           assert.ok(await page.getByText("Booking is not available in this preview.", { exact: true }).isVisible());
         }
+        if(route === "/design-preview") {
+          assert.equal(await page.getByRole("list", {name:"Proposed brand colors"}).getByRole("listitem").count(),6);
+          assert.ok(await page.getByText("Existing logo reserved for approved original artwork. Temporary text wordmark only.").isVisible());
+          await page.keyboard.press("Tab");
+          await page.getByRole("link",{name:"Primary action",exact:true}).focus();
+          assert.equal(await page.getByRole("link",{name:"Primary action",exact:true}).evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
+          if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-design.png",fullPage:true});
+        }
         if (profile !== "narrow" && (route === "/" || route === "/booking")) await page.screenshot({ path: dir + "/" + profile + (route === "/" ? "-home" : "-booking") + ".png", fullPage: true });
       }
       await page.goto(origin + "/preview/artist");
@@ -144,7 +152,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

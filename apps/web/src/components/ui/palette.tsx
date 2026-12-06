@@ -1,8 +1,10 @@
 const swatches = [
   { name: "Forest", token: "--color-bg" },
+  { name: "Canopy surface", token: "--color-surface" },
   { name: "Fern", token: "--color-fern" },
   { name: "Teal", token: "--color-accent" },
-  { name: "Lavender", token: "--color-secondary" },
+  { name: "Lavender", token: "--color-lavender" },
+  { name: "Wisteria", token: "--color-secondary" },
 ] as const;
 
 export function Palette() {
@@ -11,7 +13,7 @@ export function Palette() {
       {swatches.map(({ name, token }) => (
         <li key={token}>
           <span className="swatch" style={{ backgroundColor: "var(" + token + ")" }} aria-hidden="true" />
-          <span>{name}</span>
+          <span className="swatch-caption">{name}<code>{token}</code></span>
         </li>
       ))}
     </ul>

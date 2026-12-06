@@ -1,6 +1,6 @@
 # 🌿 Cultivation II — The Living Gallery (proposed)
 
-First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. No implementation authority yet. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
+First Leaves was the foundation shell operation; this next cultivation expands the public site and content experience. D-016 authorizes only operations 01–02, with synthetic staging after qualification. Other operations require separate approval. Respect D08–D14, F10/F15/F16 and R06/R07/R10/R11. Initial public launch still requires website, booking, artist portal and payments; Wix remains live.
 
 | Operation | Scope | Exit witness / dependency |
 |---|---|---|
@@ -15,4 +15,6 @@ First Leaves was the foundation shell operation; this next cultivation expands t
 | 09 — The Wayfinding Vines | Metadata, redirect inventory, page performance and accessibility witnesses | Keep noindex until separate cutover approval |
 | 10 — The Gallery Bloom | Integrated public site review and QA checkpoint | Exact-head CI, approved content/assets/design, explicit remaining limitations |
 
-Recommended batching: 01–02 inventory and visual decisions first; 03–05 public experience; 06–08 content and entry contracts; 09–10 review and qualification. No real upload, authentication, external provisioning, booking engine, payment or deploy. The public gallery is not a substitute for the later authenticated artist portal. Parallel planning for Booking Grove may resolve R01–R04 before transaction work. Real data and provider setup need separately approved environment/role model and cost ceiling.
+Recommended batching: 01–02 inventory and visual decisions first; 03–05 public experience; 06–08 content and entry contracts; 09–10 review and qualification. No real upload, authentication, database provisioning, booking engine, payment or production deployment. Protected Vercel staging only for explicitly approved qualified candidates. The public gallery is not a substitute for the later authenticated artist portal. Parallel planning for Booking Grove may resolve R01–R04 before transaction work. Real data and provider setup need separately approved environment/role model and cost ceiling.
+
+First batch: [Botanical Identity](../development/botanical-identity.md), [Herbarium inventory](../brand/content-migration-inventory.md). Original logo and rights-cleared content pending owner input; qualification and staging must be verified before advancing.

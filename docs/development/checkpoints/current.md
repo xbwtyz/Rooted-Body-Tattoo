@@ -1,13 +1,12 @@
 # Current cultivation checkpoint
 
-Cycle: Cultivation I — Root System Foundation, operation 10 (The First Sprout)
+Cycle: Cultivation II — The Living Gallery, Botanical Identity (01–02)
 Version: 0.1.0-dev
 Branch: feature/studio-foundation
-PR: #1 (draft)
-Base: main
+PR: #1 draft, base main
 
-Nine prior operations qualified on a308e2ce22b902531830f21927b6fa3b0669dc42, run 47597596907: 47/47 Node tests, 48 route witnesses, five jobs passed, 99s. Chromium and Firefox artifacts available; no image inspection claimed.
+Cultivation I complete: exact head e7381c26101e26650ab126b1e13e259758f856fe, CI 47598845188, 51/51 Node, five jobs, 48 route witnesses. Protected Vercel staging deployment dpl_W3pzDzprCWr83eCLe6XfJx7LVo68 READY for e7381c2. Project rooted-body-tattoo; no custom domains. Prior implicit deployment target resolved to production and was canceled; always specify staging explicitly. No auto Git deployment. User confirmed Pro via screenshot; account API discrepancy not resolved.
 
-D-015 approved integrated audit, targeted corrections, regression expansion, manual QA guide, and proposed next roadmap only. See first-sprout.md and manual-qa.md in docs/development; docs/planning/cultivation-ii.md for proposed Living Gallery. Fixed malformed principal/command handling, profile/portfolio visibility mismatch, invitation visibility and focus restoration. Strengthened independent reset/reload, no mutation requests, screenshot evidence and CI checkout parent verification. Added four Node regressions (51 planned total). No dependency changes, provider provisioning, live data, merge or deployment.
+D-016 approved Herbarium and Color of Growth, qualification and protected synthetic staging only. Public-source migration inventory and CSS/preview refinement committed; original logo and approved content remain missing. Six added design tests (57 planned Node), 48 retained browser page witnesses and 20 required screenshot files. No new dependencies or live data. No production changes, merge, subscription or database provisioning.
 
-New exact-head qualification pending. Verify current run, jobs, test counts and artifacts before crediting operation 10. Once green, review manual QA/remaining limitations and request separate approval for next cultivation. Do not treat foundation qualification as release readiness. Preserve R01–R11 as applicable, artist autonomy and no live service changes. No additional authorization.
+Next: verify new candidate run and jobs; only after all green publish exact qualified source snapshot to the existing protected staging project; verify SHA, target, state and protection. Then Studio Review visual direction/logo/content. Subsequent 03–05 require separate approval. No unqualified deployment or automatic polling.

@@ -12,3 +12,7 @@ Working proposal: grounded, organic, intentional, elegant. Botanical rather than
 - Public language is human, direct and professional. Internal terms like Cultivation and Garden Guard are not customer-facing navigation.
 
 Suggested review: inventory existing logo, typography, color palette, photography and site copy; obtain owner signoff before committing final visual identity.
+
+## Botanical Identity review candidate
+
+See [content inventory](content-migration-inventory.md). Refined forest/canopy, teal, lavender and wisteria semantic palette, editorial system type and accessible control boundaries. Exact shades and samples are proposed for QA; existing logo remains required and unprovided. No actual assets or final copy migrated.

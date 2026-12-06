@@ -27,3 +27,12 @@ test("focus color meets 3:1 on both surfaces", () => {
 test("accent fill text contrast", () => {
   assert.ok(contrast("--color-on-accent", "--color-accent") >= 4.5);
 });
+
+for (const background of ["--color-bg", "--color-surface"]) {
+  test("lavender text on " + background + " meets 4.5:1", () => assert.ok(contrast("--color-lavender", background) >= 4.5));
+  test("control border on " + background + " meets 3:1", () => assert.ok(contrast("--color-border", background) >= 3));
+}
+test("secondary action fill text contrast", () => assert.ok(contrast("--color-on-secondary", "--color-secondary") >= 4.5));
+test("secondary action focus indicator contrasts with surrounding dark surfaces", () => {
+  for (const background of ["--color-bg", "--color-surface"]) assert.ok(contrast("--color-focus", background) >= 3);
+});

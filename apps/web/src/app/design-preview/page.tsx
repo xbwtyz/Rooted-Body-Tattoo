@@ -13,14 +13,16 @@ export default function DesignPreview() {
       <div className="foundation-grid">
         <Surface>
           <h2>Green palette</h2>
-          <p>Deep greens, teals and lavender. Proposed colors for review.</p>
+          <p>Deep forest surfaces, fern accents, vivid teal and lavender. Proposed colors for studio review.</p>
           <Palette />
         </Surface>
         <Surface>
           <h2>Typography &amp; surfaces</h2>
           <p className="type-sample">Organic forms. Clear intent.</p>
           <p>Editorial headings, readable body text and spacious, responsive layouts.</p>
+          <div className="brand-samples"><a className="primary-link" href="#preview-note">Primary action</a><a className="brand-secondary-sample" href="#preview-note">Secondary action</a></div>
           <a className="sample-link" href="#preview-note">Preview information</a>
+          <p className="brand-logo-note">Existing logo reserved for approved original artwork. Temporary text wordmark only.</p>
         </Surface>
       </div>
       <footer id="preview-note" className="preview-note">No appointments, payments, accounts or external services are available in this preview. Existing studio website remains unchanged.</footer>
