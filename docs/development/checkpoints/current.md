@@ -1,9 +1,9 @@
 # Current cultivation checkpoint
 
-Cycle IV — The Living Roots, Root Network Batch III (04). Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
+Cycle IV — The Living Roots, Root Network Batch IV (04). Version 0.1.0-dev. Branch feature/studio-foundation, draft PR #1 unmerged.
 
-Last qualified head 088d1e20a2612cc48a041a82d869dac4674bb83a, run 47684031013, six jobs passed, four migrations and transaction witness. 259 original Node tests and prior database witnesses retained.
+Last qualified head a47cf7c96b5c0a217d2b074738a54f4a034b8806, run 47685348277 six jobs passed, five migrations and finance/role witness. 259 original Node tests and all prior database witnesses retained.
 
-D-038 RN-07–RN-08 candidate: see ../root-network-finance.md. Fifth migration, eight financial tables plus restricted reader binding; single-command synthetic finance lifecycle, append-only evidence, atomic CAS, limited ownership RLS and restricted role tests. Separate disposable finance database, prior witnesses unchanged. No hosted migration, Stripe, real transactions, credentials, additional charges, deep Root Audit, deployment, merge or production. Candidate CI pending, no polling. Hosted auth, audited management access, runtime writer, refund execution and production security remain gated.
+D-039 authorized RN-09–10/ST-01–10 bounded routine qualification; see ../root-network-storm.md. New independent session contention, expiry/payment/replay, rollback, restricted role and recovery witnesses; cumulative synthetic 10–500 booking performance diagnostics. Corrected collateral expiry handling in unhosted migration 5; regression pending CI. Clones empty migrated schema within existing network-none container; no hosted changes, credentials, actual payments, charges, deep Root Audit, deployment, merge or production. Existing limits unchanged. Candidate CI pending; no polling.
 
-Next verify exact head on owner signal, then propose RN-09–RN-10 qualification separately.
+Next verify exact head and retrieve ROOT_NETWORK_PERFORMANCE logs on owner signal. If green, propose IV-05 The Key of the Garden separately.

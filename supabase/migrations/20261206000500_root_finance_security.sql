@@ -131,6 +131,7 @@ CREATE FUNCTION root_private.commit_financial_batch(p_expected bigint,p_at times
 RETURNS boolean LANGUAGE plpgsql SET search_path=pg_catalog,root_private AS $fn$
 DECLARE r jsonb; receipt jsonb; p jsonb; w jsonb; cmd jsonb; k text; bid domain_id; prev reservations%ROWTYPE;
  next_status text; alloc jsonb; item jsonb; new_credit bigint; new_price bigint; prior_intent payment_intents%ROWTYPE; n bigint; is_base boolean;
+ collateral jsonb; collateral_id domain_id; collateral_status text; target_updates jsonb; target_expire jsonb;
 BEGIN
  IF jsonb_typeof(p_commands) IS DISTINCT FROM 'array' OR jsonb_array_length(p_commands)=0 OR
  jsonb_typeof(p_add) IS DISTINCT FROM 'array' OR jsonb_typeof(p_expire) IS DISTINCT FROM 'array' OR
@@ -149,8 +150,8 @@ BEGIN
  END IF;
  cmd:=p_commands->0;k:=cmd->>'kind';
  IF jsonb_array_length(p_commands)<>1 OR k IS NULL OR k NOT IN ('verified-event','retry','waive','propose-price','accept-price')
- OR jsonb_array_length(p_add)<>0 OR jsonb_array_length(p_updates)>1 OR jsonb_array_length(p_receipts)>1
- OR (k<>'verified-event' AND (jsonb_array_length(p_receipts)<>0 OR jsonb_array_length(p_updates)<>1))
+ OR jsonb_array_length(p_add)<>0 OR jsonb_array_length(p_receipts)>1
+ OR (k<>'verified-event' AND jsonb_array_length(p_receipts)<>0)
  THEN RAISE EXCEPTION 'Unsupported financial transaction' USING ERRCODE='23514'; END IF;
  UPDATE root_private.repository_state SET revision=revision+1,clock=p_at WHERE singleton AND revision=p_expected AND clock<=p_at;
  IF NOT FOUND THEN RETURN false; END IF;
@@ -163,10 +164,39 @@ BEGIN
    PERFORM root_private.persist_receipt(receipt,p_at);
   ELSE
    SELECT case_id INTO STRICT bid FROM root_private.payment_receipts WHERE event_id=cmd->>'eventId';
-   IF jsonb_array_length(p_updates)<>0 THEN RAISE EXCEPTION 'Replay cannot change booking' USING ERRCODE='23514'; END IF;
+   IF jsonb_array_length(p_updates)<>0 OR jsonb_array_length(p_expire)<>0 THEN RAISE EXCEPTION 'Replay cannot change booking' USING ERRCODE='23514'; END IF;
   END IF;
  ELSE bid:=cmd->>'bookingId';
  END IF;
+ -- A financial transition may also expire unrelated overdue holds via the qualified engine.
+ -- Validate every collateral delta, then release its allocation and intent in this same CAS.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_updates) u GROUP BY u->>'id' HAVING count(*)>1)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p_expire) e GROUP BY e HAVING count(*)>1)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p_expire) e WHERE NOT EXISTS(
+  SELECT 1 FROM jsonb_array_elements(p_updates) u WHERE u->>'id'=e AND u->>'status'='expired'))
+ THEN RAISE EXCEPTION 'Invalid financial expiry set' USING ERRCODE='23514'; END IF;
+ FOR collateral IN SELECT value FROM jsonb_array_elements(p_updates) WHERE value->>'id' IS DISTINCT FROM bid::text LOOP
+  collateral_id:=collateral->>'id';
+  SELECT status INTO STRICT collateral_status FROM root_private.reservations WHERE case_id=collateral_id FOR UPDATE;
+  IF collateral_status<>'awaiting_deposit' OR collateral->>'status' IS DISTINCT FROM 'expired'
+   OR NOT (p_expire ? collateral_id::text)
+   OR NOT EXISTS(SELECT 1 FROM root_private.checkout_attempts WHERE case_id=collateral_id AND state='active' AND expires_at<=p_at)
+   OR NOT EXISTS(SELECT 1 FROM root_private.reservations WHERE case_id=collateral_id
+    AND artist_id=collateral->>'artistId' AND customer_id=collateral->>'customerId'
+    AND deposit_due=(collateral->'depositDue'->>'minor')::bigint AND credited_deposit=(collateral->'creditedDeposit'->>'minor')::bigint
+    AND final_price=(collateral->'finalPrice'->>'minor')::bigint)
+   OR collateral->'intent'->>'state' IS DISTINCT FROM 'expired'
+   OR (collateral->>'updatedAt')::timestamptz IS DISTINCT FROM p_at
+  THEN RAISE EXCEPTION 'Invalid collateral expiry' USING ERRCODE='23514'; END IF;
+  DELETE FROM root_private.resource_allocations WHERE case_id=collateral_id;
+  UPDATE root_private.checkout_attempts SET state='expired' WHERE case_id=collateral_id AND state='active';
+  UPDATE root_private.reservations SET status='expired',updated_at=p_at,revision=revision+1 WHERE case_id=collateral_id;
+  PERFORM root_private.sync_intent(collateral);
+ END LOOP;
+ SELECT coalesce(jsonb_agg(value),'[]'::jsonb) INTO target_updates FROM jsonb_array_elements(p_updates) WHERE value->>'id'=bid::text;
+ SELECT coalesce(jsonb_agg(value),'[]'::jsonb) INTO target_expire FROM jsonb_array_elements(p_expire) WHERE value #>> '{}' = bid::text;
+ p_updates:=target_updates;p_expire:=target_expire;
+ IF k<>'verified-event' AND jsonb_array_length(p_updates)<>1 THEN RAISE EXCEPTION 'Missing target delta' USING ERRCODE='23514'; END IF;
  SELECT * INTO STRICT prev FROM root_private.reservations WHERE case_id=bid FOR UPDATE;
  SELECT * INTO prior_intent FROM root_private.payment_intents WHERE case_id=bid FOR UPDATE;
  IF jsonb_array_length(p_updates)=1 THEN
