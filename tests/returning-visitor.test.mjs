@@ -371,3 +371,56 @@ test("MV-06 deactivated artist blocks reminder delivery but preserves confirmed 
  assert.deepEqual(h.notificationView("customer-a",session.start),[]); // expired fictional login cannot read history
  assert.equal(revalidateScheduledNotices(queue,[booking],session.start)[0].suppression,"appointment-started");
 });
+
+import {communicationEligibility,consentDefault} from "../apps/web/src/domain/secret-petals.ts";
+test("MV-08 consent defaults deny marketing and SMS independently of required transactional notices",()=>{
+ assert.equal(communicationEligibility(consentDefault,"transactional-required","email"),"synthetic-transactional-only");
+ assert.equal(communicationEligibility(consentDefault,"marketing","email"),"marketing-consent-required");
+ assert.equal(communicationEligibility(consentDefault,"transactional-required","sms"),"sms-consent-required");
+ assert.equal(communicationEligibility({marketingEmail:true,sms:false},"marketing","email"),"marketing-policy-pending");
+ assert.equal(communicationEligibility({marketingEmail:false,sms:true},"marketing","sms"),"sms-policy-pending");
+ assert.equal(communicationEligibility({marketingEmail:false,sms:true},"marketing","email"),"marketing-consent-required");
+ assert.equal(communicationEligibility(consentDefault,"unknown","email"),"denied");
+});
+test("MV-08 consent is customer-owned, explicit, reversible and does not enroll bookings",()=>{
+ const {h}=fixture();
+ assert.deepEqual(h.communicationConsent("customer-a",now).choices,consentDefault);
+ for(const ref of ["management","resident","guest-checkout","anonymous"])assert.equal(h.setCommunicationConsent(ref,own(h).revision,{marketingEmail:true,sms:true},now).ok,false);
+ assert.equal(h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:true},now).ok,false);
+ const rev=own(h).revision;
+ ok(h.setCommunicationConsent("customer-a",rev,{marketingEmail:true,sms:false},now));
+ assert.equal(h.setCommunicationConsent("customer-a",rev,{marketingEmail:false,sms:false},now).ok,false);
+ assert.equal(h.communicationConsent("customer-a",now).marketingEmail,"marketing-policy-pending");
+ assert.deepEqual(h.communicationConsent("customer-b",now).choices,consentDefault);
+ ok(h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:false,sms:false},now));
+ const c=handoff(h);assert.ok(c);
+ assert.deepEqual(h.communicationConsent("customer-a",now).choices,consentDefault);
+ assert.ok(h.notificationView("customer-a",now).some(n=>n.kind==="request-acknowledgment"));
+});
+test("MV-09 fictional mailbox recovery audit requires verified session and omits link and address metadata",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(h),now);ok(r);const id=r.appointment.id;
+ const ack=h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);
+ assert.deepEqual(ack,h.requestGuestRecovery({bookingId:"missing",email:sampleGuest.email},now));
+ assert.deepEqual(ack,h.requestGuestRecovery({bookingId:id,email:"wrong@example.invalid"},now));
+ assert.equal(h.recoveryAudit("guest-checkout",id,now),null);
+ assert.equal(h.recoveryAudit("customer-a",id,now),null);
+ ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ const audit=h.recoveryAudit("guest-checkout",id,now);
+ assert.equal(audit.length,1);assert.equal(audit[0].lifecycle,"consumed");assert.equal(audit[0].delivery,"simulated-delivered");
+ assert.ok(!JSON.stringify(audit).includes("fixture-link")&&!JSON.stringify(audit).includes(sampleGuest.email));
+ assert.equal(h.redeemGuestMailbox("guest-checkout",id,now).ok,false);
+ assert.equal(h.guestAction("guest-checkout",id,"balance",now),"step-up-required");
+ assert.equal(h.recoveryAudit("guest-checkout",id,plus(1440)),null);
+});
+test("MV-07 exact recovery expiry rejects simulated mailbox delivery; replacement remains possible",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(h),now);ok(r);const id=r.appointment.id;
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);
+ assert.equal(h.redeemGuestMailbox("guest-checkout",id,plus(30)).ok,false);
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},plus(30));
+ ok(h.redeemGuestMailbox("guest-checkout",id,plus(30)));
+ const audit=h.recoveryAudit("guest-checkout",id,plus(30));
+ assert.equal(audit.length,2);
+ assert.equal(audit[1].delivery,"simulated-delivered");assert.equal(audit[1].lifecycle,"consumed");
+});

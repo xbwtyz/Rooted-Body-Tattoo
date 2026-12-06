@@ -33,3 +33,7 @@ Last qualified exact head ca276bdc7d740df21502474f034042bdac42edd0, Seed Checks 
 
 ## D-061 — The Timely Blossom
 Last qualified exact head 8a2a2737c3910ef28301c6916753de4ffbe1dd3b, Seed Checks 47713792947 all 22 passed. D-060 qualified. Owner approved MV-04–06. See ../timely-blossom.md. Eight added deterministic routine cases. Synthetic 48h reminder, optional preparation/aftercare planning, lifecycle suppression; short-notice catch-up, actual content/timing/completion, durable delivery and provider remain gated. Preview unchanged; candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.
+
+
+## D-062 — The Secret Petals
+Last qualified exact head 6321bbc5cc3d5fccb08625b81b0bc0d248e2ec5d, Seed Checks 47715296025 all 22 passed. D-061 qualified. Owner approved MV-07–09. See ../secret-petals.md. Eight added deterministic routine cases. Existing guest link/session limits retained; simulated delivery, independent customer consent and scoped audit only. Actual token generation, consent/transport, provider and durable persistence remain gated. Preview unchanged; candidate CI pending, do not poll. No hosted changes, credentials, actual emails/SMS, charges, Root Audit, deployment, merge or production.

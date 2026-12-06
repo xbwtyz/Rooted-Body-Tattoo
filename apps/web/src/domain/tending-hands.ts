@@ -18,6 +18,8 @@ import {customerAppointmentProjection,appointmentIntent} from "./guest-access.ts
 import type {ChangePolicy} from "./guest-access.ts";
 import {PrivatePassage} from "./private-passage.ts";
 import type {GuestProof} from "./private-passage.ts";
+import {recoveryDeliveryDraft,recoveryDeliveryEligibility,simulateRecoveryDelivery,recoveryAuditProjection,consentDefault,isCommunicationConsent,communicationEligibility} from "./secret-petals.ts";
+import type {RecoveryDelivery,CommunicationConsent} from "./secret-petals.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,TimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
@@ -33,7 +35,7 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=(reason:string)=>({ok:false as const,reason});
 type Success=Readonly<{ok:true;revision:number}>;
 type VisitorFixture=Readonly<{verifyGuest:(reference:unknown,now:string)=>string|null;claimReference:string;accountId:string;changePolicies:readonly ChangePolicy[]}>;
-type GuestWorkspace={passage:PrivatePassage;proofs:Map<string,GuestProof>;sessionReference:string|null};
+type GuestWorkspace={passage:PrivatePassage;proofs:Map<string,GuestProof>;sessionReference:string|null;delivery:readonly RecoveryDelivery[]};
 const recoveryAck=()=>({accepted:true as const,message:"If access is available, recovery instructions will be sent."});
 type Result=Success|Readonly<{ok:false;reason:string}>;
 const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0;
@@ -67,6 +69,7 @@ export class TendingHands {
  private outbox:Outbox=[];
  private templates:TemplateSettings=notificationDefaults;
  private optionalMessages:OptionalSettings=optionalDefaults;
+ private communicationConsents=new Map<string,CommunicationConsent>();
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
@@ -146,6 +149,23 @@ export class TendingHands {
   const authorized=this.customer(reference,r.customerId,now)||this.live(reference,r.artistId,now);
   if(!authorized||!same(stamp,this.stamp()))return null;
   return copy(optionalMessagePlan(reservationBooking(r),this.optionalMessages));
+ }
+ // Account owner only; no staff or artist opt-in on another person's behalf.
+ // Explicit synthetic preferences are not production consent evidence.
+ setCommunicationConsent(reference:unknown,expected:unknown,choice:unknown,now:string):Result{
+  const err=this.check(expected,now);if(err)return fail(err);
+  let input:unknown;try{input=copy(choice);}catch{return fail("INVALID_CONSENT");}
+  if(!isCommunicationConsent(input))return fail("INVALID_CONSENT");
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(p?.kind!=="customer"||!this.customer(reference,p.customerId,now)||!same(stamp,this.stamp()))return fail("DENIED");
+  this.communicationConsents.set(p.customerId,input);return this.finish(now);
+ }
+ communicationConsent(reference:unknown,now:string){
+  const stamp=this.stamp(),p=this.actor(reference,now);
+  if(p?.kind!=="customer"||!this.customer(reference,p.customerId,now)||!same(stamp,this.stamp()))return null;
+  const choices=this.communicationConsents.get(p.customerId)??consentDefault;
+  return copy({choices,requiredEmail:communicationEligibility(choices,"transactional-required","email"),
+   marketingEmail:communicationEligibility(choices,"marketing","email"),sms:communicationEligibility(choices,"transactional-required","sms")});
  }
  private finish(now:string){
   if(this.outbox.some(x=>x.notice.kind==="appointment-reminder"&&x.state!=="simulated-delivered"&&x.state!=="suppressed"))
@@ -363,7 +383,7 @@ export class TendingHands {
   const passage=new PrivatePassage({now,access:{customers:[c],accounts,grants:[],policy:{maximumGrantMinutes:1440}},bookings:[reservationBooking(r)],
    entitlements:[{bookingId:r.id,scopes:["view","checkout","retry","accept-price","cancel","reschedule","balance"]}],policy:{sessionMinutes:1440,recoveryCooldownMinutes:5}},
    {verify(ref){return proofs.get(ref)??null;}},this.directory);
-  const w={passage,proofs,sessionReference:null};this.guestWorkspaces.set(r.id,w);return w;
+  const w:GuestWorkspace={passage,proofs,sessionReference:null,delivery:[]};this.guestWorkspaces.set(r.id,w);return w;
  }
  // Uniform acknowledgement: no public existence, destination or link IDs.
  requestGuestRecovery(input:unknown,now:string){
@@ -372,21 +392,30 @@ export class TendingHands {
   if(now<state.now)return recoveryAck();
   const r=this.ledger.snapshot().reservations.find(r=>r.id===input.bookingId);
   const c=r?state.customers.find(c=>c.id===r.customerId):undefined;
-  if(!r||!c||input.email!==c.email)return recoveryAck();
+  if(!r||!c||input.email!==c.email||c.accountId!==null&&!state.accounts.some(a=>a.id===c.accountId&&a.status==="active"&&a.binding.kind==="customer"&&a.binding.customerId===c.id))return recoveryAck();
   const w=this.guestWorkspace(r,now);if(!w)return recoveryAck();
   const n=w.passage.snapshot().revision;
-  return w.passage.requestRecovery(n,now,input,"fixture-link-"+(n+1));
+  const response=w.passage.requestRecovery(n,now,input,"fixture-link-"+(n+1));
+  w.delivery=recoveryDeliveryDraft(w.passage.snapshot(),w.delivery);
+  return response;
  }
  // This is a verified fictional mailbox simulation, not a public bearer-link API.
  redeemGuestMailbox(reference:unknown,id:unknown,now:string){
   const c=this.guestCustomer(reference,now),r=this.ledger.snapshot().reservations.find(r=>r.id===id),w=r?this.guestWorkspaces.get(r.id):undefined;
   if(!c||!r||r.customerId!==c.id||!w)return fail("DENIED");
   const state=w.passage.snapshot(),link=state.links.filter(l=>l.customerId===c.id&&l.usedAt===null&&l.revokedAt===null&&now<l.expiresAt).at(-1);
-  if(!link)return fail("DENIED");
+  if(!link||recoveryDeliveryEligibility(state,link.id,this.directory.snapshot(),[reservationBooking(r)],now)!=="eligible")return fail("DENIED");
+  // The verified fictional mailbox witness simulates delivery, not possession
+  // of a generated credential. No expired/failed delivery is silently retried.
+  const delivery=w.delivery.find(x=>x.linkId===link.id);
+  if(!delivery||delivery.state==="failed")return fail("DENIED");
+  const outcome=simulateRecoveryDelivery(state,w.delivery,link.id,delivery.attempt,now,this.directory.snapshot(),[reservationBooking(r)],"deliver");
+  if(!outcome.ok)return fail("DENIED");
   const ref="verified-fixture-link-"+(state.revision+1),sessionId="fixture-session-"+(state.revision+1);
   w.proofs.set(ref,{kind:"link",recordId:link.id,bookingId:r.id,customerId:c.id,linkId:link.id,issuedAt:link.issuedAt,expiresAt:link.expiresAt,verified:true});
   const result=w.passage.redeem(state.revision,now,ref,sessionId);w.proofs.delete(ref);
   if(!result.ok)return result;
+  w.delivery=outcome.rows;
   const session=w.passage.snapshot().sessions.find(s=>s.id===sessionId)!;
   const sessionReference="verified-fixture-session-"+result.revision;
   w.proofs.clear();w.proofs.set(sessionReference,{kind:"session",recordId:session.id,bookingId:r.id,customerId:c.id,linkId:session.linkId,issuedAt:session.issuedAt,expiresAt:session.expiresAt,verified:true});
@@ -401,6 +430,16 @@ export class TendingHands {
   const c=this.guestCustomer(reference,now),r=this.ledger.snapshot().reservations.find(r=>r.id===id),w=r?this.guestWorkspaces.get(r.id):undefined;
   if(!c||!r||r.customerId!==c.id||!w?.sessionReference)return "denied";
   return w.passage.authorize(w.sessionReference,id,action,now).kind;
+ }
+ // Recovery history requires an authenticated account owner or a verified
+ // appointment-scoped session. No mailbox existence oracle for anonymous callers.
+ recoveryAudit(reference:unknown,id:unknown,now:string){
+  const stamp=this.stamp(),r=this.ledger.snapshot().reservations.find(r=>r.id===id);
+  if(!r)return null;
+  const authorized=this.customer(reference,r.customerId,now)||this.guestAppointment(reference,id,now);
+  if(!authorized||!same(stamp,this.stamp()))return null;
+  const w=this.guestWorkspaces.get(r.id);
+  return w?recoveryAuditProjection(w.passage.snapshot(),w.delivery,r.id,now):[];
  }
  // VP-01–03: public, read-only synthetic projections from the SAME live stores.
  // No account IDs, private intake, resource details, buffered ranges or hidden prices.

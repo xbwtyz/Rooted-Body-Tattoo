@@ -6,5 +6,8 @@ Each batch requires separate owner approval. Provider-independent synthetic only
 - MV-04: synthetic 48-hour elapsed UTC reminder, due/attempt checks; short-notice catch-up policy gated.
 - MV-05: optional preparation/aftercare settings and plan contracts; exact delivery timing, copy and completion evidence gated.
 - MV-06: authoritative appointment revalidation and obsolete-message suppression; preserve history.
-- MV-07–10 proposed later after evidence: secure guest link delivery boundaries, consent/marketing exclusion, recovery and privacy, accessible preview and integrated qualification. Ratify details before implementation.
+- MV-07: bind synthetic recovery delivery to committed PrivatePassage intents and live recipient/link lifecycle; no actual token.
+- MV-08: customer-owned synthetic marketing email and future SMS consent separation; no marketing/SMS delivery.
+- MV-09: sanitized appointment-scoped recovery audit, current identity checks and revoked/expired delivery suppression.
+- MV-10 proposed: integrated synthetic qualification, accessible notification preview, performance measurements, defect correction and Living Canopy roadmap. Separate approval required.
 RC19–21/28 and F14 apply. Actual sender, delivery, token transport, unsubscribe/consent policy, durable outbox, Resend sandbox and live communication remain distinct approval gates. No SMS or marketing activation.

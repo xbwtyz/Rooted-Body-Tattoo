@@ -195,3 +195,54 @@ test("detached snapshots cannot alter access, audit or delivery state",()=>{
  assert.equal(p.authorize("session-proof-session-a",b.id,"view",now).kind,"allowed");
  assert.equal(p.snapshot().audit.length,2);assert.equal(p.snapshot().deliveries[0].destination,visitor.email);
 });
+
+import {recoveryDeliveryDraft,recoveryDeliveryEligibility,simulateRecoveryDelivery,recoveryAuditProjection} from "../apps/web/src/domain/secret-petals.ts";
+function deliveryIdentity(){
+ return {now,customers:[visitor,customer],accounts:[{id:customer.accountId,status:"active",binding:{kind:"customer",customerId:customer.id}}]};
+}
+test("MV-07 only authoritative committed recovery intents create one synthetic delivery",()=>{
+ const {p}=fixture(),identity=deliveryIdentity();
+ issue(p,"link-a",now,{...request,email:"wrong@example.invalid"});
+ assert.deepEqual(recoveryDeliveryDraft(p.snapshot(),[]),[]);
+ issue(p);const s=p.snapshot(),rows=recoveryDeliveryDraft(s,[]);
+ assert.equal(rows.length,1);assert.deepEqual(recoveryDeliveryDraft(s,rows),rows);
+ assert.equal(recoveryDeliveryEligibility(s,"link-a",identity,[b,sibling],now),"eligible");
+ assert.equal(recoveryDeliveryEligibility(s,"link-a",identity,[sibling],now),"denied");
+ assert.equal(recoveryDeliveryEligibility(s,"link-a",{...identity,customers:[{...visitor,email:"changed@example.invalid"},customer]},[b],now),"denied");
+ assert.equal(recoveryDeliveryEligibility(s,"link-a",identity,[b],t(30)),"expired");
+});
+test("MV-07 recovery delivery attempts are monotonic and do not themselves grant access",()=>{
+ const {p}=fixture();issue(p);const s=p.snapshot(),identity=deliveryIdentity(),rows=recoveryDeliveryDraft(s,[]);
+ const failed=simulateRecoveryDelivery(s,rows,"link-a",1,now,identity,[b],"fail");ok(failed);
+ assert.equal(simulateRecoveryDelivery(s,failed.rows,"link-a",1,now,identity,[b],"fail").changed,false);
+ const retry=simulateRecoveryDelivery(s,failed.rows,"link-a",1,t(1),identity,[b],"retry");ok(retry);
+ assert.equal(simulateRecoveryDelivery(s,retry.rows,"link-a",1,t(1),identity,[b],"deliver").reason,"STALE_ATTEMPT");
+ const delivered=simulateRecoveryDelivery(s,retry.rows,"link-a",2,t(1),identity,[b],"deliver");ok(delivered);
+ assert.equal(simulateRecoveryDelivery(s,delivered.rows,"link-a",2,t(1),identity,[b],"deliver").changed,false);
+ assert.equal(simulateRecoveryDelivery(s,delivered.rows,"link-a",2,t(30),identity,[b],"deliver").ok,false);
+ assert.deepEqual(p.snapshot(),s);assert.equal(p.authorize("link-a",b.id,"view",t(1)).kind,"denied");
+});
+test("MV-09 consumed links, superseded siblings and emergency revocation block delivery",()=>{
+ const {p,proofs}=fixture(),identity=deliveryIdentity();
+ issue(p);issue(p,"link-b",t(5));issue(p,"other-link",t(5),{bookingId:sibling.id,email:visitor.email});
+ redeem(p,proofs,"link-b","session-b",t(5));const s=p.snapshot(),rows=recoveryDeliveryDraft(s,[]);
+ assert.equal(recoveryDeliveryEligibility(s,"link-a",identity,[b,sibling],t(5)),"revoked");
+ assert.equal(recoveryDeliveryEligibility(s,"link-b",identity,[b,sibling],t(5)),"consumed");
+ assert.equal(recoveryDeliveryEligibility(s,"other-link",identity,[b,sibling],t(5)),"eligible");
+ ok(p.revokeBooking(s.revision,t(6),"manager-proof",b.id));
+ assert.equal(simulateRecoveryDelivery(p.snapshot(),rows,"link-b",1,t(6),identity,[b,sibling],"deliver").ok,false);
+ const audit=recoveryAuditProjection(p.snapshot(),rows,b.id,t(6));
+ assert.equal(audit.length,2);assert.ok(audit.every(x=>x.lifecycle==="revoked"));
+ assert.ok(!JSON.stringify(audit).includes("link-a")&&!JSON.stringify(audit).includes("@example.invalid"));
+ assert.equal(recoveryAuditProjection(p.snapshot(),rows,sibling.id,t(6)).length,1);
+});
+test("MV-09 changed current account authority and substituted destination block recovery delivery",()=>{
+ const {p}=fixture(),identity=deliveryIdentity();
+ issue(p,"linked-link",now,{bookingId:linked.id,email:customer.email});
+ const s=p.snapshot(),rows=recoveryDeliveryDraft(s,[]);
+ assert.equal(recoveryDeliveryEligibility(s,"linked-link",identity,[linked],now),"eligible");
+ const inactive={...identity,accounts:identity.accounts.map(a=>({...a,status:"deactivated"}))};
+ assert.equal(simulateRecoveryDelivery(s,rows,"linked-link",1,now,inactive,[linked],"deliver").ok,false);
+ const altered={...s,deliveries:s.deliveries.map(x=>({...x,destination:visitor.email}))};
+ assert.equal(recoveryDeliveryEligibility(altered,"linked-link",identity,[linked],now),"denied");
+});
