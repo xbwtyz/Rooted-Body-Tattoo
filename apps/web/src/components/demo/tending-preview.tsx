@@ -3,15 +3,15 @@ import {useState} from "react";
 import type {TendingHands} from "../../domain/tending-hands.ts";
 import {groveNow} from "../../demo/grove-preview.ts";
 import {Surface} from "../ui/surface";
-type Props={store:TendingHands;reference:string;artistId:string};
+type Props={store:TendingHands;reference:string;artistId:string;onCommit?:()=>void};
 const usd=(minor:number)=>({currency:"USD" as const,minor});
-export function TendingPreview({store,reference,artistId}:Props){
+export function TendingPreview({store,reference,artistId,onCommit}:Props){
  const [tick,setTick]=useState(0),[message,setMessage]=useState("Fictional workspace — no payment or appointment changes.");
  const [price,setPrice]=useState("16000"),[start,setStart]=useState("2030-01-07T22:00:00.000Z"),[end,setEnd]=useState("2030-01-07T23:00:00.000Z"),[duration,setDuration]=useState("60");
  const [pendingOffboard,setPendingOffboard]=useState<string|null>(null);
  const [capacity,setCapacity]=useState("2"),[units,setUnits]=useState("1"),[changePrice,setChangePrice]=useState("17500");
  const artist=store.artistView(reference,artistId,groveNow),customer=store.customerView(reference,groveNow),management=store.managementView(reference,groveNow);
- function apply(r:{ok:boolean;reason?:string}){setMessage(r.ok?"Sample operation saved.": "Operation rejected: "+r.reason);setTick(tick+1);}
+ function apply(r:{ok:boolean;reason?:string}){setMessage(r.ok?"Sample operation saved.": "Operation rejected: "+r.reason);setTick(tick+1);if(r.ok)onCommit?.();}
  if(!artist&&!customer&&!management)return null;
  return <section aria-labelledby="tending-heading">
  <h2 id="tending-heading">The Tending Hands</h2><p data-testid="tending-message" role="note" aria-live="polite">{message}</p>

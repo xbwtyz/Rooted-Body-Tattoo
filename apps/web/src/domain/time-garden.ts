@@ -85,6 +85,12 @@ export class TimeGarden {
   const row=this.rows.get(id),profile=this.grove.trustedRecord(id,now);
   return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?this.snapshot(row,profile):null;
  }
+ // Internal read-only current catalog port; never expose its raw records to visitors.
+ trustedCatalog(id:unknown,now:string):BookingArtistRecord|null{
+  if(!isId(id)||!isInstant(now)||now<this.clock)return null;
+  const row=this.rows.get(id),profile=this.grove.trustedRecord(id,now);
+  return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?copy(this.catalogFor(row,profile)):null;
+ }
  read(reference:unknown,id:unknown,now:string):TimeRecord|null{
   const c=this.resolve(reference,id,now);return c?this.snapshot(c.row,c.profile):null;
  }

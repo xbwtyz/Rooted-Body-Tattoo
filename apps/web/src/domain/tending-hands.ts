@@ -14,6 +14,9 @@ import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,TimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
 import {denseArray} from "./intake.ts";
+import {resolveBookingLink,availabilityForOffering,isBookingCatalog} from "./offerings.ts";
+import type {BookingCatalog,PublicBookingPage} from "./offerings.ts";
+import type {Money as VisitorMoney} from "./contracts.ts";
 type Obj=Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const copy=<T>(v:T):T=>structuredClone(v);
@@ -75,6 +78,65 @@ export class TendingHands {
  private resourceCheck(offeringId:string,range:TimeRange){
   const needs=this.resources.rules.find(r=>r.offeringId===offeringId)?.needs??[];
   return capacityAvailable(this.resources,needs,range,[]);
+ }
+ // VP-01–03: public, read-only synthetic projections from the SAME live stores.
+ // No account IDs, private intake, resource details, buffered ranges or hidden prices.
+ private visitorCatalog(now:unknown):BookingCatalog|null{
+  if(!isInstant(now)||now<this.clock)return null;
+  const authority=this.directory.snapshot();
+  if(now<authority.now||now<this.ledger.snapshot().now)return null;
+  const rows=authority.artists.flatMap(a=>{
+   const r=this.time.trustedCatalog(a.id,now);return r?[r]:[];
+  });
+  return isBookingCatalog(rows)?rows:null;
+ }
+ visitorDirectory(now:unknown):readonly PublicBookingPage[]{
+  const catalog=this.visitorCatalog(now);if(!catalog)return [];
+  return catalog.flatMap(r=>{
+   const p=resolveBookingLink(catalog,r.slug);return p.kind==="artist"?[p.page]:[];
+  }).sort((a,b)=>a.artistName.localeCompare(b.artistName));
+ }
+ visitorLink(slug:unknown,offeringSlug:unknown,now:unknown){
+  const catalog=this.visitorCatalog(now);
+  return catalog?resolveBookingLink(catalog,slug,offeringSlug):{kind:"not-found" as const};
+ }
+ visitorVersion(slug:unknown,now:unknown):string|null{
+  const catalog=this.visitorCatalog(now);
+  if(!catalog)return null;
+  const p=resolveBookingLink(catalog,slug);
+  if(p.kind!=="artist")return null;
+  const r=catalog.find(x=>x.slug===p.page.artistSlug)!;
+  return r.revision+"-workspace-"+this.revision+"-authority-"+this.directory.snapshot().revision+"-ledger-"+this.ledger.snapshot().revision;
+ }
+ visitorAvailability(slug:unknown,offeringSlug:unknown,mode:unknown,durationMinutes:unknown,now:unknown,window:unknown):
+  Readonly<{ok:true;version:string;slots:readonly TimeRange[];price:VisitorMoney|null}>|Readonly<{ok:false;reason:string}>{
+  if(!isInstant(now)||!isTimeRange(window)||typeof offeringSlug!=="string")return fail("INVALID_QUERY");
+  const catalog=this.visitorCatalog(now);
+  if(!catalog)return fail("OFFERING_UNAVAILABLE");
+  const p=resolveBookingLink(catalog,slug,offeringSlug);
+  if(p.kind!=="offering")return fail("OFFERING_UNAVAILABLE");
+  const row=catalog.find(x=>x.slug===p.page.artistSlug)!;
+  const o=row.offerings.find(x=>x.slug===p.offering.slug)!;
+  const t=this.time.trustedRecord(row.artist.id,now);
+  const version=this.visitorVersion(slug,now);
+  if(!t||!version||!same(row,t.catalog))return fail("OFFERING_UNAVAILABLE");
+  // Historical accepted buffered intervals remain authoritative. Ledger occupancy
+  // is included as well; repeated overlapping intervals do not create new uses.
+  const reservations=this.ledger.snapshot().reservations.flatMap(r=>{
+   const interval=reservationOccupancy(r,now);return interval?[interval]:[];
+  });
+  const result=availabilityForOffering(catalog,{artistId:row.artist.id,offeringId:o.id,mode,durationMinutes},now,window,[...occupied(t),...reservations]);
+  if(!result.ok)return fail(result.reason);
+  const slots=result.slots.filter(c=>this.resourceCheck(o.id,c.occupied)).map(c=>copy(c.session));
+  const price=row.artist.publicPricing&&result.selection.price.kind!=="rounding-pending"?copy(result.selection.price.amount):null;
+  return {ok:true,version,slots,price};
+ }
+ visitorCheck(slug:unknown,offeringSlug:unknown,mode:unknown,durationMinutes:unknown,now:unknown,window:unknown,version:unknown,session:unknown){
+  if(!isTimeRange(session)||typeof version!=="string")return fail("STALE_CANDIDATE");
+  const current=this.visitorAvailability(slug,offeringSlug,mode,durationMinutes,now,window);
+  if(!current.ok||current.version!==version||!current.slots.some(s=>same(s,session)))return fail("STALE_CANDIDATE");
+  // This is advisory only. No request, accepted terms, hold or allocation.
+  return {ok:true as const,session:copy(session)};
  }
  artistView(reference:unknown,artistId:unknown,now:string){
   if(!isId(artistId))return null;

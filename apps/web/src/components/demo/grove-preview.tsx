@@ -10,6 +10,7 @@ import {createTimePreview} from "../../demo/time-preview.ts";
 import {TimePreview} from "./time-preview";
 import {createTendingPreview} from "../../demo/tending-preview.ts";
 import {TendingPreview} from "./tending-preview";
+import {VisitorPreview} from "./visitor-preview";
 type Kind="none"|"amount"|"percentage";
 const money=(n:number)=>"$"+(n/100).toFixed(2);
 function describe(r:GroveRecord){
@@ -20,6 +21,7 @@ export function GrovePreview(){
  const [environment,setEnvironment]=useState(()=>{const e=createGroveEnvironment(),time=createTimePreview(e.grove);return {...e,time,tending:createTendingPreview(e.directory,time)};});
  const store=environment.grove,timeStore=environment.time;
  const [,refreshWorkspace]=useState(0);
+ const [showVisitor,setShowVisitor]=useState(false);
  const [scenario,setScenario]=useState<Scenario>("anonymous");
  const [ready,setReady]=useState(false);
  const [record,setRecord]=useState<GroveRecord|null>(null);
@@ -56,7 +58,7 @@ export function GrovePreview(){
  const projected=record?groveProjection(record):null;
  return <>
   <DemoNotice>All accounts and artwork are fictional. This client-only scenario tests our authorization rules; it is not a real login or a protected production route. No real uploads or live changes.</DemoNotice>
-  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGroveEnvironment(),time=createTimePreview(fresh.grove);setEnvironment({...fresh,time,tending:createTendingPreview(fresh.directory,time)});load("anonymous",fresh.grove);}}>Reset Grove</button></Surface></div>
+  <div className="demo-grid"><Surface><h2>Session simulation</h2><label>Fictional session<select disabled={!ready} value={scenario} onChange={e=>load(e.target.value as Scenario)}>{scenarios.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label><button type="button" disabled={!ready} onClick={()=>load("anonymous")}>End sample session</button><button type="button" disabled={!ready} onClick={()=>{const fresh=createGroveEnvironment(),time=createTimePreview(fresh.grove);setEnvironment({...fresh,time,tending:createTendingPreview(fresh.directory,time)});setShowVisitor(false);load("anonymous",fresh.grove);}}>Reset Grove</button></Surface></div>
   <DemoStatus>{message}</DemoStatus>
   {record&&draft&&<>
    <div className="demo-metrics"><Metric label="Artist" value={record.artist.displayName}/><Metric label="Engagement" value={record.artist.engagement}/><Metric label="Saved revision" value={<span data-testid="grove-revision">{record.revision}</span>}/></div>
@@ -70,6 +72,8 @@ export function GrovePreview(){
    </div>
    <TimePreview key={scenario+"-"+record.revision} store={timeStore} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
   </>}
-  <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId}/>
+  <TendingPreview key={scenario+"-"+(record?.revision??0)} store={environment.tending} reference={scenario} artistId={target.artistId} onCommit={()=>refreshWorkspace(n=>n+1)}/>
+  <Surface><h2>Customer journey simulation</h2><button type="button" disabled={!ready} aria-expanded={showVisitor} onClick={()=>setShowVisitor(v=>!v)}>{showVisitor?"Close visitor preview":"Open visitor preview"}</button></Surface>
+  {showVisitor&&<VisitorPreview store={environment.tending}/> }
  </>;
 }

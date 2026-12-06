@@ -297,6 +297,40 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       for(const ms of Object.values(flourishTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
       console.log("FLOURISHING_BROWSER "+JSON.stringify({engine,profile,...flourishTimes}));
+      // VP-01–03: one shared local workspace, not a separately seeded visitor catalog.
+      await page.reload();
+      await page.getByRole("button",{name:"Open visitor preview"}).click();
+      assert.equal(await page.getByTestId("visitor-directory").innerText(),"2 published sample artists");
+      await page.getByLabel("Sample booking link").fill("/book/former-artist-1/fixed-session");
+      await page.getByRole("button",{name:"Resolve sample booking link"}).click();
+      assert.equal(await page.getByLabel("Visitor artist").inputValue(),"sample-artist-1");
+      assert.equal(await page.getByLabel("Visitor service").inputValue(),"fixed-session");
+      assert.equal(await page.getByTestId("visitor-price").innerText(),"Price not publicly displayed");
+      await page.getByRole("button",{name:"Check visitor availability"}).click();
+      await page.getByLabel("Visitor available time").selectOption({index:1});
+      await page.getByRole("button",{name:"Check selected sample time"}).click();
+      assert.match(await page.getByTestId("visitor-message").innerText(),/no reservation created/);
+      await page.getByLabel("Fictional session").selectOption("resident");
+      await page.getByLabel("Display starting price").check();
+      await page.getByRole("button",{name:"Review artist changes"}).click();
+      await page.getByRole("button",{name:"Commit reviewed changes"}).click();
+      assert.equal(await page.getByTestId("visitor-price").innerText(),"$150.00 fixed price");
+      assert.ok(await page.getByTestId("visitor-stale").isVisible());
+      await page.getByRole("button",{name:"Check selected sample time"}).click();
+      assert.match(await page.getByTestId("visitor-message").innerText(),/Availability changed/);
+      await page.getByLabel("Visitor service").selectOption("custom-session");
+      await page.getByLabel("Visitor duration (minutes)").fill("90");
+      await page.getByRole("button",{name:"Check visitor availability"}).click();
+      assert.equal(await page.getByTestId("visitor-estimate").innerText(),"Selected duration: $150.00 estimated");
+      await page.getByLabel("Publish artist profile").uncheck();
+      await page.getByRole("button",{name:"Review artist changes"}).click();
+      await page.getByRole("button",{name:"Commit reviewed changes"}).click();
+      assert.equal(await page.getByTestId("visitor-directory").innerText(),"1 published sample artists");
+      assert.equal(await page.getByTestId("visitor-price").count(),0);
+      assert.equal(await page.getByLabel("Visitor available time").count(),0);
+      assert.equal(await page.getByTestId("visitor-message").getAttribute("aria-live"),"polite");
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-welcoming-gate.png",fullPage:true});
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
       await page.getByRole("button",{name:"Add sample invitation"}).click();
@@ -349,7 +383,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
