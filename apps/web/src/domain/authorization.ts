@@ -1,3 +1,4 @@
+import {isOfferingDefinition,isBookingArtistRecord} from "./offerings.ts";
 import {isCalendarConfig} from "./calendar.ts";
 import { isId, isInstant, isArtist, isPortfolioItem, isAvailabilityBlock, isBooking, isCustomer, publicArtist, publicPortfolio } from "./contracts.ts";
 
@@ -13,7 +14,7 @@ export type Decision = "allow-intent" | "deny" | "policy-pending";
 export type Action =
   | "artist.public.read" | "portfolio.public.read" | "artist.profile.edit" | "artist.pricing.edit"
   | "artist.deposit.edit" | "portfolio.edit" | "availability.edit" | "availability.schedule.edit" | "artist.booking-mode.edit"
-  | "artist.invite" | "artist.deactivate" | "booking.request.review" | "booking.read"
+  | "offering.edit" | "artist.booking-link.edit" | "artist.invite" | "artist.deactivate" | "booking.request.review" | "booking.read"
   | "booking.change.request" | "booking.deposit.waive" | "booking.refund.request"
   | "customer.profile.read" | "customer.history.read" | "studio.dashboard.read"
   | "studio.finance.read" | "studio.content.edit" | "reference.read" | "resource.configure"
@@ -64,6 +65,10 @@ export function decide(principal: unknown, action: unknown, target: unknown, now
     case "portfolio.edit":
       return t.kind === "portfolio" && isPortfolioItem(t.item) && isArtist(t.artist) &&
         t.item.artistId === t.artist.id && artistOwns(p, t.artist) ? "allow-intent" : "deny";
+    case "offering.edit":
+      return t.kind==="offering"&&isOfferingDefinition(t.offering)&&isArtist(t.artist)&&t.offering.artistId===t.artist.id&&artistOwns(p,t.artist)?"allow-intent":"deny";
+    case "artist.booking-link.edit":
+      return t.kind==="booking-artist"&&isBookingArtistRecord(t.record)&&artistOwns(p,t.record.artist)?"allow-intent":"deny";
     case "availability.schedule.edit":
       return t.kind === "schedule" && isCalendarConfig(t.schedule) && isArtist(t.artist) && t.schedule.artistId === t.artist.id && artistOwns(p,t.artist) ? "allow-intent" : "deny";
     case "availability.edit":

@@ -42,3 +42,8 @@ See [owner responses](../operations/seed-of-time.md). S01/S03–S20/S22/S24–S2
 ## Calendar Roots authorization (D-023)
 
 Owner approved CR-01–CR-10 as a bounded pure-engine batch. See [Calendar Roots](../development/calendar-roots.md). No booking activation, integrations, provisioning, production, merge or deployment. Exact-head qualification required; subsequent operations remain separately gated.
+
+
+## Offering Grove authorization (D-024)
+
+Owner approved OG-01–OG-10 as a bounded provider-independent offering and link-resolution batch with Calendar Roots integration. See [Offering Grove](../development/offering-grove.md). No actual booking routes/activation, real pricing, providers, provisioning, production, merge or deployment. Remaining URL lifecycle, price/rounding, policies and operations 04–10 separately gated.

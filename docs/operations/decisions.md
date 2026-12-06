@@ -27,7 +27,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 | D-021 | Seed of Time ballot S01–S25: 22 accepted, S02/S21 clarification pending, S23 modified to artist-optional online cancellation/rescheduling | Owner responses recorded 2026-12-05; documentation only; outstanding details and implementation separately gated |
 | D-022 | Final Seed of Time ratification: S02 artist choice, S21 Yes, S23A Yes, S23B artist-configurable change processing | Owner approved 2026-12-05; all ballot clarifications closed; implementation and policy values separately gated |
 | D-023 | Calendar Roots CR-01–CR-10: pure scheduling contracts, synthetic availability/conflict/timezone fixtures and deterministic tests | Approved; no booking activation, integrations, provisioning, production, merge or deployment |
+| D-024 | Offering Grove OG-01–OG-10: pure artist offerings, pricing projection, shareable link resolution and Calendar Roots integration | Approved; synthetic fixtures only; no booking activation, integrations, provisioning, production, merge or deployment |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-023 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-024 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.
