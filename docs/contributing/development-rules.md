@@ -30,3 +30,5 @@ Seed Checks now includes application build, types, design and HTTP checks. The E
 Use adaptive formatting: status, outcome, before/after, check counts and timing when observed, exact-head links and next decision. No fabricated metrics or green status. Prefer diagrams/charts for meaningful performance or funnel evidence. Keep botanical names internal and ordinary customer-facing wording clear.
 
 Green = verified pass for scoped gate; red = confirmed failure; pending = unresolved. If the owner says green/red/fire, inspect the exact run before promotion or diagnosis.
+
+For PR qualification the tested checkout is GitHub's synthetic merge candidate; explicitly verify its first and second parents match the event base and head. For main push verify the checkout SHA. Never claim the PR has actually merged. Require screenshot inventory in browser witnesses. See docs/development/first-sprout.md.

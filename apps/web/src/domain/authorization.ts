@@ -37,7 +37,7 @@ function guestOwns(p: Obj, bookingId: string, now: unknown): boolean {
 function knownPrincipal(p: Obj): boolean {
   if (p.kind === "anonymous") return true;
   if (p.kind === "guest-booking") return isId(p.bookingId) && isInstant(p.expiresAt) && typeof p.revoked === "boolean";
-  if (!isId(p.accountId) || !["active", "invited", "deactivated"].includes(String(p.status))) return false;
+  if (!isId(p.accountId) || (p.status !== "active" && p.status !== "invited" && p.status !== "deactivated")) return false;
   if (p.kind === "management") return true;
   if (p.kind === "artist") return isId(p.artistId);
   if (p.kind === "customer") return isId(p.customerId);

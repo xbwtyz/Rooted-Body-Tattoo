@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, firefox } from "playwright";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const engine = process.argv[2];
@@ -28,9 +28,9 @@ try {
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
-    const errors = [], external = [];
+    const errors = [], external = [], writes = [];
     page.on("pageerror", e => errors.push(e.message));
-    page.on("request", r => { if (!r.url().startsWith(origin + "/") && !r.url().startsWith("data:")) external.push(r.url()); });
+    page.on("request", r => { if (!r.url().startsWith(origin + "/") && !r.url().startsWith("data:")) external.push(r.url()); if(!["GET","HEAD","OPTIONS"].includes(r.method())) writes.push(r.method()+" "+new URL(r.url()).pathname); });
     try {
       for (const [route, heading] of routes) {
         const response = await page.goto(origin + route);
@@ -62,6 +62,14 @@ try {
       assert.equal(await page.getByTestId("public-price").innerText(),"Starting at $125.00");
       await page.getByLabel("Publish sample artwork").check();
       assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork published in demo");
+      await page.getByLabel("Publish sample profile").uncheck();
+      await page.getByRole("button",{name:"Save sample profile"}).click();
+      assert.equal(await page.getByTestId("public-name").innerText(),"Profile not published");
+      assert.equal(await page.getByTestId("public-price").count(),0);
+      assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork hidden because profile is not public");
+      await page.getByLabel("Publish sample profile").check();
+      await page.getByRole("button",{name:"Save sample profile"}).click();
+      assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork published in demo");
       await page.getByRole("button",{name:"Block sample time",exact:true}).click();
       assert.equal(await page.getByTestId("availability-status").innerText(),"Unavailable");
       await page.getByLabel("Booking mode").selectOption("approval");
@@ -74,18 +82,31 @@ try {
       await page.getByRole("button",{name:"Save sample deposit"}).click();
       assert.equal(await page.getByTestId("deposit-status").innerText(),"17.5%");
       if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-artist.png",fullPage:true});
-      await page.reload();
       await page.getByRole("button",{name:"Reset artist preview"}).click();
       assert.equal(await page.getByTestId("public-name").innerText(),"Sample Artist A");
       assert.equal(await page.getByTestId("availability-status").innerText(),"Available");
+      await page.getByRole("button",{name:"Block sample time",exact:true}).click();
+      await page.reload();
+      // Observe fresh state BEFORE invoking any reset action.
+      assert.equal(await page.getByTestId("availability-status").innerText(),"Available");
+      assert.equal(await page.getByTestId("public-price").innerText(),"Price hidden");
+      assert.equal(await page.getByTestId("deposit-status").innerText(),"$50.00");
+      assert.equal(await page.getByTestId("portfolio-status").innerText(),"Artwork is a draft");
       await page.goto(origin+"/preview/management");
+      await page.getByLabel("Account filter").selectOption("active");
       await page.getByRole("button",{name:"Add sample invitation"}).click();
+      assert.equal(await page.getByLabel("Account filter").inputValue(),"all");
+      assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
       assert.equal(await page.getByTestId("status-demo-invitation").innerText(),"invited");
       await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
-      await page.getByRole("button",{name:"Cancel",exact:true}).click();
+      await page.getByRole("button",{name:"Cancel",exact:true}).focus();
+      await page.keyboard.press("Enter");
+      assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
       await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
-      await page.getByRole("button",{name:"Confirm sample deactivation"}).click();
+      await page.getByRole("button",{name:"Confirm sample deactivation"}).focus();
+      await page.keyboard.press("Enter");
+      assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"deactivated");
       await page.getByLabel("Account filter").selectOption("deactivated");
       assert.equal(await page.getByTestId("status-demo-artist-b").count(),0);
@@ -94,6 +115,11 @@ try {
       await page.getByRole("button",{name:"Reset management preview"}).click();
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
       assert.equal(await page.getByTestId("status-demo-invitation").count(),0);
+      await page.getByRole("button",{name:"Add sample invitation"}).click();
+      await page.reload();
+      assert.equal(await page.getByTestId("status-demo-invitation").count(),0);
+      assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
+      assert.deepEqual(await page.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),{local:0,session:0});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
@@ -110,12 +136,15 @@ try {
       assert.ok(await page.getByRole("link", { name: "Return home" }).isVisible());
       assert.deepEqual(errors, [], "uncaught browser errors");
       assert.deepEqual(external, [], "unexpected external network requests");
+      assert.deepEqual(writes, [], "prototype must not send mutation requests");
       console.log(engine + " " + profile + ": eight routes, artist and management interactions, navigation, keyboard skip, layout, no live booking forms, 404, no external requests passed");
     } catch (error) {
       await page.screenshot({ path: dir + "/" + profile + "-failure.png", fullPage: true }).catch(() => {});
       throw error;
     } finally { await context.close(); }
   }
+  const evidence=await readdir(dir);
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

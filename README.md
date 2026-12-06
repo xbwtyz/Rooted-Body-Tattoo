@@ -11,7 +11,7 @@ Independent public website, artist portal, booking system, and staff console for
 - [Agent charter](AGENTS.md) — owner approval, engineering and reporting rules.
 - [Development policy](docs/contributing/development-rules.md) — daily workflow and qualification.
 - [Cultivation roadmap](docs/planning/roadmap.md) — seven growth cycles.
-- [Architecture proposal](docs/planning/architecture.md) — pending framework and service decisions.
+- [Architecture proposal](docs/planning/architecture.md) — ratified framework; provider setup separately gated.
 - [Current checkpoint](docs/development/checkpoints/current.md) — handoff for Chat and Work.
 - [Brand direction](docs/brand/direction.md) — internal and public identity.
 
@@ -23,7 +23,7 @@ Ratified stack: Next.js/TypeScript, Supabase, Vercel, Stripe and Resend. Only Ne
 
 ## Foundation checks
 
-Use Node.js 22. `npm test` runs structural and design-token checks without installing dependencies. Use `npm ci`, `npm run dev`, `npm run build`, `npm run typecheck` and `npm run smoke`. The dependency lockfile is committed; CI requires it and uses npm ci. Exact-head qualification is pending. The internal preview is not a launch-ready website.
+Use Node.js 22. `npm test` runs structural, design, domain, authorization and synthetic prototype checks without installing dependencies. Use `npm ci`, `npm run dev`, `npm run build`, `npm run typecheck` and `npm run smoke`. The dependency lockfile is committed; CI requires it and uses npm ci. See the current checkpoint and exact GitHub run for qualification. The internal preview is not a launch-ready website.
 
 The current public website stays live until explicit, separately approved cutover. This public repository must never contain private customer or artist records, booking exports, consent forms, secret keys, private business terms or payment details.
 
@@ -31,7 +31,7 @@ All rights reserved unless a separate license is approved.
 
 ## Emerging Garden qualification
 
-Seed Checks builds and exercises the six preview routes; Garden Guard checks dependency advisories and tracked-file credential heuristics; Canopy Witness runs locked Playwright Chromium and Firefox at desktop and two narrow viewports. Qualification requires all jobs on the exact candidate. Browser screenshots contain preview-only content. No booking, account, payment or external service is connected. See [batch scope](docs/development/emerging-garden.md).
+Seed Checks builds and exercises the eight preview routes; Garden Guard checks dependency advisories and tracked-file credential heuristics; Canopy Witness runs locked Playwright Chromium and Firefox at desktop and two narrow viewports. Qualification requires all jobs on the exact candidate. Browser screenshots contain preview-only content. No booking, account, payment or external service is connected. See [batch scope](docs/development/emerging-garden.md).
 
 ## Underground Network
 
@@ -40,3 +40,7 @@ Provider-independent TypeScript domain contracts and authorization-intent rules 
 ## Twin Canopies
 
 Local synthetic previews: `/preview/artist` and `/preview/management`. These are intentionally unauthenticated demo pages, not actual portals. No persistence, real users, payments or provider access. See [prototype scope](docs/development/twin-canopies.md).
+
+## First Sprout
+
+[Integrated audit](docs/development/first-sprout.md) · [Manual QA](docs/development/manual-qa.md) · [Proposed next cultivation](docs/planning/cultivation-ii.md). No production release.

@@ -1,15 +1,13 @@
 # Current cultivation checkpoint
 
-Cycle: Cultivation I — Root System Foundation
+Cycle: Cultivation I — Root System Foundation, operation 10 (The First Sprout)
 Version: 0.1.0-dev
 Branch: feature/studio-foundation
 PR: #1 (draft)
 Base: main
 
-Seven operations qualified at 1a46fbcb27c82553ed0bdc315f1ee85652e473c4, run 47596556350: 40/40 Node tests, 36 browser page witnesses, all five jobs passed, 94 seconds run start to update.
+Nine prior operations qualified on a308e2ce22b902531830f21927b6fa3b0669dc42, run 47597596907: 47/47 Node tests, 48 route witnesses, five jobs passed, 99s. Chromium and Firefox artifacts available; no image inspection claimed.
 
-D-014 owner-approved Artist Sanctuary and Studio Heart as interactive synthetic prototypes, reusable UI and browser qualification. Implemented /preview/artist and /preview/management with local in-memory sample records, explicit demo notices, shared components, contract-gated example edits, profile/portfolio/availability/booking/deposit settings, management invite/deactivate demonstration, account filter and illustrative aggregates. No server writes, forms submitted to server, persisted data, live authentication, financial actions, real client records, external provisioning, merge or deployment.
+D-015 approved integrated audit, targeted corrections, regression expansion, manual QA guide, and proposed next roadmap only. See first-sprout.md and manual-qa.md in docs/development; docs/planning/cultivation-ii.md for proposed Living Gallery. Fixed malformed principal/command handling, profile/portfolio visibility mismatch, invitation visibility and focus restoration. Strengthened independent reset/reload, no mutation requests, screenshot evidence and CI checkout parent verification. Added four Node regressions (51 planned total). No dependency changes, provider provisioning, live data, merge or deployment.
 
-Scope: unresolved business policies remain pending; no schedule override, no actual booking transition or action against existing appointments. No final logo or public content. Tests cover immutable sample changes and role isolation; browser witnesses expanded to 8 routes at 3 sizes in both engines plus interaction flows; screenshots are fictional. New qualification pending, no local build or browser pass claimed. No dependencies changed.
-
-Next: verify exact-head CI and then propose First Sprout integrated foundation review. No approval for provider provisioning or real authentication.
+New exact-head qualification pending. Verify current run, jobs, test counts and artifacts before crediting operation 10. Once green, review manual QA/remaining limitations and request separate approval for next cultivation. Do not treat foundation qualification as release readiness. Preserve R01–R11 as applicable, artist autonomy and no live service changes. No additional authorization.

@@ -30,3 +30,7 @@ Explicit exclusions: general-purpose website builder, style-based gallery filter
 10. Implement first public site shell and obtain browser evidence.
 
 These are proposed steps, not blanket authority to implement external changes.
+
+## Cultivation II detailed proposal
+
+See [The Living Gallery](cultivation-ii.md) for ten proposed operations, dependency order and approval boundaries. Foundation audit is in docs/development/first-sprout.md. Verify exact-head qualification before advancing. No release authorization.

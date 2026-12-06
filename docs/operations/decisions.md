@@ -18,7 +18,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 | D-012 | Implement First Leaves and Garden Guard as bounded batch including desktop/mobile browser witnesses | Approved 2026-12-05; no external provisioning, merge or deployment |
 | D-013 | Root Network and Walled Garden: provider-independent data/role/authorization contracts, synthetic fixtures and automated tests only | Approved by owner 2026-12-05; no provisioning, live migrations, merge or deployment |
 | D-014 | Artist Sanctuary and Studio Heart: interactive synthetic prototypes, shared UI and browser witnesses | Approved 2026-12-05; no live auth, external provisioning, real customer data, merge or deployment |
+| D-015 | The First Sprout: integrated foundation audit, verified corrections, regression coverage, manual QA and next roadmap | Approved; no external provisioning, merge or deployment |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-014 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-015 governance IDs. D-005–D-008 remain unresolved or unauthorized as applicable.
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

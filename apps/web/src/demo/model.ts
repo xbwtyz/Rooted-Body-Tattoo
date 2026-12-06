@@ -1,7 +1,7 @@
 // Synthetic, in-memory preview only. Never use this module as an auth or persistence adapter.
 import { decide } from "../domain/authorization.ts";
 import type { Principal } from "../domain/authorization.ts";
-import { isArtist, isDepositSetting, isPortfolioItem, isAvailabilityBlock, publicArtist } from "../domain/contracts.ts";
+import { isArtist, isDepositSetting, isPortfolioItem, isAvailabilityBlock, publicArtist, publicPortfolio } from "../domain/contracts.ts";
 import type { Artist, PortfolioItem, AvailabilityBlock, Booking, BookingMode, DepositSetting } from "../domain/contracts.ts";
 
 export const demoNow = "2030-01-01T12:00:00.000Z";
@@ -20,11 +20,13 @@ type ArtistEdit =
   | {kind:"portfolio"; published:boolean}
   | {kind:"availability"; available:boolean};
 export function editArtist(state: ArtistPreview, edit: ArtistEdit, principal: unknown = demoArtist): ArtistPreview {
+  if (!edit || typeof edit !== "object") return state;
   const a=state.artist;
   const target={kind:"artist",artist:a};
   switch(edit.kind) {
     case "profile": {
       if(decide(principal,"artist.profile.edit",target,demoNow)!=="allow-intent") return state;
+      if(typeof edit.name!=="string") return state;
       const artist={...a,displayName:edit.name.trim(),biography:edit.biography,published:edit.published};
       return isArtist(artist) && artist.displayName.length<=100 && artist.biography.length<=1000 ? {...state,artist}:state;
     }
@@ -43,6 +45,7 @@ export function editArtist(state: ArtistPreview, edit: ArtistEdit, principal: un
       return decide(principal,"portfolio.edit",{kind:"portfolio",artist:a,item:state.portfolio},demoNow)==="allow-intent" && isPortfolioItem(portfolio)?{...state,portfolio}:state;
     }
     case "availability": {
+      if(typeof edit.available!=="boolean") return state;
       const block: AvailabilityBlock={...state.block,kind:edit.available?"available":"unavailable"};
       return decide(principal,"availability.edit",{kind:"availability",artist:a,block:state.block},demoNow)==="allow-intent" && isAvailabilityBlock(block)?{...state,block}:state;
     }
@@ -50,6 +53,7 @@ export function editArtist(state: ArtistPreview, edit: ArtistEdit, principal: un
   }
 }
 export function publicPreview(state: ArtistPreview) {return publicArtist(state.artist);}
+export function publicArtworkPreview(state: ArtistPreview) {return publicPortfolio(state.portfolio,state.artist);}
 export function initialStudio(): readonly Artist[] {
   const a=initialArtist().artist;
   return [a,{...a,id:"demo-artist-b",accountId:"demo-account-b",displayName:"Sample Artist B",engagement:"guest"}];
