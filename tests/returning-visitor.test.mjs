@@ -635,3 +635,37 @@ test("VJ-06 guided fixture still requires explicit approval before checkout",()=
  ok(h.simulateDeposit(journeyCustomer,own(h).revision,r.appointment.id,now));assert.equal(own(h).appointments.find(x=>x.id===r.appointment.id).status,"confirmed");
  assert.equal(h.paymentView("customer-b",r.appointment.id,now),null);
 });
+
+import {createReturningPreview,returningAvailability,returningCheckout,recoveryMessage} from "../apps/web/src/demo/returning-preview.ts";
+test("RG-01/02/06 seeded account dashboard has real synthetic receipt, scoped history and review intents",()=>{
+ const {store:h,accountBookingId:id}=createReturningPreview(),c=own(h),r=c.appointments.find(a=>a.id===id);
+ assert.equal(r.status,"confirmed");assert.equal(h.paymentView("customer-a",id,now).receipt.amount.minor,5000);
+ assert.equal(h.paymentView("customer-b",id,now),null);assert.equal(h.customerView("anonymous",now),null);
+ assert.equal(h.customerView("customer-b",now).appointments.some(a=>a.id===id),false);
+ ok(h.appointmentChange("customer-a",c.revision,id,"cancel",now));
+ assert.deepEqual(own(h).appointments.find(a=>a.id===id),r);
+ assert.equal(h.ownChanges("customer-a",now).some(a=>a.bookingId===id),true);assert.equal(h.ownChanges("customer-b",now).length,0);
+});
+test("RG-03–05 guest checkout, neutral acknowledgment, scoped redemption and optional linking",()=>{
+ const {store:h,accountBookingId}=createReturningPreview(),f=returningAvailability(h,now);ok(f);const slot=f.slots[0];
+ const booked=returningCheckout(h,"guest-checkout",now,slot.start,f.version);ok(booked);const id=booked.appointment.id;
+ assert.equal(returningCheckout(h,"guest-checkout",now,slot.start,f.version).ok,false);
+ assert.equal(h.customerView("guest-checkout",now),null);assert.equal(h.guestAppointment("guest-checkout",id,now),null);
+ assert.deepEqual(h.requestGuestRecovery({bookingId:id,email:"wrong@example.invalid"},now),h.requestGuestRecovery({bookingId:"missing-sample-booking",email:sampleGuest.email},now));
+ assert.equal(h.redeemGuestMailbox("guest-checkout",id,now).ok,false);
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);
+ assert.equal(h.redeemGuestMailbox("customer-b",id,now).ok,false);ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ assert.equal(h.redeemGuestMailbox("guest-checkout",id,now).ok,false);assert.equal(h.guestAppointment("guest-checkout",accountBookingId,now),null);
+ assert.equal(h.guestAction("guest-checkout",id,"cancel",now),"step-up-required");assert.equal(h.paymentView("guest-checkout",id,now),null);
+ ok(h.linkGuestAccount("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),now));
+ const linked=h.customerView("guest-linked",now);assert.equal(linked.appointments.length,1);assert.equal(linked.appointments[0].id,id);
+ assert.equal(h.customerView("guest-linked",now).appointments.some(a=>a.id===accountBookingId),false);
+});
+test("RG-08/09 returning preview preferences and notices remain own-account and optional",()=>{
+ const {store:h}=createReturningPreview();
+ assert.ok(h.notificationView("customer-a",now).length>0);assert.deepEqual(h.notificationView("anonymous",now),[]);assert.deepEqual(h.notificationView("guest-checkout",now),[]);
+ assert.equal(h.communicationConsent("guest-checkout",now),null);
+ const baseline=h.notificationView("customer-a",now);ok(h.setCommunicationConsent("customer-a",own(h).revision,{marketingEmail:true,sms:false},now));
+ assert.equal(h.communicationConsent("customer-b",now).choices.marketingEmail,false);
+ assert.deepEqual(h.notificationView("customer-a",now),baseline);assert.equal(typeof recoveryMessage,"string");
+});

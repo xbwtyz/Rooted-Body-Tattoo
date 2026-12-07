@@ -7,8 +7,8 @@ Purpose: transform qualified synthetic capabilities into coherent, beautiful, ro
 | V-02 The Color of Art | Scoped candidate tokens, reusable controls and /preview/color showcase; [visual system](../brand/color-of-art.md) | Candidate CI and owner visual review pending |
 | V-03 The Welcoming Garden | Candidate public redesign and safe artist-specific sample entry; [review notes](../brand/welcoming-garden.md) | Candidate CI and owner visual review pending; no tattoo-style filter |
 | V-03A The Botanical Atelier | Supporting original decorative asset track; [asset plan](../brand/botanical-atelier.md) | Generation and incorporation approved; CI qualified at ff6f889 (47729755408); final visual review pending |
-| V-04 The Visitor's Journey | Guided /preview/booking with instant and approval paths; [review notes](visitor-journey.md) | Candidate CI pending; no hidden policy inventions |
-| V-05 The Returning Guest | Appointment history, optional account and recovery, payment/review status | Scoped privacy; no sensitive guest bypass |
+| V-04 The Visitor's Journey | Guided /preview/booking with instant and approval paths; [review notes](visitor-journey.md) | CI qualified at 9c501c1 (47730752062); owner visual review pending |
+| V-05 The Returning Guest | /preview/customer scoped history and guest recovery; [review notes](returning-guest.md) | Candidate CI pending; no sensitive guest bypass |
 | V-06 The Artist's Sanctuary | Artist navigation, profile/portfolio, calendar, requests, financial/notification settings | Artist autonomy and role parity; no management overrides |
 | V-07 The Keeper's Observatory | Management dashboard and operational case navigation | Aggregates and independently granted cases, no directory/staff notes |
 | V-08 The Pocket Garden | Mobile-first layouts, responsive navigation and interaction states | Narrow/mobile/desktop evidence and no horizontal overflow |
