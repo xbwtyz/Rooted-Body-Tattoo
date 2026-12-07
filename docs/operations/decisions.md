@@ -131,3 +131,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-085 | The Guardian Roots GR-01–10: restricted identity runtime, private session/lock and audited bootstrap proposal, appointment/security witness | Owner approved disposable qualification only; no hosted schema, roles, grants, credentials, real accounts, charges, merge or deployment. Preserve all seven applied migrations and existing tests/limits. |
 
 | D-086 | The Guardian Takes Root GT-01–10 | Owner approved read-only DEV compatibility and disposable hardening; no hosted changes. Preserve seven migrations and all tests; exact eighth candidate uses separate private identity gateway, not D-085 direct schema access. |
+
+| D-087 | The Sealed Gateway SG-01–10 | Owner approved exact qualified eighth DEV migration only; applied and verified. All eight migration bodies immutable; guarded roles NOLOGIN. No account creation, credentials, activation, charges, deployment or merge. |

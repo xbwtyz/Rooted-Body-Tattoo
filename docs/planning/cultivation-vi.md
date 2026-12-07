@@ -27,3 +27,5 @@ LI qualified a628402 22/22. D-084 [Heart of Identity](../development/heart-of-id
 HI qualified dbaa681, Seed Checks 47763816602 22/22. D-085 [Guardian Roots](../development/guardian-roots.md) restricted runtime and bootstrap proposal; disposable only. Actual provider and hosted authorization remain gated.
 
 GR qualified 4b80bf3 22/22. D-086 [Guardian Takes Root](../development/guardian-takes-root.md) hosted read-only compatibility and exact eighth proposal, disposable only; actual provider activation remains gated.
+
+GT qualified af9848d, Seed Checks 47879727686 22/22. D-087 Sealed Gateway eighth hosted migration applied and verified: 52 RLS tables, 15 invoker views, two NOLOGIN guarded roles, 0 WARN/ERROR, no accounts or sessions. Next server connection and activation proposal; separately authorize actual credentials, login roles, settings, bootstrap and deployment.

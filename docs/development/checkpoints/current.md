@@ -151,3 +151,7 @@ Baseline dbaa681, Seed Checks 47763816602 22/22; HI PostgreSQL witness qualified
 
 ## D-086 — The Guardian Takes Root
 Baseline 4b80bf3 22/22, guardian witness 25 denials. Hosted read-only verified Free, 51 empty RLS tables, seven migrations, 0 WARN/ERROR, no users/sessions. 188 PUBLIC extension routine ACLs require preserving root_private schema denial. Owner approved disposable compatibility candidate; see ../guardian-takes-root.md. D-085 not to be applied. Exact eighth proposal pending CI; no hosted writes, real accounts, credentials, charges, deployment or merge. Separate approval required.
+
+
+## D-087 — The Sealed Gateway
+Owner approved exact eighth DEV migration after af9848d 22/22 (47879727686). Applied and verified 20261207174029 guardian_takes_root, 52 empty RLS tables, 15 invoker views, three helpers, two NOLOGIN guarded roles, zero users/sessions, zero WARN/ERROR, 36 INFO. All eight migration bodies immutable; 188 provider routines isolated from identity roles/API. See ../guardian-takes-root.md. Actual connectivity, credentials, login-capable roles, Auth configuration, account creation and deployment still separately gated. No further hosted writes or charges.
