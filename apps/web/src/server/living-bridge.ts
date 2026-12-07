@@ -81,7 +81,7 @@ export function buildLivingBridge(env:Readonly<Record<string,string|undefined>>,
  if(!Number.isSafeInteger(retentionMs)||retentionMs<=0)throw Error("BRIDGE_RETENTION");
  const client=createSdkVerification(fetcher)(devAuthOrigin,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:"pkce"}});
  const verifier=new SupabaseIdentityVerifier(devIssuer,client);
- const pool=createDriverPool(config.pool),pinned=new PinnedGatewayPool(pool);
+ const pool=createDriverPool(config.pool),pinned=new PinnedGatewayPool(pool,config.sessionAffinity);
  const vault=new PostgresSessionVault(pinned,cipher,clock,retentionMs);
  const sessions=new ServerSessionCoordinator(vault,new SupabaseTokenClient(config.publishableKey,fetcher),verifier,clock);
  const identity=new ServerIdentityBoundary(devIssuer,verifier,new PersistentIdentityAuthority(new GatewayPostgresIdentityBackend(pinned)),()=>new Date(clock()).toISOString());

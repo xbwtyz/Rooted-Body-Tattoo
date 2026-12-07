@@ -80,3 +80,9 @@ fi
 docker exec bridge-tls grep -x FIRST_LIGHT_CA_BYTES_OK /tmp/first-light-preflight.log
 docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_private.identity_session_denials WHERE session_id='20000000-0000-4000-8000-000000000004'" | grep -x 1
 echo FIRST_LIGHT_PERSISTENT_OK
+
+# SP: preserve First Light evidence and qualify the session-affinity adapter
+# over the same network-none, real TLS PostgreSQL environment.
+docker cp apps/web/src/server/living-connection.ts bridge-tls:/tmp/bridge/apps/web/src/server/living-connection.ts
+docker cp tests/database/sunlit-passage-driver.mjs bridge-tls:/tmp/bridge/tests/database/sunlit-passage-driver.mjs
+docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node --experimental-strip-types tests/database/sunlit-passage-driver.mjs

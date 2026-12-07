@@ -12,7 +12,7 @@ export const devAuthOrigin="https://"+devProject+".supabase.co";
 export const devIssuer=devAuthOrigin+"/auth/v1";
 const role="root_identity_runtime_guarded",login="root_identity_runtime_login";
 export type DevPoolOptions=Readonly<{host:string;port:number;database:string;user:string;password:string;ssl:Readonly<{rejectUnauthorized:true;ca:string;servername:string;minVersion:"TLSv1.2"}>;max:number;connectionTimeoutMillis:number;idleTimeoutMillis:number;statement_timeout:number;lock_timeout:number;query_timeout:number;idle_in_transaction_session_timeout:number}>;
-type Config=Readonly<{pool:DevPoolOptions;publishableKey:string;siteOrigin:string}>;
+type Config=Readonly<{pool:DevPoolOptions;publishableKey:string;siteOrigin:string;sessionAffinity:boolean}>;
 const obj=(x:unknown):x is Record<string,unknown>=>typeof x==="object"&&x!==null&&!Array.isArray(x);
 const str=(x:unknown):x is string=>typeof x==="string"&&x.length>0;
 export function devConnectionConfig(env:Readonly<Record<string,string|undefined>>,approvedSiteOrigin:string):Config{
@@ -20,14 +20,22 @@ export function devConnectionConfig(env:Readonly<Record<string,string|undefined>
  // strings are never used. Actual environment setup requires separate approval.
  if(env.ROOTED_AUTH_MODE!=="dev-approved"||env.VERCEL_ENV==="production"||
  env.ROOTED_PROJECT_REF!==devProject||env.ROOTED_AUTH_URL!==devAuthOrigin||
- env.ROOTED_DB_HOST!=="db."+devProject+".supabase.co"||env.ROOTED_DB_USER!==login||
  env.ROOTED_DB_NAME!=="postgres"||env.ROOTED_DB_PORT!=="5432")throw Error("IDENTITY_ENVIRONMENT_DENIED");
+ // Session mode is explicitly selected and separately origin/host-approved.
+ // The dashboard supplies the exact shared pooler host; no inferred shard,
+ // arbitrary hostname, transaction port, privileged login or fallback.
+ const mode=env.ROOTED_DB_MODE??"direct";
+ const sessionAffinity=mode==="session-pooler";
+ const host=env.ROOTED_DB_HOST;
+ const user=env.ROOTED_DB_USER;
+ if(sessionAffinity){
+  if(!host||!/^aws-[0-9]+-us-east-2\.pooler\.supabase\.com$/.test(host)||host!==env.ROOTED_DB_APPROVED_POOLER_HOST||user!==login+"."+devProject)throw Error("IDENTITY_ENVIRONMENT_DENIED");
+ }else if(mode!=="direct"||host!=="db."+devProject+".supabase.co"||user!==login||env.ROOTED_DB_APPROVED_POOLER_HOST!==undefined)throw Error("IDENTITY_ENVIRONMENT_DENIED");
  const origin=new URL(approvedSiteOrigin);
  if(origin.protocol!=="https:"||origin.origin!==approvedSiteOrigin||origin.username||origin.password||env.ROOTED_SITE_ORIGIN!==approvedSiteOrigin||origin.hostname==="rootedbodytattoo.com"||origin.hostname.endsWith(".rootedbodytattoo.com"))throw Error("IDENTITY_SITE_DENIED");
  const pass=env.ROOTED_DB_PASSWORD,ca=env.ROOTED_DB_CA,key=env.ROOTED_AUTH_PUBLISHABLE;
  if(!str(pass)||!str(ca)||!ca.startsWith("-----BEGIN CERTIFICATE-----")||!ca.includes("-----END CERTIFICATE-----")||!str(key)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))throw Error("IDENTITY_CREDENTIAL_CONFIGURATION");
- const host="db."+devProject+".supabase.co";
- return Object.freeze({pool:Object.freeze({host,port:5432,database:"postgres",user:login,password:pass,ssl:Object.freeze({rejectUnauthorized:true as const,ca,servername:host,minVersion:"TLSv1.2" as const}),max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000,statement_timeout:10000,lock_timeout:5000,query_timeout:15000,idle_in_transaction_session_timeout:15000}),publishableKey:key,siteOrigin:origin.origin});
+ return Object.freeze({pool:Object.freeze({host,port:5432,database:"postgres",user,password:pass,ssl:Object.freeze({rejectUnauthorized:true as const,ca,servername:host,minVersion:"TLSv1.2" as const}),max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000,statement_timeout:10000,lock_timeout:5000,query_timeout:15000,idle_in_transaction_session_timeout:15000}),publishableKey:key,siteOrigin:origin.origin,sessionAffinity});
 }
 export interface PgConnectionPort{
  query(text:string,values?:unknown[]):Promise<{rows:readonly Record<string,unknown>[]}>;
@@ -38,13 +46,21 @@ export type PgPoolFactory=(options:DevPoolOptions)=>PgPoolPort;
 export type VerificationFactory=(url:string,key:string,options:Readonly<{auth:Readonly<{persistSession:false;autoRefreshToken:false;detectSessionInUrl:false;flowType:"pkce"}>}>)=>SupabaseVerificationClient;
 export class PinnedGatewayPool implements IdentitySqlPool{
  private readonly pool:PgPoolPort;
- constructor(pool:PgPoolPort){this.pool=pool;}
+ private readonly sessionAffinity:boolean;
+ constructor(pool:PgPoolPort,sessionAffinity=false){this.pool=pool;this.sessionAffinity=sessionAffinity;}
  async connect():Promise<IdentitySqlConnection>{
   const c=await this.pool.connect();
   let released=false,failed=false,state:"ready"|"transaction"|"finished"="ready";
+  const affinity=this.sessionAffinity;
+  let backendPid:number|undefined;
   const identity=async(expected:string)=>{
-   const r=await c.query("SELECT current_user AS active_role,session_user AS login_role");
+   const r=await c.query("SELECT current_user AS active_role,session_user AS login_role"+(affinity?",pg_backend_pid() AS backend_pid":""));
    if(r.rows.length!==1||r.rows[0].active_role!==expected||r.rows[0].login_role!==login)throw Error("IDENTITY_POOL_ROLE");
+   if(affinity){
+    const pid=r.rows[0].backend_pid;
+    if(typeof pid!=="number"||!Number.isSafeInteger(pid)||pid<=0||(backendPid!==undefined&&backendPid!==pid))throw Error("IDENTITY_POOL_AFFINITY");
+    backendPid=pid;
+   }
   };
   try{
    await identity(login);await c.query("SET ROLE "+role);await identity(role);
@@ -55,7 +71,11 @@ export class PinnedGatewayPool implements IdentitySqlPool{
     const command=sql.trim();
     if((command==="BEGIN"&&state!=="ready")||(command!=="BEGIN"&&state!=="transaction")){failed=true;throw Error("IDENTITY_POOL_TRANSACTION");}
     try{
+     // Session-pooler mode rejects backend changes, including after BEGIN,
+     // before any authoritative work can run in an unverified transaction.
+     if(affinity)await identity(role);
      const r=await c.query(sql,[...parameters]);
+     if(affinity)await identity(role);
      if(command==="BEGIN")state="transaction";
      else if(command==="COMMIT"||command==="ROLLBACK")state="finished";
      // Only the existing server-owned SQL adapter supplies commands; never
@@ -78,7 +98,7 @@ export class PinnedGatewayPool implements IdentitySqlPool{
 // Composition candidate: trusted factories only, no implicit fallback.
 // Per-request verification factory is stateless; no shared browser session.
 export function composeDevIdentity(config:Config,poolFactory:PgPoolFactory,verificationFactory:VerificationFactory,clock:()=>string):ServerIdentityBoundary{
- const pool=new PinnedGatewayPool(poolFactory(config.pool));
+ const pool=new PinnedGatewayPool(poolFactory(config.pool),config.sessionAffinity);
  const auth=verificationFactory(devAuthOrigin,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:"pkce"}});
  return new ServerIdentityBoundary(devIssuer,new SupabaseIdentityVerifier(devIssuer,auth),new PersistentIdentityAuthority(new GatewayPostgresIdentityBackend(pool)),clock);
 }

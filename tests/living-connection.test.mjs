@@ -60,3 +60,27 @@ test("refresh failure clears vault; local revoke prevents reuse",async()=>{
  let f=fixture(),id=await open(f);f.tick(60000);f.fail();assert.equal(await f.service.accessForServer(id),null);assert.equal(f.sessions.size,0);
  f=fixture();id=await open(f);assert.match(await f.service.clearLocal(id),/Max-Age=0/);assert.equal(await f.service.accessForServer(id),null);
 });
+
+const poolHost="aws-0-us-east-2.pooler.supabase.com"; // synthetic shape, not verified DEV endpoint
+const pooled={...env,ROOTED_DB_MODE:"session-pooler",ROOTED_DB_HOST:poolHost,ROOTED_DB_APPROVED_POOLER_HOST:poolHost,ROOTED_DB_USER:"root_identity_runtime_login."+devProject};
+test("session pooler requires exact separately approved Ohio host, project login and session port",()=>{
+ const cfg=devConnectionConfig(pooled,origin);
+ assert.equal(cfg.sessionAffinity,true);assert.equal(cfg.pool.host,poolHost);
+ assert.equal(cfg.pool.user,"root_identity_runtime_login."+devProject);
+ assert.equal(cfg.pool.ssl.servername,poolHost);assert.equal(cfg.pool.ssl.rejectUnauthorized,true);assert.equal(cfg.pool.ssl.minVersion,"TLSv1.2");assert.equal(cfg.pool.max,2);
+ assert.equal(devConnectionConfig(env,origin).sessionAffinity,false);
+ for(const patch of [{ROOTED_DB_MODE:undefined},{ROOTED_DB_MODE:"transaction-pooler"},{ROOTED_DB_PORT:"6543"},{ROOTED_DB_APPROVED_POOLER_HOST:undefined},{ROOTED_DB_APPROVED_POOLER_HOST:"aws-1-us-east-2.pooler.supabase.com"},{ROOTED_DB_HOST:"aws-0-us-east-1.pooler.supabase.com",ROOTED_DB_APPROVED_POOLER_HOST:"aws-0-us-east-1.pooler.supabase.com"},{ROOTED_DB_HOST:poolHost+".evil.invalid",ROOTED_DB_APPROVED_POOLER_HOST:poolHost+".evil.invalid"},{ROOTED_DB_HOST:"localhost",ROOTED_DB_APPROVED_POOLER_HOST:"localhost"},{ROOTED_DB_USER:"postgres."+devProject},{ROOTED_DB_USER:"root_identity_runtime_login.other"},{ROOTED_DB_USER:"root_identity_runtime_login"},{ROOTED_PROJECT_REF:"other"},{VERCEL_ENV:"production"}])assert.throws(()=>devConnectionConfig({...pooled,...patch},origin));
+});
+function affinityFixture(){
+ let role="root_identity_runtime_login",pid=101,swapOn="",calls=[],released=[];
+ const client={async query(sql){calls.push(sql);if(sql.startsWith("SELECT current_user"))return {rows:[{active_role:role,login_role:"root_identity_runtime_login",backend_pid:pid}]};if(sql.startsWith("SET ROLE"))role="root_identity_runtime_guarded";if(sql==="DISCARD ALL")role="root_identity_runtime_login";if(sql===swapOn)pid++;return {rows:sql==="SELECT data"?[{value:7}]:[]};},release(destroy){released.push(destroy);}};
+ return {pool:new PinnedGatewayPool({async connect(){return client;}},true),calls,released,swap:()=>pid++,swapOn:sql=>swapOn=sql};
+}
+test("session affinity verifies roles and physical backend through commit and reset",async()=>{
+ const f=affinityFixture(),c=await f.pool.connect();await c.query("BEGIN");assert.deepEqual(await c.query("SELECT data"),[7]);await c.query("COMMIT");await c.release(false);assert.deepEqual(f.released,[false]);assert.ok(f.calls.filter(s=>s.includes("pg_backend_pid")).length>=9);
+});
+test("session affinity rejects backend substitution before authoritative work",async()=>{
+ let f=affinityFixture(),c=await f.pool.connect();f.swapOn("BEGIN");await assert.rejects(c.query("BEGIN"),/IDENTITY_POOL_QUERY/);await c.release(false);assert.deepEqual(f.released,[true]);assert.ok(!f.calls.includes("SELECT data"));
+ f=affinityFixture();c=await f.pool.connect();await c.query("BEGIN");f.swap();await assert.rejects(c.query("SELECT data"),/IDENTITY_POOL_QUERY/);await c.release(false);assert.ok(!f.calls.includes("SELECT data"));assert.deepEqual(f.released,[true]);
+ f=affinityFixture();c=await f.pool.connect();await c.query("BEGIN");await c.query("COMMIT");f.swapOn("DISCARD ALL");await c.release(false);assert.deepEqual(f.released,[true]);
+});
