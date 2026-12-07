@@ -35,3 +35,5 @@ D-087 qualified 37d3d41, Seed Checks 47881920036 22/22. D-088 [Living Connection
 LC qualified 61f4c98, Seed Checks 47885731280 22/22. D-089 [Secret Garden](../development/secret-garden.md) vault and ninth migration candidate, disposable only. Green approves proposed engineering batch; hosted changes separately gated.
 
 D-090: SV qualified 2fe88d8, Seed Checks 47888058713 22/22. Ninth migration 20261207183238 secret_garden applied, 54 empty RLS tables, 15 views, no users/sessions or WARN/ERROR. Next Living Bridge LB-01–10 inactive driver/SDK integration and disposable qualification. Green approves explicitly scoped proposed operations, including stated DEV migrations.
+
+D-090 qualified 9f3595f, Seed Checks 47892082609 22/22. D-091 [Living Bridge](../development/living-bridge.md) Stage A candidate lock generation, real driver/SDK witness; Stage B adopt verified lock and integrate enduring checks. No hosted activation.

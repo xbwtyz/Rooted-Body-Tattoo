@@ -139,3 +139,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-089 | The Secret Garden SV-01–10; green approves next proposed bounded engineering batch after exact-head verification | Owner approved disposable vault engineering; preserve separate hosted/credential/account/cost/Root Audit/deployment/merge gates and all eight migrations. |
 
 | D-090 | The Vault Takes Root VR-01–10; green approves the explicitly proposed bounded operation, including stated DEV migrations | Exact ninth DEV migration applied and verified; nine immutable migrations. No unproposed hosted writes, real credentials/accounts, charges, deployment, merge or production. |
+
+| D-091 | The Living Bridge LB-01–10, staged dependency candidate | Owner green approved inactive integration; registry DNS unavailable, separate read-only CI lock generation and actual SDK/TLS witness; no hosted changes or costs; all nine migrations and existing checks retained. |
