@@ -10,6 +10,8 @@ if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 export const devProject="dotiwyybrvdvwdkmwylu";
 export const devAuthOrigin="https://"+devProject+".supabase.co";
 export const devIssuer=devAuthOrigin+"/auth/v1";
+// Owner confirmed the exact DEV dashboard Session pooler hostname (D-100).
+export const devSessionPoolerHost="aws-0-us-east-2.pooler.supabase.com";
 const role="root_identity_runtime_guarded",login="root_identity_runtime_login";
 export type DevPoolOptions=Readonly<{host:string;port:number;database:string;user:string;password:string;ssl:Readonly<{rejectUnauthorized:true;ca:string;servername:string;minVersion:"TLSv1.2"}>;max:number;connectionTimeoutMillis:number;idleTimeoutMillis:number;statement_timeout:number;lock_timeout:number;query_timeout:number;idle_in_transaction_session_timeout:number}>;
 type Config=Readonly<{pool:DevPoolOptions;publishableKey:string;siteOrigin:string;sessionAffinity:boolean}>;
@@ -29,7 +31,7 @@ export function devConnectionConfig(env:Readonly<Record<string,string|undefined>
  const host=env.ROOTED_DB_HOST;
  const user=env.ROOTED_DB_USER;
  if(sessionAffinity){
-  if(!host||!/^aws-[0-9]+-us-east-2\.pooler\.supabase\.com$/.test(host)||host!==env.ROOTED_DB_APPROVED_POOLER_HOST||user!==login+"."+devProject)throw Error("IDENTITY_ENVIRONMENT_DENIED");
+  if(host!==devSessionPoolerHost||host!==env.ROOTED_DB_APPROVED_POOLER_HOST||user!==login+"."+devProject)throw Error("IDENTITY_ENVIRONMENT_DENIED");
  }else if(mode!=="direct"||host!=="db."+devProject+".supabase.co"||user!==login||env.ROOTED_DB_APPROVED_POOLER_HOST!==undefined)throw Error("IDENTITY_ENVIRONMENT_DENIED");
  const origin=new URL(approvedSiteOrigin);
  if(origin.protocol!=="https:"||origin.origin!==approvedSiteOrigin||origin.username||origin.password||env.ROOTED_SITE_ORIGIN!==approvedSiteOrigin||origin.hostname==="rootedbodytattoo.com"||origin.hostname.endsWith(".rootedbodytattoo.com"))throw Error("IDENTITY_SITE_DENIED");

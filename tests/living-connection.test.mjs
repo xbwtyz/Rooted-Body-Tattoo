@@ -61,7 +61,7 @@ test("refresh failure clears vault; local revoke prevents reuse",async()=>{
  f=fixture();id=await open(f);assert.match(await f.service.clearLocal(id),/Max-Age=0/);assert.equal(await f.service.accessForServer(id),null);
 });
 
-const poolHost="aws-0-us-east-2.pooler.supabase.com"; // synthetic shape, not verified DEV endpoint
+const poolHost="aws-0-us-east-2.pooler.supabase.com"; // owner-confirmed DEV endpoint; no network in this test
 const pooled={...env,ROOTED_DB_MODE:"session-pooler",ROOTED_DB_HOST:poolHost,ROOTED_DB_APPROVED_POOLER_HOST:poolHost,ROOTED_DB_USER:"root_identity_runtime_login."+devProject};
 test("session pooler requires exact separately approved Ohio host, project login and session port",()=>{
  const cfg=devConnectionConfig(pooled,origin);
@@ -83,4 +83,11 @@ test("session affinity rejects backend substitution before authoritative work",a
  let f=affinityFixture(),c=await f.pool.connect();f.swapOn("BEGIN");await assert.rejects(c.query("BEGIN"),/IDENTITY_POOL_QUERY/);await c.release(false);assert.deepEqual(f.released,[true]);assert.ok(!f.calls.includes("SELECT data"));
  f=affinityFixture();c=await f.pool.connect();await c.query("BEGIN");f.swap();await assert.rejects(c.query("SELECT data"),/IDENTITY_POOL_QUERY/);await c.release(false);assert.ok(!f.calls.includes("SELECT data"));assert.deepEqual(f.released,[true]);
  f=affinityFixture();c=await f.pool.connect();await c.query("BEGIN");await c.query("COMMIT");f.swapOn("DISCARD ALL");await c.release(false);assert.deepEqual(f.released,[true]);
+});
+
+test("owner-confirmed pooler pin rejects another Ohio shard even if both environment values agree",()=>{
+ for(const host of ["aws-1-us-east-2.pooler.supabase.com","aws-00-us-east-2.pooler.supabase.com","aws-0-us-east-2.pooler.supabase.com."]){
+  assert.throws(()=>devConnectionConfig({...pooled,ROOTED_DB_HOST:host,ROOTED_DB_APPROVED_POOLER_HOST:host},origin),/IDENTITY_ENVIRONMENT_DENIED/);
+ }
+ assert.equal(devConnectionConfig(pooled,origin).pool.host,poolHost);
 });

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {devConnectionConfig,devProject,devAuthOrigin,PinnedGatewayPool} from "../../apps/web/src/server/living-connection.ts";
 import {createDriverPool} from "../../apps/web/src/server/living-bridge.ts";
-const origin="https://sunlit-passage.vercel.app",host="aws-0-us-east-2.pooler.supabase.com"; // synthetic example only
+const origin="https://sunlit-passage.vercel.app",host="aws-0-us-east-2.pooler.supabase.com"; // owner-confirmed host; transport still isolated
 const ca=readFileSync("/tmp/bridge-ca.crt","utf8");
 const config=devConnectionConfig({ROOTED_AUTH_MODE:"dev-approved",VERCEL_ENV:"preview",ROOTED_PROJECT_REF:devProject,ROOTED_AUTH_URL:devAuthOrigin,ROOTED_DB_MODE:"session-pooler",ROOTED_DB_HOST:host,ROOTED_DB_APPROVED_POOLER_HOST:host,ROOTED_DB_USER:"root_identity_runtime_login."+devProject,ROOTED_DB_NAME:"postgres",ROOTED_DB_PORT:"5432",ROOTED_SITE_ORIGIN:origin,ROOTED_DB_PASSWORD:"fixture only",ROOTED_DB_CA:ca,ROOTED_AUTH_PUBLISHABLE:"sb_publishable_fixture"},origin);
 assert.equal(config.pool.user,"root_identity_runtime_login."+devProject);assert.equal(config.pool.ssl.servername,host);assert.equal(config.pool.ssl.rejectUnauthorized,true);assert.equal(config.sessionAffinity,true);

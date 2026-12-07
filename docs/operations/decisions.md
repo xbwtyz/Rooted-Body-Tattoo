@@ -157,3 +157,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-098 | The Golden Passage | Owner green approved exact qualified credentialless eleventh DEV migration; applied and catalog verified. Eleven immutable migrations, zero direct runtime-login schema/table grants, SET-only guarded role membership. No credentials, authentication activation, accounts, messages, costs, deployment or merge. |
 
 | D-099 | The Keykeeper's Plan KP-01–10 | Owner green approved read-only inventory, owner credential setup guide and disposable preflight; no actual credentials, hosted writes, account creation, emails, activation, deployment, charges or merge. Eleven immutable migrations. |
+
+| D-100 | The Pinned Passage | Owner confirmed exact DEV session pooler hostname and green approved pinning it with disposable qualification; no actual hosted connection, credentials, hosted writes, deployment, costs or merge. |
