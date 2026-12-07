@@ -32,14 +32,49 @@ if(process.argv.includes("--tls")){
  const ca=readFileSync("/tmp/bridge-ca.crt","utf8"),wrongCA=readFileSync("/tmp/bridge-wrong-ca.crt","utf8");
  const options={host:"127.0.0.1",port:5432,database:"postgres",user:"root_identity_runtime_login",password:"fixture only",ssl:{rejectUnauthorized:true,ca,servername:"127.0.0.1",minVersion:"TLSv1.2"},max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000,statement_timeout:10000,lock_timeout:5000,query_timeout:15000,idle_in_transaction_session_timeout:15000};
  const pool=createDriverPool(options),pinned=new PinnedGatewayPool(pool);
+ // Every checkout must release even if an assertion fails. Otherwise
+ // pool.end() waits for a client that still holds an open transaction,
+ // masking the original assertion with idle-in-transaction timeout.
+ async function checkout(work){
+  const c=await pinned.connect();let clean=false;
+  try{const result=await work(c);clean=true;return result;}
+  finally{await c.release(!clean);}
+ }
  try{
-  const c=await pinned.connect();await c.query("BEGIN");assert.deepEqual(await c.query("SELECT to_jsonb(ssl) AS value FROM pg_stat_ssl WHERE pid=pg_backend_pid()"),[true]);
-  assert.deepEqual(await c.query("SELECT to_jsonb($1::text) AS value",["fixture'; SELECT 1"]),["fixture'; SELECT 1"]);
-  const p1=(await c.query("SELECT pg_backend_pid() AS value"))[0];await c.query("COMMIT");await c.release(false);
-  const d=await pinned.connect();await d.query("BEGIN");assert.deepEqual(await d.query("SELECT pg_backend_pid() AS value"),[p1]);await assert.rejects(d.query("SELECT 1/0 AS value"));await d.release(true);
-  const e=await pinned.connect();await e.query("BEGIN");assert.notEqual((await e.query("SELECT pg_backend_pid() AS value"))[0],p1);await e.query("ROLLBACK");await e.release(false);
+  // Prove TLS on the login connection before switching to a NOINHERIT
+  // role: stats visibility is determined by the backend's login role.
+  const raw=await pool.connect();let loginPid;
+  try{
+   const r=await raw.query("SELECT ssl,version,pid FROM pg_stat_ssl WHERE pid=pg_backend_pid()");
+   assert.equal(r.rows.length,1,"TLS statistics row missing");
+   assert.equal(r.rows[0].ssl,true,"TLS required");
+   assert.match(r.rows[0].version,/^TLSv1\.[23]$/,"TLS protocol");
+   loginPid=r.rows[0].pid;
+  }finally{raw.release();}
+  console.log("BRIDGE_TLS_TRANSPORT_OK");
+  const p1=await checkout(async c=>{
+   await c.query("BEGIN");
+   const pid=(await c.query("SELECT pg_backend_pid() AS value"))[0];
+   assert.equal(pid,loginPid,"TLS-verified physical connection must be reused");
+   assert.deepEqual(await c.query("SELECT to_jsonb($1::text) AS value",["fixture'; SELECT 1"]),["fixture'; SELECT 1"],"bound parameter round trip");
+   await c.query("COMMIT");return pid;
+  });
+  console.log("BRIDGE_TLS_BOUND_QUERY_OK");
+  const d=await pinned.connect();
+  try{
+   await d.query("BEGIN");
+   assert.deepEqual(await d.query("SELECT pg_backend_pid() AS value"),[p1],"clean client reset and reuse");
+   await assert.rejects(d.query("SELECT 1/0 AS value"));
+  }finally{await d.release(true);}
+  const ePid=await checkout(async e=>{
+   await e.query("BEGIN");const pid=(await e.query("SELECT pg_backend_pid() AS value"))[0];
+   assert.notEqual(pid,p1,"failed client must be replaced");
+   await e.query("ROLLBACK");return pid;
+  });
+  assert.ok(Number.isInteger(ePid));
+  console.log("BRIDGE_TLS_RECOVERY_OK");
   const wrong=createDriverPool({...options,ssl:{...options.ssl,ca:wrongCA}});
-  try{await assert.rejects(wrong.connect());}finally{await wrong.end();}
+  try{await assert.rejects(async()=>{const x=await wrong.connect();x.release(true);},"wrong CA must reject");}finally{await wrong.end();}
   console.log("BRIDGE_TLS_OK",JSON.stringify({verified:true,reused:true,failedConnectionDiscarded:true,wrongCaRejected:true}));
  }finally{await pool.end();}
 }

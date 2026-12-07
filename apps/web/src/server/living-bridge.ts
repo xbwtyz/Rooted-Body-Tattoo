@@ -2,7 +2,7 @@
 import {createRequire} from "node:module";
 import {X509Certificate} from "node:crypto";
 import {devConnectionConfig,devAuthOrigin,devIssuer,PinnedGatewayPool} from "./living-connection.ts";
-import type {DevPoolOptions,PgPoolPort,VerificationFactory} from "./living-connection.ts";
+import type {DevPoolOptions,PgConnectionPort,PgPoolPort,VerificationFactory} from "./living-connection.ts";
 import {SupabaseIdentityVerifier} from "./supabase-identity-verifier.ts";
 import {GatewayPostgresIdentityBackend} from "./postgres-identity.ts";
 import {PersistentIdentityAuthority} from "./persistent-identity.ts";
@@ -12,17 +12,41 @@ import {ServerSessionCoordinator,SupabaseTokenClient} from "./living-session.ts"
 if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 const require=createRequire(import.meta.url);
 type ManagedPool=PgPoolPort&{end():Promise<void>;on(event:"error",listener:()=>void):unknown};
+type RawClient=PgConnectionPort&{on(event:"error",listener:()=>void):unknown;removeListener(event:"error",listener:()=>void):unknown};
+type RawPool=ManagedPool&{connect():Promise<RawClient>};
 export function createDriverPool(options:DevPoolOptions):ManagedPool{
  if(options.ssl.rejectUnauthorized!==true||options.ssl.servername!==options.host||options.ssl.minVersion!=="TLSv1.2")throw Error("BRIDGE_TLS_REQUIRED");
  const certificates=options.ssl.ca.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
  if(!certificates?.length)throw Error("BRIDGE_CA_REQUIRED");
  for(const certificate of certificates)new X509Certificate(certificate);
- const pg=require("pg") as {Pool:new (options:DevPoolOptions)=>ManagedPool};
+ const pg=require("pg") as {Pool:new (options:DevPoolOptions)=>RawPool};
  const pool=new pg.Pool(options);
  // Never log driver errors containing connection data. Failed idle clients
  // are removed by pg; active query failures are destroyed by pinned adapter.
  pool.on("error",()=>{});
- return pool;
+ return {
+  async connect(){
+   const raw=await pool.connect();
+   let failed=false,released=false;
+   // pg's pool handles idle-client errors, but checked-out clients need
+   // their own listener. Never log or forward raw driver error details.
+   const markFailed=()=>{failed=true;};
+   raw.on("error",markFailed);
+   return {
+    async query(text,values){
+     if(failed||released)throw Error("BRIDGE_CONNECTION_UNAVAILABLE");
+     try{return await raw.query(text,values);}catch{failed=true;throw Error("BRIDGE_QUERY_FAILED");}
+    },
+    release(destroy){
+     if(released)return;
+     released=true;
+     try{raw.release(Boolean(destroy)||failed);}finally{raw.removeListener("error",markFailed);}
+    }
+   };
+  },
+  end:()=>pool.end(),
+  on:(event,listener)=>pool.on(event,listener)
+ };
 }
 export function createSdkVerification(fetcher:typeof fetch):VerificationFactory{
  return (url,key,options)=>{
