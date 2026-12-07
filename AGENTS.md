@@ -37,4 +37,4 @@ Cultivation = campaign; Seed Checks = routine CI; Garden Guard = security gate; 
 
 The live studio website and production systems must remain untouched until separately approved.
 
-- Owner convention (D-089): green confirms owner-reported CI success and approves the already proposed bounded engineering batch once independently verified at exact head. It does not expand scope or waive separate approval for hosted writes/migrations, real credentials/accounts, paid changes, Root Audit, deployment, merge or production. Red/fire still means investigate and repair the approved batch. Do not poll CI.
+- Owner convention (D-090, supersedes D-089): green confirms owner-reported CI success and explicitly approves the currently proposed bounded operation, including an explicitly described DEV migration or hosted DEV write, after independent exact-head verification. Green is not blanket authority for unproposed work. Credentials, real accounts, paid changes, Root Audit, deployment, merge and production are not authorized unless explicitly included in an owner-approved scope. Red/fire means investigate and repair within the approved batch. Do not poll CI.
