@@ -24,7 +24,7 @@ assert.equal((await send("/auth/begin",{method:"POST",body:JSON.stringify({email
 const started=performance.now();
 const begin=await send("/auth/begin",{method:"POST",body:JSON.stringify({email:"fixture@example.invalid"}),headers:{origin,"sec-fetch-site":"same-origin"}});
 assert.equal(begin.status,202);
-const flow=begin.headers["set-cookie"].find(c=>c.startsWith("__Host-rooted-flow="));
+const flow=begin.headers["set-cookie"].find(c=>c.startsWith("__Host-rooted-pkce="));
 assert.ok(flow&&/HttpOnly/i.test(flow)&&/Secure/i.test(flow)&&/SameSite=Lax/i.test(flow));
 const callback=new URL(readFileSync("/tmp/first-light-callback","utf8"));assert.equal(callback.origin,origin);assert.equal(callback.pathname,"/auth/callback");callback.searchParams.set("code","fixture-code");
 const completed=await send(callback.pathname+callback.search,{cookie:flow.split(";")[0],headers:{"sec-fetch-mode":"navigate","sec-fetch-dest":"document"}});
