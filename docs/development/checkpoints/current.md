@@ -76,3 +76,7 @@ Last qualified exact head c0a416fde9f9aaa9106b9c27599dc53c9c6f3f1c, Seed Checks 
 
 ## D-071 — The Botanical Atelier roadmap insertion
 D-070 exact head b85b2cd7a4326a4c922a84ccb6cecf6b1044f216, Seed Checks 47725778382 all 22 passed. Owner approved inserting V-03A before V-04; planning only. See ../../brand/botanical-atelier.md. Ten principal operations unchanged (3/10 CI qualified); supporting art track tracked separately. No image generation, binary transfer, UI/engine edits or hosted changes authorized by roadmap approval. Owner visual/Atlas review remains outstanding. Next seek bounded approval for generation and incorporation. Documentation candidate only; routine CI triggered by push, do not poll.
+
+
+## D-072 — The Art Takes Root
+Exact head 7feffa2b6e1b2718b01a65aff56df68dbb62a940, routine Seed Checks 47726335677 success. Owner approved eight generated assets then BA-05–10 incorporation. All eight optimized locally, nine WebP files including mobile hero, 918,408 bytes total. Source and digest manifest staged with safe existing fallback. Binary transfer blocked by available connector; upload all nine exact files to apps/web/public/atelier before rendered qualification. Routine CI fallback evidence is not artwork qualification. ATELIER_ASSETS and ATELIER_BROWSER distinguish transfer state. No engine/limits/logo/portrait changes; protected staging unchanged. Next complete transfer and exact-head qualification, then V-04 separate approval. No polling, hosted changes, actual integrations, charges, deployment, merge or production.

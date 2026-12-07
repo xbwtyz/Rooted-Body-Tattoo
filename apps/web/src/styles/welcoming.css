@@ -77,3 +77,14 @@ body:has(.public-content) .footer-preview-links {border-top:1px solid var(--art-
  .public-content .hero-brand .logo-plate {width:min(100%,13rem);}
  .public-content .section-grid {grid-template-columns:minmax(0,1fr);}
 }
+
+/* D-072: generated decorative art, never over text or authoritative status. */
+.public-content .atelier-image {display:block;max-width:100%;height:auto;pointer-events:none;}
+.public-content .hero-brand .atelier-hero {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:40% center;z-index:-1;}
+.public-content .hero-brand:has(.atelier-hero) .hero-ornament {display:none;}
+.public-content .atelier-divider {position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;min-width:0;border-radius:var(--art-radius-panel);}
+.public-content .atelier-divider:not(:has(.atelier-image)) {display:none;}
+.public-content .atelier-divider .atelier-texture {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;}
+.public-content .atelier-divider .atelier-flourish {width:min(100%,42rem);padding:.5rem 1rem;}
+.public-content .atelier-article-ornament {width:min(100%,12rem);justify-self:end;}
+@media(max-width:47.99rem){.public-content .hero-brand .atelier-hero {object-position:35% center;}.public-content .atelier-article-ornament {width:min(100%,8rem);}}

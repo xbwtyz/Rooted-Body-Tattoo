@@ -97,6 +97,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 
 | D-071 | Add The Botanical Atelier V-03A / BA-01–05 to Cultivation V before V-04 | Owner approved roadmap addition only; decorative generated botanical assets subject to separate generation/incorporation and owner visual review; no generated tattoo portfolio, artist portrait, studio photography or logo replacement; no hosted changes or charges |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-071 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
+| D-072 | The Art Takes Root BA-05–10: approved eight generated decorative assets, optimized WebP, responsive artwork integration and evidence | Owner approved bounded incorporation; binary transfer pending, safe fallback, rendered qualification outstanding; original logo/artist content, tests, engines and limits unchanged; no hosted changes, charges, deployment, merge or production |
+
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-072 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

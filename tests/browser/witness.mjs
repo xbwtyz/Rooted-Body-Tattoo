@@ -62,6 +62,15 @@ try {
           assert.equal(await page.locator("body").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(16, 24, 20)");
           assert.equal(await page.getByRole("navigation",{name:"Studio footer"}).getByRole("link").count(),4);
         }else assert.equal(await page.locator(".public-content").count(),0);
+        for(const img of await page.locator("img[data-atelier]").all()){
+          assert.equal(await img.getAttribute("alt"),"");assert.equal(await img.getAttribute("aria-hidden"),"true");assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.currentSrc.startsWith(location.origin+"/atelier/");}));
+        }
+        if(route==="/"){
+          const hero=page.locator("img[data-atelier=hero]");
+          if(await hero.count()){assert.equal(await page.locator(".hero-brand .hero-ornament").isVisible(),false);assert.ok(await hero.evaluate(el=>el.getBoundingClientRect().width>0));}
+          else assert.ok(await page.locator(".hero-brand .hero-ornament").isVisible(),"art transfer pending: preserve fallback");
+          console.log("ATELIER_BROWSER "+JSON.stringify({engine,profile,hero:await hero.count()?"rendered":"transfer-pending"}));
+        }
         if(route === "/artists/sara-berlin") { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/artists"); }
         if(route.startsWith("/information/")) { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/information"); assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible()); }
         if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin" && !route.startsWith("/information/")) {

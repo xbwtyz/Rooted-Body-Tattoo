@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {atelierAssets} from "../apps/web/src/content/atelier-assets.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -67,6 +69,16 @@ try {
     assert.equal((await asset.arrayBuffer()).byteLength,expected);
     measurements.push({route:path,assetBytes:expected});
   }
+  const artwork=[];
+  for(const [key,a] of Object.entries(atelierAssets)){
+    const response=await fetch("http://127.0.0.1:"+port+"/atelier/"+a.filename);
+    if(response.status===404){artwork.push({key,state:"transfer-pending"});continue;}
+    assert.equal(response.status,200);assert.match(response.headers.get("content-type")||"",/image\/webp/);
+    const b=Buffer.from(await response.arrayBuffer());assert.equal(b.length,a.bytes);assert.equal(createHash("sha256").update(b).digest("hex"),a.sha256);
+    artwork.push({key,state:"verified",bytes:b.length});
+  }
+  assert.ok(artwork.every(a=>a.state==="verified")||artwork.every(a=>a.state==="transfer-pending"),"Do not qualify a partial artwork transfer");
+  console.log("ATELIER_ASSETS "+JSON.stringify(artwork));
   for(const legacy of ["/blank-4","/sara-booking-seattle","/sara-inquiry","/intake-form","/aftercare","/copy-of-tattoo","/event"]){
     const response=await fetch("http://127.0.0.1:"+port+legacy,{redirect:"manual"});
     assert.equal(response.status,404,"legacy redirect must remain inactive: "+legacy);

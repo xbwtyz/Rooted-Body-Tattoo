@@ -6,7 +6,7 @@ Purpose: transform qualified synthetic capabilities into coherent, beautiful, ro
 | V-01 The Garden Atlas | Information architecture, route map, navigation and task flows by role; [review blueprint](garden-atlas.md), /preview/atlas | Candidate CI and owner wireframe review pending; no new live private paths |
 | V-02 The Color of Art | Scoped candidate tokens, reusable controls and /preview/color showcase; [visual system](../brand/color-of-art.md) | Candidate CI and owner visual review pending |
 | V-03 The Welcoming Garden | Candidate public redesign and safe artist-specific sample entry; [review notes](../brand/welcoming-garden.md) | Candidate CI and owner visual review pending; no tattoo-style filter |
-| V-03A The Botanical Atelier | Supporting original decorative asset track; [asset plan](../brand/botanical-atelier.md) | Planning approved; generation, asset incorporation and final visual review separately gated |
+| V-03A The Botanical Atelier | Supporting original decorative asset track; [asset plan](../brand/botanical-atelier.md) | Generation and incorporation approved; optimized artwork prepared, code staged; binary transfer and rendered CI qualification pending |
 | V-04 The Visitor's Journey | Guided instant/approval booking, duration, time, intake, quote, checkout | Reuse qualified engines; explicit prices and states, no hidden policy inventions |
 | V-05 The Returning Guest | Appointment history, optional account and recovery, payment/review status | Scoped privacy; no sensitive guest bypass |
 | V-06 The Artist's Sanctuary | Artist navigation, profile/portfolio, calendar, requests, financial/notification settings | Artist autonomy and role parity; no management overrides |
