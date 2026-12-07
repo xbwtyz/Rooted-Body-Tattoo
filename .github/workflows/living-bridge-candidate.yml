@@ -1,18 +1,19 @@
-name: Living Bridge Candidate
+name: Living Bridge Witness
 on:
   pull_request:
     paths:
-      - 'apps/web/src/server/living-bridge.ts'
+      - 'apps/web/src/server/**'
       - 'tests/database/living-bridge-driver.mjs'
       - 'scripts/ci-living-bridge.sh'
       - '.github/workflows/living-bridge-candidate.yml'
       - 'package.json'
       - 'package-lock.json'
+      - 'supabase/**'
 permissions:
   contents: read
 jobs:
   bridge:
-    name: Dependency and TLS candidate
+    name: Locked dependencies and TLS witness
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -30,9 +31,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: '.nvmrc'
-      - name: Generate and qualify pinned candidate
+      - name: Qualify committed pinned dependencies
         run: bash scripts/ci-living-bridge.sh
-      - name: Preserve candidate manifests
+      - name: Preserve qualified manifests
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Never modify tracked manifests in the real checkout outside this disposable runner.
-npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund pg@8.23.1 @supabase/supabase-js@2.120.0
-npm install --package-lock-only --ignore-scripts --save-exact --save-dev --no-audit --no-fund @types/pg@8.23.1
+# Install only from the reviewed committed lock. No registry re-resolution.
+git ls-files --error-unmatch package.json package-lock.json
 npm ci --ignore-scripts --no-audit --no-fund
 npm audit --audit-level=high
 npm run typecheck
 node --experimental-strip-types tests/database/living-bridge-driver.mjs
-# Export complete candidate lock with a checksum and manageable log lines;
-# no repository writes or credentials. Existing Seed Checks use original lock.
-node --input-type=module <<'NODE'
-import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
-for(const path of ['package.json','package-lock.json']){
- const b=readFileSync(path);const s=b.toString('base64');
- console.log('BRIDGE_LOCK_BEGIN '+path+' '+createHash('sha256').update(b).digest('hex')+' '+s.length);
- for(let i=0;i<s.length;i+=3000)console.log('BRIDGE_LOCK_CHUNK '+path+' '+i+' '+s.slice(i,i+3000));
- console.log('BRIDGE_LOCK_END '+path);
-}
-NODE
+git diff --exit-code -- package.json package-lock.json
 # Separate PostgreSQL container with no network or port mappings. Run the
 # actual node driver inside it, with a fresh CI-only CA and TLS certificate.
 tmp="$(mktemp -d)"
