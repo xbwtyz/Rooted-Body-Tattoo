@@ -1042,6 +1042,8 @@ try {
       assert.equal(await page.getByTestId("observatory-case-demo-artist-b-appointment").count(),0);
       assert.doesNotMatch(await obsHistory.innerText(),/example\.invalid|demo-client|sample-support-a|Abstract botanical study/);
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-observatory-cases.png",fullPage:true});
+      await obsPurpose.selectOption("financial-reconciliation");assert.equal(await obsHistory.count(),0);assert.doesNotMatch(await obsMessage.innerText(),/Authorized case projection recorded/);
+      await obsPurpose.selectOption("booking-support");await obsRead.click();assert.match(await obsHistory.innerText(),/2 authorized case records/);
       await observatory.getByRole("button",{name:"Advance case review clock 30 minutes"}).click();assert.equal(await obsHistory.count(),0);
       await obsRead.click();assert.match(await obsHistory.innerText(),/1 authorized case records/);
       assert.equal(await page.getByTestId("observatory-case-demo-artist-a-request").count(),0);
@@ -1187,7 +1189,65 @@ try {
    await keyboardActivate(access.getByRole("button",{name:"End management session"}),access);await focused(access.getByLabel("Observatory sample session"));assert.equal(await access.getByTestId("observatory-case-history").count(),0);
    assert.deepEqual(accessErrors,[]);assert.deepEqual(accessExternal,[]);assert.deepEqual(accessWrites,[]);
   }catch(error){await access.screenshot({path:dir+"/accessible-failure.png",fullPage:true}).catch(()=>{});throw error;}finally{await accessContext.close();await writeFile(dir+"/accessible-evidence.json",JSON.stringify(accessibleEvidence,null,2)+"\n");}
+  // GB integrated navigation across candidate experiences. This does not pretend
+  // separate fictional browser stores are a shared authenticated database.
+  const bloomContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  const bloom=await bloomContext.newPage(),bloomRows=[],bloomErrors=[],bloomExternal=[],bloomWrites=[];
+  bloom.on("pageerror",e=>bloomErrors.push(e.message));
+  bloom.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("data:"))bloomExternal.push(r.url());if(!["GET","HEAD","OPTIONS"].includes(r.method()))bloomWrites.push(r.method());});
+  async function bloomCheck(route,phase){
+   assert.equal(new URL(bloom.url()).pathname,route);
+   assert.equal(await bloom.locator("h1").innerText(),routes.find(([r])=>r===route)[1]);
+   const palette=await bloom.locator("body").evaluate(el=>({background:getComputedStyle(el).backgroundColor,color:getComputedStyle(el).color}));
+   assert.deepEqual(palette,{background:"rgb(16, 24, 20)",color:"rgb(229, 234, 230)"},route+" unified candidate chrome");
+   await accessibilityWitness(bloom,"bloom-mobile",route,phase);
+   const layout=await pocketLayout(bloom,"bloom "+route+" "+phase);
+   const row={engine,route,phase,layout,palette};bloomRows.push(row);console.log("BLOOM_BROWSER "+JSON.stringify(row));
+  }
+  async function bloomLink(name,route){
+   const start=performance.now();await bloom.getByRole("link",{name,exact:true}).click();await bloom.waitForURL(origin+route);await bloom.locator("h1").waitFor();
+   const row={engine,route,phase:"navigation",elapsedMs:performance.now()-start};bloomRows.push(row);console.log("BLOOM_BROWSER "+JSON.stringify(row));
+   await bloomCheck(route,"arrival");
+  }
+  try {
+   assert.equal((await bloom.goto(origin+"/")).status(),200);await bloomCheck("/","arrival");
+   await bloom.getByRole("navigation",{name:"Primary navigation"}).getByRole("link",{name:"Booking"}).click();await bloom.waitForURL(origin+"/booking");
+   await bloomCheck("/booking","public-booking");
+   assert.ok(await bloom.getByRole("button",{name:"Reservations unavailable"}).isDisabled());
+   await bloomLink("Open guided booking preview","/preview/booking");
+   await bloom.getByLabel("Sample artist",{exact:true}).selectOption("sample-artist-1");await bloom.getByLabel("Sample service").selectOption("fixed-session");
+   await bloom.getByRole("button",{name:"Continue to time"}).click();
+   await bloomCheck("/preview/booking","selected-service");
+   await bloomLink("Returning customer prototype","/preview/customer");
+   assert.equal(await bloom.getByTestId("returning-private").count(),1);assert.equal(await bloom.getByTestId("returning-account-detail").count(),0);
+   await bloom.getByLabel("Returning sample session").selectOption("customer-a");
+   await bloom.getByRole("button",{name:/^View visitor-booking-/}).click();
+   assert.match(await bloom.getByTestId("returning-receipt").innerText(),/\$50\.00/);
+   await bloomCheck("/preview/customer","own-history");
+   await bloomLink("Artist sanctuary","/preview/artist/sanctuary");
+   assert.equal(await bloom.getByTestId("sanctuary-denied").count(),1);assert.equal(await bloom.getByTestId("returning-account-detail").count(),0);
+   await bloom.getByLabel("Fictional session").selectOption("visiting");
+   await bloom.getByRole("navigation",{name:"Sanctuary sections"}).getByRole("button",{name:"Private finances"}).click();
+   assert.ok(await bloom.getByTestId("sanctuary-statement").isVisible());
+   await bloomCheck("/preview/artist/sanctuary","own-finance");
+   await bloomLink("Keeper observatory","/preview/management/observatory");
+   assert.equal(await bloom.getByTestId("observatory-denied").count(),1);assert.equal(await bloom.getByTestId("sanctuary-statement").count(),0);
+   await bloom.getByLabel("Observatory sample session").selectOption("management");
+   await bloom.getByRole("navigation",{name:"Observatory sections"}).getByRole("button",{name:"Private cases"}).click();
+   await bloom.getByLabel("Fictional case reference").selectOption("demo-artist-a-appointment");
+   await bloom.getByRole("button",{name:"Review granted sample case"}).click();
+   assert.match(await bloom.getByTestId("observatory-case-history").innerText(),/2 authorized case records/);
+   await bloomCheck("/preview/management/observatory","granted-case");
+   await bloom.screenshot({path:dir+"/bloom-integrated.png",fullPage:true});
+   await bloom.getByRole("button",{name:"End management session"}).click();assert.equal(await bloom.getByTestId("observatory-case-history").count(),0);
+   await bloom.getByRole("navigation",{name:"Primary navigation"}).getByRole("link",{name:"Gallery"}).click();await bloom.waitForURL(origin+"/gallery");
+   await bloomCheck("/gallery","public-return");
+   assert.equal(await bloom.getByTestId("keeper-observatory").count(),0);assert.equal(await bloom.locator(".gallery-figure").count(),3);
+   assert.doesNotMatch(await bloom.locator("main").innerText(),/demo-client|sample-support-a|visitor-booking-|example\.invalid/);
+   assert.deepEqual(bloomErrors,[]);assert.deepEqual(bloomExternal,[]);assert.deepEqual(bloomWrites,[]);
+  }catch(error){await bloom.screenshot({path:dir+"/bloom-failure.png",fullPage:true}).catch(()=>{});throw error;}finally{await bloomContext.close();await writeFile(dir+"/bloom-evidence.json",JSON.stringify(bloomRows,null,2)+"\n");}
   const evidence=await readdir(dir);
+  assert.ok(evidence.includes("bloom-integrated.png"));assert.ok(evidence.includes("bloom-evidence.json"));
   for(const name of ["public","booking","customer","artist","management"])assert.ok(evidence.includes("accessible-"+name+".png"),"missing accessibility evidence "+name);
   assert.ok(evidence.includes("accessible-evidence.json"));
   for(const name of ["gallery","booking","customer","artist","management"])assert.ok(evidence.includes("landscape-pocket-"+name+".png"),"missing Pocket evidence "+name);

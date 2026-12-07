@@ -1,6 +1,7 @@
-/* D-070: candidate public presentation, scoped by public content marker.
-   Internal preview bodies retain their original qualified styling. */
-body.public-theme:has(.public-content) {
+/* D-070 public presentation; D-079 aligns shared chrome for the four
+   candidate workspaces. Legacy wireframes and editors retain their base styling. */
+body.public-theme:has(.public-content),
+body.public-theme:has(.journey,.sanctuary) {
  --color-bg:var(--art-bg);--color-surface:var(--art-surface);--color-text:var(--art-text);
  --color-muted:var(--art-muted);--color-accent:var(--art-teal);--color-secondary:var(--art-lavender);
  --color-on-accent:var(--art-ink);--color-on-secondary:var(--art-ink);--color-border:var(--art-border);
@@ -52,18 +53,18 @@ body.public-theme:has(.public-content) {
 .public-content .booking-choice input {accent-color:var(--art-teal);}
 .public-content .notice {margin-top:0;border-left-color:var(--art-lavender);}
 .public-content .demo-inset {background:var(--art-bg);}
-body:has(.public-content) .site-header {background:var(--art-bg);}
-body:has(.public-content) .header-inner {padding-block:1.25rem;gap:1.25rem;}
-body:has(.public-content) .site-nav {gap:.35rem .8rem;}
-body:has(.public-content) .site-nav a {padding:.5rem .65rem;border-radius:var(--art-radius);}
-body:has(.public-content) .site-nav a[aria-current="page"],body:has(.public-content) .site-nav a[aria-current="location"] {color:var(--art-text);background:var(--art-raised);text-decoration-color:var(--art-lavender);}
-body:has(.public-content) .site-nav a[href="/booking"] {border:1px solid var(--art-border);}
+body:has(.public-content,.journey,.sanctuary) .site-header {background:var(--art-bg);}
+body:has(.public-content,.journey,.sanctuary) .header-inner {padding-block:1.25rem;gap:1.25rem;}
+body:has(.public-content,.journey,.sanctuary) .site-nav {gap:.35rem .8rem;}
+body:has(.public-content,.journey,.sanctuary) .site-nav a {padding:.5rem .65rem;border-radius:var(--art-radius);}
+body:has(.public-content,.journey,.sanctuary) .site-nav a[aria-current="page"],body:has(.public-content,.journey,.sanctuary) .site-nav a[aria-current="location"] {color:var(--art-text);background:var(--art-raised);text-decoration-color:var(--art-lavender);}
+body:has(.public-content,.journey,.sanctuary) .site-nav a[href="/booking"] {border:1px solid var(--art-border);}
 .studio-footer-identity {display:grid;gap:.35rem;}
 .studio-footer-nav {display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;min-width:0;}
 .studio-footer-nav a {display:inline-flex;align-items:center;min-height:44px;}
-body:has(.public-content) .site-footer {background:var(--art-surface);padding-block:clamp(1.5rem,4vw,3rem);}
-body:has(.public-content) .footer-inner {display:grid;gap:1.5rem;}
-body:has(.public-content) .footer-preview-links {border-top:1px solid var(--art-border);padding-top:1rem;font-size:.85rem;}
+body:has(.public-content,.journey,.sanctuary) .site-footer {background:var(--art-surface);padding-block:clamp(1.5rem,4vw,3rem);}
+body:has(.public-content,.journey,.sanctuary) .footer-inner {display:grid;gap:1.5rem;}
+body:has(.public-content,.journey,.sanctuary) .footer-preview-links {border-top:1px solid var(--art-border);padding-top:1rem;font-size:.85rem;}
 @media(min-width:48rem){
  .public-content .artist-card {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);}
  .public-content .artist-card .artist-photo {display:grid;align-items:center;}

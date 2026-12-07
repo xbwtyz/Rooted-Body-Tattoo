@@ -25,9 +25,9 @@
  .public-content .gallery-figure figcaption {padding:.85rem;}
 }
 @media(max-width:47.99rem){
- .header-inner,body:has(.public-content) .header-inner {align-items:center;gap:.7rem;padding-block:.75rem;}
- .site-nav,body:has(.public-content) .site-nav {display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;}
- .site-nav a,body:has(.public-content) .site-nav a {justify-content:center;padding:.4rem .3rem;min-width:0;min-height:44px;font-size:.9rem;}
+ .header-inner,body:has(.public-content,.journey,.sanctuary) .header-inner {align-items:center;gap:.7rem;padding-block:.75rem;}
+ .site-nav,body:has(.public-content,.journey,.sanctuary) .site-nav {display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;}
+ .site-nav a,body:has(.public-content,.journey,.sanctuary) .site-nav a {justify-content:center;padding:.4rem .3rem;min-width:0;min-height:44px;font-size:.9rem;}
  .site-nav a[href="/booking"] {grid-column:span 1;}
  .site-nav a[href="/information"] {grid-column:span 2;}
  .site-main {padding-block:1.25rem 2rem;}
@@ -56,8 +56,8 @@
  .sanctuary .demo-grid .surface {padding:1rem;}
 }
 @media(max-width:24rem){
- .site-nav,body:has(.public-content) .site-nav {gap:.25rem;}
- .site-nav a,body:has(.public-content) .site-nav a {font-size:.85rem;}
+ .site-nav,body:has(.public-content,.journey,.sanctuary) .site-nav {gap:.25rem;}
+ .site-nav a,body:has(.public-content,.journey,.sanctuary) .site-nav a {font-size:.85rem;}
  .art-system.journey,.art-system.sanctuary {padding:.65rem;}
  .art-system .art-panel {padding:.75rem;}
  .returning-shortcuts a {flex:1 1 6rem;justify-content:center;}

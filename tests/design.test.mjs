@@ -108,3 +108,8 @@ test("AG-05/08 accessible candidate preserves native scaling and visible focus i
  assert.match(accessibleStyles,/aria-invalid="true"/);
  assert.doesNotMatch(accessibleStyles,/user-select:\s*none|touch-action:\s*none|text-size-adjust:\s*none|outline:\s*none/i);
 });
+
+test("GB-02 shared candidate chrome remains scoped to public and integrated role workspaces",()=>{
+ assert.match(welcomeStyles,/body\.public-theme:has\(\.public-content\),\s*body\.public-theme:has\(\.journey,\.sanctuary\)/);
+ for(const token of ["bg","text","surface","border","focus"])assert.match(welcomeStyles,new RegExp("--color-"+token+":var\\(--art-"+token+"\\)"));
+});

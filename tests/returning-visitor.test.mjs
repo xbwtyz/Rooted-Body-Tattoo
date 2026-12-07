@@ -731,3 +731,62 @@ test("KO-02/03/08/09 observatory lifecycle, shared resources and defaults remain
  assert.deepEqual(h.customerView("customer-a",now).appointments,before);
  assert.equal(h.managementReport("management","studio-operations-and-finance",now).dashboard.offboarding.outstanding,2);
 });
+
+test("GB-03–07 same-ledger visitor, customer, artist and manager agree on accepted terms without broadening access",()=>{
+ const {store:h,time}=createObservatoryPreview(),before=h.managementReport("management","studio-operations-and-finance",now);
+ const hand=handoff(h),booked=h.acquireApproval("customer-a",hand,now);ok(booked);const id=booked.appointment.id;
+ const rev=own(h).revision,other=h.customerView("customer-b",now),artistB=h.artistView("visiting",b,now);
+ assert.equal(h.simulateDeposit("customer-b",rev,id,now).ok,false);
+ assert.equal(h.simulateDeposit("management",rev,id,now).ok,false);
+ assert.equal(h.appointmentChange("customer-b",rev,id,"cancel",now).ok,false);
+ assert.equal(h.priceAction("visiting",rev,id,"propose",{id:"foreign-price",price},now).ok,false);
+ assert.equal(h.priceAction("management",rev,id,"propose",{id:"manager-price",price},now).ok,false);
+ assert.equal(h.artistView("management",a,now),null);assert.equal(time.read("management",a,now),null);
+ assert.equal(h.managementCaseHistory("management",id,"booking-support",now),null);
+ assert.deepEqual(h.customerView("customer-b",now),other);
+ assert.deepEqual(h.artistView("visiting",b,now),artistB);
+ assert.equal(own(h).revision,rev);
+ ok(h.simulateDeposit("customer-a",rev,id,now));
+ const customer=own(h).appointments.find(r=>r.id===id),artist=h.artistView("resident",a,now).appointments.find(r=>r.id===id);
+ assert.equal(customer.status,"confirmed");assert.deepEqual(artist.session,customer.session);assert.deepEqual(artist.finalPrice,customer.finalPrice);assert.deepEqual(artist.creditedDeposit,customer.creditedDeposit);
+ assert.equal(h.paymentView("customer-a",id,now).receipt.amount.minor,5000);
+ for(const ref of ["anonymous","customer-b","resident","visiting","management","guest-checkout"])assert.equal(h.paymentView(ref,id,now),null);
+ assert.ok(h.notificationView("customer-a",now).some(n=>n.bookingId===id));
+ assert.ok(h.notificationView("resident",now).some(n=>n.bookingId===id));
+ for(const ref of ["anonymous","customer-b","visiting","management","guest-checkout"])assert.ok(!h.notificationView(ref,now).some(n=>n.bookingId===id));
+ const finance=h.managementReport("management","studio-operations-and-finance",now),statement=h.artistStatement("resident",a,"artist-finance",now);
+ assert.equal(finance.finance.agreedAppointmentValue.minor,before.finance.agreedAppointmentValue.minor+16000);
+ assert.equal(finance.finance.creditedDeposits.minor,before.finance.creditedDeposits.minor+5000);
+ assert.equal(statement.creditedDeposits.minor,5000);assert.equal(h.artistStatement("visiting",b,"artist-finance",now).creditedDeposits.minor,0);
+ const granted=h.managementCaseHistory("management",a+"-appointment","booking-support",now);
+ assert.equal(granted.cases.length,2);assert.ok(!granted.cases.some(c=>c.id===id));
+ assert.doesNotMatch(JSON.stringify(granted),/demo-client|example\.invalid|Abstract botanical study|fixture-charge|sample-support-a/);
+ assert.doesNotMatch(JSON.stringify(h.visitorDirectory(now)),/demo-client|example\.invalid|fixture-charge|sample-support-a/);
+ ok(h.appointmentChange("customer-a",own(h).revision,id,"cancel",now));
+ assert.equal(h.managementReport("management","studio-operations-and-finance",now).reviewIntents.cancellation,1);
+ assert.deepEqual(own(h).appointments.find(r=>r.id===id),customer);
+ ok(h.deactivate("management",h.managementView("management",now).revision,a,now));
+ assert.equal(h.artistView("resident",a,now),null);assert.equal(h.artistStatement("resident",a,"artist-finance",now),null);assert.deepEqual(h.notificationView("resident",now),[]);
+ assert.ok(!h.visitorDirectory(now).some(p=>p.artistSlug===slug));assert.ok(h.visitorDirectory(now).some(p=>p.artistSlug==="sample-artist-2"));
+ assert.deepEqual(own(h).appointments.find(r=>r.id===id),customer);assert.equal(h.paymentView("customer-a",id,now).receipt.amount.minor,5000);
+ assert.equal(h.managementReport("management","studio-operations-and-finance",now).dashboard.offboarding.outstanding,3);
+ assert.equal(h.managementCaseHistory("management",a+"-appointment","booking-support",plus(60)),null);
+ assert.equal(h.managementReport("management","studio-operations-and-finance",plus(1440)),null);assert.equal(h.customerView("customer-a",plus(1440)),null);
+});
+test("GB-08 final integrated synthetic engine timing sample with invariant checks",()=>{
+ const samples={};const measure=(key,fn)=>{const t=performance.now(),r=fn(),ms=performance.now()-t;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;};
+ for(let i=0;i<3;i++){
+  const {store:h}=createObservatoryPreview();
+  assert.equal(measure("directory",()=>h.visitorDirectory(now)).length,2);
+  const c=measure("consultationToHandoff",()=>handoff(h));
+  const r=measure("approvalCheckout",()=>h.acquireApproval("customer-a",c,now));ok(r);
+  const id=r.appointment.id;ok(measure("deposit",()=>h.simulateDeposit("customer-a",own(h).revision,id,now)));
+  assert.equal(measure("customerHistory",()=>own(h)).appointments.find(x=>x.id===id).status,"confirmed");
+  assert.equal(measure("artistWorkspace",()=>h.artistView("resident",a,now)).appointments.find(x=>x.id===id).status,"confirmed");
+  assert.equal(measure("artistStatement",()=>h.artistStatement("resident",a,"artist-finance",now)).creditedDeposits.minor,5000);
+  assert.equal(measure("managementReport",()=>h.managementReport("management","studio-operations-and-finance",now)).finance.creditedDeposits.minor,5000);
+  assert.equal(measure("authorizedCase",()=>h.managementCaseHistory("management",a+"-appointment","booking-support",now)).cases.length,2);
+  assert.equal(measure("deniedCase",()=>h.managementCaseHistory("management",id,"booking-support",now)),null);
+ }
+ console.log("BLOOM_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
+});
