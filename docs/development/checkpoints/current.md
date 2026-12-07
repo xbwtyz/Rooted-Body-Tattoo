@@ -155,3 +155,7 @@ Baseline 4b80bf3 22/22, guardian witness 25 denials. Hosted read-only verified F
 
 ## D-087 — The Sealed Gateway
 Owner approved exact eighth DEV migration after af9848d 22/22 (47879727686). Applied and verified 20261207174029 guardian_takes_root, 52 empty RLS tables, 15 invoker views, three helpers, two NOLOGIN guarded roles, zero users/sessions, zero WARN/ERROR, 36 INFO. All eight migration bodies immutable; 188 provider routines isolated from identity roles/API. See ../guardian-takes-root.md. Actual connectivity, credentials, login-capable roles, Auth configuration, account creation and deployment still separately gated. No further hosted writes or charges.
+
+
+## D-088 — The Living Connection
+Baseline 37d3d41 22/22. Owner approved LC-01–10 inactive engineering. See ../living-connection.md. Pinned connection/TLS config, trusted SDK composition, token exchange client, opaque server session/vault and PKCE/CSRF contracts, ten synthetic tests. No actual dependencies installed, durable vault or routes yet; exact hosted activation gates remain. All eight SQL bodies immutable, no hosted changes, real credentials/accounts, charges, deployment or merge. CI pending; do not poll.
