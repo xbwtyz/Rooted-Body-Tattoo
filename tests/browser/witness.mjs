@@ -888,7 +888,9 @@ try {
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-sanctuary-finance.png",fullPage:true});
       await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
       await sanctuary.getByLabel("Sample courtesy message").selectOption("thanks");
-      await sanctuary.getByLabel("Plan sample preparation instructions").check();
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),true,"Resident inherits studio preparation default");
+      await sanctuary.getByLabel("Plan sample preparation instructions").uncheck();
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),false,"Resident override saved");
       await sanctuarySession.selectOption("visiting");
       assert.deepEqual(await sanctuaryNav.getByRole("button").allTextContents(),sanctuaryNames);
       await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
@@ -901,7 +903,14 @@ try {
       assert.ok(await page.getByTestId("sanctuary-statement").isVisible());
       await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
       assert.notEqual(await sanctuary.getByLabel("Sample courtesy message").inputValue(),"thanks");
-      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),false);
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),true,"Visiting artist retains independent studio default");
+      await sanctuarySession.selectOption("resident");
+      await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
+      assert.equal(await sanctuary.getByLabel("Sample courtesy message").inputValue(),"thanks");
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),false,"Resident override survives session switch");
+      await sanctuarySession.selectOption("visiting");
+      await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),true,"Visiting default still unchanged");
       assert.equal(await sanctuaryNav.locator('[aria-current="page"]').count(),1);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       assert.equal(await sanctuary.locator("form,input[type=file],input[type=email]").count(),0);
