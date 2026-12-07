@@ -14,6 +14,22 @@ await mkdir(dir, { recursive: true });
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "apps/web", "--hostname", "127.0.0.1", "--port", String(port)], { stdio: "inherit" });
 const exited = once(server, "exit");
 let browser;
+// Native lazy images can have no active request until they approach the viewport.
+// Wait for a real loaded resource before decode; a broken image still fails.
+async function loadedImage(page,img,context,contract){
+  const src=await img.getAttribute("src");
+  const label=context+" image "+src;
+  try {
+    if(await img.getAttribute("loading")==="lazy")await img.scrollIntoViewIfNeeded();
+    const handle=await img.elementHandle();
+    assert.ok(handle,label+" missing element");
+    try {
+      await page.waitForFunction(el=>el.complete&&el.naturalWidth>0&&!!el.currentSrc,handle);
+      assert.ok(await img.evaluate(async el=>{await el.decode();return el.complete&&el.naturalWidth>0;}),label+" decode");
+      assert.ok(await img.evaluate(contract),label+" contract");
+    } finally {await handle.dispose();}
+  } catch(error){throw new Error(label+" failed loading or decoding",{cause:error});}
+}
 try {
   let ready = false;
   for (let i = 0; i < 60; i++) {
@@ -49,7 +65,7 @@ try {
         assert.equal(await page.locator(".site-header .logo-plate img").count(),1);
         assert.equal(await page.locator('[data-testid="logo-fallback"],[data-testid="portrait-fallback"]').count(),0);
         for(const img of await page.locator("img").all()){
-          assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.hasAttribute("alt")&&Number(el.getAttribute("width"))>0&&Number(el.getAttribute("height"))>0;}),route+" image contract");
+          await loadedImage(page,img,engine+" "+profile+" "+route,el=>el.naturalWidth>0&&el.hasAttribute("alt")&&Number(el.getAttribute("width"))>0&&Number(el.getAttribute("height"))>0);
         }
         if(route==="/"){
           const heroLogo=page.locator(".hero-brand .logo-plate img");
@@ -68,7 +84,7 @@ try {
           assert.equal(await page.getByRole("navigation",{name:"Studio footer"}).getByRole("link").count(),4);
         }else assert.equal(await page.locator(".public-content").count(),0);
         for(const img of await page.locator("img[data-atelier]").all()){
-          assert.equal(await img.getAttribute("alt"),"");assert.equal(await img.getAttribute("aria-hidden"),"true");assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.currentSrc.startsWith(location.origin+"/atelier/");}));
+          assert.equal(await img.getAttribute("alt"),"");assert.equal(await img.getAttribute("aria-hidden"),"true");await loadedImage(page,img,engine+" "+profile+" "+route,el=>el.naturalWidth>0&&el.currentSrc.startsWith(location.origin+"/atelier/"));
         }
         if(route==="/"){
           const hero=page.locator("img[data-atelier=hero]");
@@ -92,14 +108,14 @@ try {
           assert.ok(await page.getByText("Owner & lead artist",{exact:true}).isVisible());
           const portrait=page.locator(".artist-photo img");
           assert.equal(await portrait.count(),1,"approved portrait must render");
-          await portrait.first().scrollIntoViewIfNeeded();assert.ok(await portrait.first().evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+          await portrait.first().scrollIntoViewIfNeeded();await loadedImage(page,portrait.first(),engine+" "+profile+" "+route,el=>el.naturalWidth>0);
         }
         if(route==="/gallery"){
           assert.equal(await page.locator(".gallery-figure").count(),3);
           assert.ok(await page.getByText(/These are not tattoos/).isVisible());
         }
         if(route==="/"||route==="/artists"||route==="/artists/sara-berlin"||route==="/gallery"){
-          for(const img of await page.locator(".logo-plate img").all())assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0;}));
+          for(const img of await page.locator(".logo-plate img").all())await loadedImage(page,img,engine+" "+profile+" "+route,el=>el.naturalWidth>0);
           if(profile!=="narrow"&&route!=="/")await page.screenshot({path:dir+"/"+profile+"-"+(route==="/artists"?"directory":route==="/gallery"?"gallery":"profile")+".png",fullPage:true});
         }
         if (route === "/booking") {
