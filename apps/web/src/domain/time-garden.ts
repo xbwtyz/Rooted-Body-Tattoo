@@ -22,6 +22,7 @@ type OfferEdit=Readonly<{id:string;name:string;description:string;published:bool
 const offerEdit=(v:unknown):v is OfferEdit=>obj(v)&&exact(v,["id","name","description","published","enabled","bookingMode","durationMinutes","priceMinor"])&&isId(v.id)&&typeof v.name==="string"&&v.name.trim().length>0&&v.name.length<=100&&typeof v.description==="string"&&v.description.length<=1000&&typeof v.published==="boolean"&&typeof v.enabled==="boolean"&&(v.bookingMode===null||v.bookingMode==="both"||v.bookingMode==="instant"||v.bookingMode==="approval")&&(v.durationMinutes===null||typeof v.durationMinutes==="number")&&typeof v.priceMinor==="number"&&Number.isSafeInteger(v.priceMinor)&&v.priceMinor>=0;
 export type TimeEdit=Readonly<{slug:string;calendar:CalendarEdit;offerings:readonly OfferEdit[];busy:readonly Busy[]}>;
 export type TimeRecord=Readonly<{revision:number;profileRevision:number;catalog:BookingArtistRecord;busy:readonly Busy[];appointments:readonly Appointment[];conflicts:readonly string[]}>;
+export type BookingTimeRecord=Omit<TimeRecord,"conflicts">;
 type Stored=Readonly<{revision:number;catalog:BookingArtistRecord;busy:readonly Busy[]}>;
 type Result=Readonly<{ok:true;record:TimeRecord}>|Readonly<{ok:false;reason:"DENIED"|"STALE_REVISION"|"INVALID_EDIT"|"STALE_AUTHORITY"}>;
 const fail=(reason:Extract<Result,{ok:false}>["reason"]):Result=>({ok:false,reason});
@@ -77,9 +78,21 @@ export class TimeGarden {
  private catalogFor(row:Stored,profile:GroveRecord):BookingArtistRecord{
   return {...row.catalog,artist:profile.artist,revision:"time-"+row.revision+"-profile-"+profile.revision};
  }
- private snapshot(row:Stored,profile:GroveRecord,now:string):TimeRecord{
+ private bookingSnapshot(row:Stored,profile:GroveRecord,now:string):BookingTimeRecord{
   const catalog=this.catalogFor(row,profile),appointments=[...new Map([...this.appointments,...(this.liveAppointments?.(now)??[])].map(a=>[a.id,a])).values()].filter(a=>a.artistId===catalog.artist.id);
-  return copy({revision:row.revision,profileRevision:profile.revision,catalog,busy:row.busy,appointments,conflicts:conflicts(catalog.calendar,appointments,row.busy)});
+  return copy({revision:row.revision,profileRevision:profile.revision,catalog,busy:row.busy,appointments});
+ }
+ private snapshot(row:Stored,profile:GroveRecord,now:string):TimeRecord{
+  const base=this.bookingSnapshot(row,profile,now);
+  return {...base,conflicts:conflicts(base.catalog.calendar,base.appointments,base.busy)};
+ }
+ // Trusted booking input, not an availability decision. Retains every accepted
+ // occupied interval, busy block, profile/catalog revision and fresh authority.
+ // Only the derived historical-conflict display is omitted.
+ trustedBookingRecord(id:unknown,now:string):BookingTimeRecord|null{
+  if(!isId(id)||!isInstant(now)||now<this.clock)return null;
+  const row=this.rows.get(id),profile=this.grove.trustedRecord(id,now);
+  return row&&profile&&profile.artist.accountId===row.catalog.artist.accountId?this.bookingSnapshot(row,profile,now):null;
  }
  // Internal synthetic catalog port, not a visitor-facing API. Caller must
  // authenticate and scope each operation independently.

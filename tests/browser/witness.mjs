@@ -577,6 +577,25 @@ try {
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
       assert.deepEqual(await page.evaluate(()=>({local:localStorage.length,session:sessionStorage.length})),{local:0,session:0});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      const finalTimes={};let finalStart=performance.now();
+      const filterControl=page.getByLabel("Account filter");
+      await filterControl.selectOption("active");
+      finalTimes.filterMs=performance.now()-finalStart;
+      assert.equal(await page.getByTestId("status-demo-artist-c").count(),0);
+      const namedControls=await page.locator("main").evaluate(el=>Array.from(el.querySelectorAll("input,select,textarea")).filter(c=>!c.labels?.length&&!c.getAttribute("aria-label")&&!c.getAttribute("aria-labelledby")).length);
+      assert.equal(namedControls,0);
+      assert.equal(await page.getByRole("status").getAttribute("aria-live"),"polite");
+      await filterControl.focus();await page.keyboard.press("Tab");
+      const inviteButton=page.getByRole("button",{name:"Add sample invitation"});
+      assert.ok(await inviteButton.evaluate(el=>document.activeElement===el&&el.matches(":focus-visible")));
+      finalStart=performance.now();await page.keyboard.press("Enter");
+      assert.equal(await page.getByTestId("status-demo-invitation").innerText(),"invited");
+      finalTimes.keyboardInviteMs=performance.now()-finalStart;
+      assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      for(const ms of Object.values(finalTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
+      console.log("FLOURISHING_BROWSER "+JSON.stringify({engine,profile,...finalTimes,...canopyTimes,...singingTimes}));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-flourishing-garden.png",fullPage:true});
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -600,7 +619,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

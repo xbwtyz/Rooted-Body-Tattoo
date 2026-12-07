@@ -442,3 +442,19 @@ test("CA-07 audited case scope survives replay, failed grant and deactivation wi
  assert.equal(f.g.financialReviewHistory("manager-proof","instant-a","refund-review",t2).length,1);
  assert.deepEqual(f.r.snapshot(),before);
 });
+
+test("FG-02/04 manager grant remains purpose-bound across confirmation, replay, and authority loss",()=>{
+ const f=fixture({grants:[grant("booking-support"),grant("refund-review")]});confirm(f);
+ const snapshot=f.r.snapshot();
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","booking-support",t1).cases.length,1);
+ assert.equal(f.g.financialRecovery("manager-proof","instant-a",t1),null);
+ assert.equal(f.g.consentReadiness("manager-proof","instant-a",t1),null);
+ assert.equal(f.g.calendarPlan("manager-proof",t1),null);
+ assert.equal(f.g.financialReview(2,t1,"manager-proof",{kind:"reconciliation-review",id:"wrong-purpose",bookingId:"instant-a"}).ok,false);
+ assert.deepEqual(f.r.snapshot(),snapshot);
+ f.refs.delete("manager-proof");
+ assert.equal(f.g.dashboard("manager-proof","studio-operations",t1),null);
+ assert.equal(f.g.financeStatement("manager-proof","studio-finance",t1),null);
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","booking-support",t1),null);
+ assert.equal(f.g.operationsAuditSnapshot().length,1);
+});

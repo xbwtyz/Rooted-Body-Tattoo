@@ -552,3 +552,62 @@ test("CA-08 integrated response time samples for checkout, settings and live man
  }
  console.log("CANOPY_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
 });
+
+test("FG-03/06 checkout reads retain all booking inputs and skip only historical conflict diagnostics",()=>{
+ const f=fixture(),{h,time}=f,c=handoff(h);
+ const full=time.trustedRecord(a,now),light=time.trustedBookingRecord(a,now);
+ const {conflicts,...base}=full;assert.deepEqual(light,base);
+ light.appointments[0].occupied.start="bad";assert.deepEqual(time.trustedBookingRecord(a,now),base);
+ let fullReads=0,bookingReads=0;
+ const original=time.trustedRecord,booking=time.trustedBookingRecord;
+ time.trustedRecord=function(...args){fullReads++;return original.apply(this,args);};
+ time.trustedBookingRecord=function(...args){bookingReads++;return booking.apply(this,args);};
+ const r=h.acquireApproval("customer-a",c,now);ok(r);
+ assert.equal(fullReads,0);assert.ok(bookingReads>=4);
+ assert.equal(r.appointment.status,"awaiting_deposit");
+ assert.equal(h.acquireApproval("customer-a",c,now).ok,false);
+ ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ assert.equal(h.notificationView("customer-a",now).filter(n=>n.kind==="appointment-confirmed").length,1);
+});
+test("FG-02/03 changed busy intervals invalidate checkout and missing draft record fails closed",()=>{
+ const f=fixture(),{h,time}=f,c=handoff(h),prior=own(h);
+ const row=time.read("resident",a,now),draft=timeDraft(row);
+ ok(time.commit("resident",a,row.revision,row.profileRevision,{...draft,busy:[...draft.busy,{id:"flourishing-busy",range:session}]},now));
+ assert.equal(h.acquireApproval("customer-a",c,now).ok,false);
+ assert.deepEqual(own(h).appointments,prior.appointments);
+ const g=fixture(),handoff2=handoff(g.h),before=own(g.h),read=g.time.trustedBookingRecord;
+ g.time.trustedBookingRecord=function(id,at){return id===b?null:read.call(this,id,at);};
+ assert.equal(g.h.acquireApproval("customer-a",handoff2,now).ok,false);
+ assert.deepEqual(own(g.h).appointments,before.appointments);
+});
+test("FG-04/05 wrong-role payments and consent cannot affect guest checkout or reporting",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(h),now);ok(r);
+ const id=r.appointment.id,report=()=>h.managementReport("management","studio-operations-and-finance",now),before=report();
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ for(const ref of ["management","resident","customer-a","customer-b","guest-checkout"]){
+  assert.equal(h.simulateDeposit(ref,own(h).revision,id,now).ok,false);
+  assert.equal(h.paymentView(ref,id,now),null);
+ }
+ assert.equal(h.setCommunicationConsent("guest-checkout",own(h).revision,{marketingEmail:true,sms:true},now).ok,false);
+ assert.equal(h.guestAction("guest-checkout",id,"cancel",now),"step-up-required");
+ assert.deepEqual(report(),before);
+ assert.deepEqual(h.notificationView("management",now),[]);
+});
+test("FG-07 final engine witness, three independent complete synthetic scenarios",()=>{
+ const samples={};
+ const measure=(key,fn)=>{const start=performance.now(),r=fn(),ms=performance.now()-start;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;};
+ for(let i=0;i<3;i++){
+  const f=fixture(),{h}=f,c=handoff(h);
+  const r=measure("approvalCheckout",()=>h.acquireApproval("customer-a",c,now));ok(r);
+  ok(measure("deposit",()=>h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now)));
+  assert.equal(measure("managementReport",()=>h.managementReport("management","studio-operations-and-finance",now)).dashboard.appointments.confirmed,3);
+  assert.ok(measure("settingsRead",()=>h.notificationSettings("resident",now)));
+  assert.equal(measure("customerInbox",()=>h.notificationView("customer-a",now)).length,4);
+  const guest=fixture();visible(guest);const payload=instantPayload(guest.h);
+  const booked=measure("instantCheckout",()=>guest.h.acquireInstant("guest-checkout",guest.h.visitorWorkspaceRevision("guest-checkout",now),payload,now));ok(booked);
+  measure("recoveryRequest",()=>guest.h.requestGuestRecovery({bookingId:booked.appointment.id,email:sampleGuest.email},now));
+  ok(measure("recoveryRedemption",()=>guest.h.redeemGuestMailbox("guest-checkout",booked.appointment.id,now)));
+ }
+ console.log("FLOURISHING_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
+});

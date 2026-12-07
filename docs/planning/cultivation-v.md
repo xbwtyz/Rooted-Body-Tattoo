@@ -1,0 +1,17 @@
+# Cultivation V — The Art of the Garden (proposed)
+Purpose: transform qualified synthetic capabilities into coherent, beautiful, role-specific experiences. Each operation requires bounded approval. Keep engines, authorization, privacy, limits and unresolved policies intact; no production release, actual integrations or hosted changes authorized. Existing logo and green/lavender/teal direction, not beige/pastel; visual proposals require Studio Review. Synthetic data only.
+
+| Operation | Outcome | Acceptance |
+|---|---|---|
+| V-01 The Garden Atlas | Information architecture, route map, navigation and task flows by role | Owner-reviewed wireframes and journeys; no exposed private paths |
+| V-02 The Color of Art | Brand tokens, typography, spacing, accessible components, existing logo | Consistent design system and contrast checks; owner review |
+| V-03 The Welcoming Garden | Public homepage, artists, gallery, education and booking entry | Mobile/desktop editorial cohesion; no tattoo-style filter |
+| V-04 The Visitor's Journey | Guided instant/approval booking, duration, time, intake, quote, checkout | Reuse qualified engines; explicit prices and states, no hidden policy inventions |
+| V-05 The Returning Guest | Appointment history, optional account and recovery, payment/review status | Scoped privacy; no sensitive guest bypass |
+| V-06 The Artist's Sanctuary | Artist navigation, profile/portfolio, calendar, requests, financial/notification settings | Artist autonomy and role parity; no management overrides |
+| V-07 The Keeper's Observatory | Management dashboard and operational case navigation | Aggregates and independently granted cases, no directory/staff notes |
+| V-08 The Pocket Garden | Mobile-first layouts, responsive navigation and interaction states | Narrow/mobile/desktop evidence and no horizontal overflow |
+| V-09 The Accessible Garden | Keyboard, focus, labels, errors, contrast, reduced motion and interaction polish | Meaningful accessibility and usability tests; no unsupported compliance claim |
+| V-10 The Garden in Bloom | Integrated visual qualification, owner QA, design gap ledger | Exact-head routine evidence; protected preview and release separately gated |
+
+Proposed sequence: V-01 wireframe approval, then V-02 design foundation; subsequent work approved in focused batches. User testing and protected preview updates require separate authorization. Live infrastructure and unresolved policy work remain separate, tracked in Cultivation IV closeout.

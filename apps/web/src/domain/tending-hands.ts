@@ -23,7 +23,7 @@ import type {RecoveryDelivery,CommunicationConsent} from "./secret-petals.ts";
 import {operationalRows,operationalDashboard} from "./keepers-ledger.ts";
 import {financialStatement,lifecycleAnalytics} from "./orchards-yield.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
-import type {TimeGarden,TimeRecord} from "./time-garden.ts";
+import type {TimeGarden,BookingTimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
 import {denseArray,isIntakeConfig} from "./intake.ts";
 import type {IntakeConfig} from "./intake.ts";
@@ -41,7 +41,7 @@ type GuestWorkspace={passage:PrivatePassage;proofs:Map<string,GuestProof>;sessio
 const recoveryAck=()=>({accepted:true as const,message:"If access is available, recovery instructions will be sent."});
 type Result=Success|Readonly<{ok:false;reason:string}>;
 const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0;
-function occupied(t:TimeRecord):OccupiedInterval[]{
+function occupied(t:BookingTimeRecord):OccupiedInterval[]{
  const artistId=t.catalog.artist.id;
  return [...t.appointments.map(a=>({artistId,kind:"confirmed" as const,range:a.occupied})),...t.busy.map(b=>({artistId,kind:"external-busy" as const,range:b.range}))];
 }
@@ -191,7 +191,7 @@ export class TendingHands {
    this.outbox=revalidateScheduledNotices(this.outbox,this.ledger.snapshot().reservations.map(reservationBooking),now);
   this.clock=now;this.revision++;return {ok:true as const,revision:this.revision};
  }
- private currentOccupancy(t:TimeRecord,now:string):OccupiedInterval[]{
+ private currentOccupancy(t:BookingTimeRecord,now:string):OccupiedInterval[]{
   return [...occupied(t),...this.ledger.snapshot().reservations.flatMap(r=>{const i=reservationOccupancy(r,now);return i?[i]:[];})];
  }
  private resourceUses(now:string):ResourceUse[]{
@@ -213,10 +213,12 @@ export class TendingHands {
   const ids=new Set(catalog.map(r=>r.artist.id)),offers=new Set(catalog.flatMap(r=>r.offerings.map(o=>o.id)));
   // Independent calendar blocks only; ledger-owned holds expire dynamically.
   const owned=new Set(this.ledger.snapshot().reservations.map(r=>r.id));
-  const occupancy:OccupiedInterval[]=catalog.flatMap(r=>{
-   const t=this.time.trustedRecord(r.artist.id,now);
-   return t?occupied({...t,appointments:t.appointments.filter(a=>!owned.has(a.id))}):[];
-  });
+  const occupancy:OccupiedInterval[]=[];
+  for(const r of catalog){
+   const t=this.time.trustedBookingRecord(r.artist.id,now);
+   if(!t||!same(t.catalog,r))return null;
+   occupancy.push(...occupied({...t,appointments:t.appointments.filter(a=>!owned.has(a.id))}));
+  }
   return this.ledger.forkCurrent({catalog,intakeConfigs:this.visitorIntake.filter(c=>ids.has(c.artistId)),
    requests:this.requests.filter(r=>ids.has(r.artistId)),occupancy,
    resources:{...this.resources,rules:this.resources.rules.filter(r=>offers.has(r.offeringId))}},now);
@@ -278,7 +280,7 @@ export class TendingHands {
   if(link.kind!=="offering")return fail("OFFERING_UNAVAILABLE");
   const row=catalog.find(r=>r.slug===link.page.artistSlug)!,o=row.offerings.find(o=>o.slug===link.offering.slug)!;
   if(!row.artist.publicPricing)return fail("PRICE_NOT_PUBLIC");
-  const t=this.time.trustedRecord(row.artist.id,now),conf=this.visitorIntake.find(c=>c.artistId===row.artist.id);
+  const t=this.time.trustedBookingRecord(row.artist.id,now),conf=this.visitorIntake.find(c=>c.artistId===row.artist.id);
   if(!t||!conf||!same(row,t.catalog)||input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_WORKSPACE");
   if(input.intakeRevision!==conf.revision)return fail("INVALID_INTAKE");
   const session=input.session,selection={artistId:row.artist.id,offeringId:o.id,mode:"instant",durationMinutes:input.durationMinutes};
@@ -291,7 +293,7 @@ export class TendingHands {
   const draft=this.checkoutDraft(now);if(!draft)return fail("STALE_AUTHORITY");
   const result=draft.beginInstant(draft.snapshot().revision,now,ctx.p,ctx.c,{id,selection,previous:available.selection,candidate,acceptedPrice:input.acceptedPrice,intake:{revision:conf.revision,answers:input.answers,references}});
   if(!result.ok)return result;
-  if(!same(stamp,this.stamp())||!same(ctx,this.checkoutActor(reference,id,now))||!same(t,this.time.trustedRecord(row.artist.id,now))||
+  if(!same(stamp,this.stamp())||!same(ctx,this.checkoutActor(reference,id,now))||!same(t,this.time.trustedBookingRecord(row.artist.id,now))||
     input.version!==this.visitorVersion(input.artistSlug,now))return fail("STALE_AUTHORITY");
   const notices=stageNotices(this.outbox,appointmentNotices(null,result.reservation),this.templates);
   if(!notices)return fail("NOTIFICATION_CONFLICT");
@@ -579,7 +581,7 @@ export class TendingHands {
   if(now<r.updatedAt)return fail("INVALID_TIME");
   if(now>=o.expiresAt)return fail("OFFER_EXPIRED");
   if(this.ledger.snapshot().reservations.some(b=>b.id===r.id))return fail("DUPLICATE_BOOKING");
-  const t=this.time.trustedRecord(r.artistId,now);
+  const t=this.time.trustedBookingRecord(r.artistId,now);
   if(!t)return fail("OFFERING_UNAVAILABLE");
   const version=this.visitorVersion(t.catalog.slug,now);
   if(!version)return fail("OFFERING_UNAVAILABLE");
@@ -588,7 +590,7 @@ export class TendingHands {
   const checked=revalidateOfferingCandidate([t.catalog],selection,now,window,this.currentOccupancy(t,now),o.selection,o.candidate);
   if(!checked.ok)return fail(checked.reason);
   if(!this.resourceCheck(o.selection.offeringId,checked.candidate.occupied,now))return fail("RESOURCE_UNAVAILABLE");
-  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedRecord(r.artistId,now))||
+  if(!same(ctx,this.customer(reference,r.customerId,now))||!same(t,this.time.trustedBookingRecord(r.artistId,now))||
     !same(stamp,this.stamp())||version!==this.visitorVersion(t.catalog.slug,now))return fail("STALE_AUTHORITY");
   return {ok:true as const,handoff:copy({workspaceRevision:this.revision,version,requestId:r.id,requestRevision:r.revision,offerId:o.id,acceptedPrice:o.price,session:o.candidate.session,expiresAt:o.expiresAt})};
  }

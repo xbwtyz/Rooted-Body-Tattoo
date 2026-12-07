@@ -10,5 +10,5 @@ Final synthetic system qualification and management operational readiness; each 
 - CA-07: integrated adversarial authorization, deactivation, guest and booking/notification integrity, recovery and fail-closed tests.
 - CA-08: engine/browser performance baseline and verified defect corrections, no limit changes.
 - CA-09: accessible responsive synthetic management visual readiness and manual QA checklist; no production-grade UI claim.
-- CA-10: final evidence, gap ledger, protected preview readiness and proposed Cultivation V — The Art of the Garden (dedicated information architecture, role-specific UX, guided booking, design consistency and manual usability qualification).
+- CA-10: final synthetic witness, requirements/gap ledger, checkout-path optimization and ten-operation Cultivation V roadmap; candidate CI pending. See ../development/flourishing-garden.md and cultivation-v.md. Protected preview update remains separately gated.
 Proposed batches 01–03, 04–06, 07–09, 10; no automatic approval, Root Audit, deployment, merge or production. A protected preview update requires separate authorization.
