@@ -1053,7 +1053,20 @@ try {
   pocket.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("data:"))touchExternal.push(r.url());if(!["GET","HEAD","OPTIONS"].includes(r.method()))touchWrites.push(r.method());});
   async function portrait(){await pocket.setViewportSize({width:768,height:1024});}
   async function landscape(){await pocket.setViewportSize({width:844,height:390});}
-  async function openPocket(route){await portrait();const started=performance.now();const r=await pocket.goto(origin+route);assert.equal(r.status(),200,route);await pocket.locator("h1").waitFor();pocketLog("tablet",route,"load",{readyMs:performance.now()-started,...await pocketPayload(pocket),layout:await pocketLayout(pocket,"tablet "+route)});}
+  const pocketVisited=new Set();
+  async function openPocket(route){
+   await portrait();const started=performance.now(),r=await pocket.goto(origin+route),status=r.status(),revisit=pocketVisited.has(route);
+   if(revisit&&status===304)assert.equal(new URL(r.url()).pathname,route,"Cache revalidation must target requested route");
+   else assert.equal(status,200,route);
+   await pocket.locator("h1").waitFor();
+   assert.equal(await pocket.locator("h1").count(),1,route);
+   assert.equal(await pocket.locator("h1").innerText(),routes.find(([path])=>path===route)[1],route+" rendered heading");
+   assert.equal(await pocket.locator("main").count(),1,route);
+   assert.equal(new URL(pocket.url()).pathname,route);
+   assert.ok(await pocket.getByText("Development preview · Not accepting bookings or payments",{exact:true}).isVisible());
+   pocketVisited.add(route);
+   pocketLog("tablet",route,"load",{httpStatus:status,revisit,readyMs:performance.now()-started,...await pocketPayload(pocket),layout:await pocketLayout(pocket,"tablet "+route)});
+  }
   async function rotatePocket(route){await landscape();pocketLog("landscape",route,"layout",await pocketLayout(pocket,"landscape "+route));}
   async function measured(route,action,perform,verify){const started=performance.now();await perform();await verify();pocketLog("tablet",route,"interaction",{action,elapsedMs:performance.now()-started,layout:await pocketLayout(pocket,route+" "+action)});}
   try {
