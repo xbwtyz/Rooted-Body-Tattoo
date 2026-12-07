@@ -39,3 +39,6 @@ docker cp apps/web/src bridge-tls:/tmp/bridge/apps/web/src
 docker cp tests/database/living-bridge-driver.mjs bridge-tls:/tmp/bridge/tests/database/living-bridge-driver.mjs
 docker cp node_modules bridge-tls:/tmp/bridge/node_modules
 docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node --experimental-strip-types tests/database/living-bridge-driver.mjs --tls
+
+# FB: preserve the preceding independent TLS witness, then qualify complete schema.
+bash scripts/ci-first-breath-database.sh

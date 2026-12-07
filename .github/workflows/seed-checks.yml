@@ -177,7 +177,9 @@ jobs:
       - name: Build production preview
         run: npm run build
       - name: Browser witnesses
-        run: node tests/browser/witness.mjs ${{ matrix.browser }}
+        run: |
+          node tests/browser/witness.mjs ${{ matrix.browser }}
+          node --experimental-strip-types tests/browser/first-breath.mjs ${{ matrix.browser }}
       - name: Preserve browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

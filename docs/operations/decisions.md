@@ -143,3 +143,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-091 | The Living Bridge LB-01–10, staged dependency candidate | Owner green approved inactive integration; registry DNS unavailable, separate read-only CI lock generation and actual SDK/TLS witness; no hosted changes or costs; all nine migrations and existing checks retained. |
 
 | D-092 | The Living Bridge Stage B | Owner green approved exact qualified npm lock adoption and enduring driver/SDK/TLS witness; nine migrations unchanged; no hosted activation or charges. |
+
+| D-093 | The First Breath FB-01–10 | Owner green approved inactive HTTP handlers and integrated actual driver/SDK/vault disposable qualification; no hosted writes, credentials, accounts, charges, deployment or merge. |

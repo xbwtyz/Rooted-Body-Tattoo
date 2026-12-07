@@ -9,6 +9,7 @@ import {PersistentIdentityAuthority} from "./persistent-identity.ts";
 import {ServerIdentityBoundary} from "./identity-boundary.ts";
 import {PostgresSessionVault,VaultCipher} from "./secret-garden.ts";
 import {ServerSessionCoordinator,SupabaseTokenClient} from "./living-session.ts";
+import {createAuthHandlers,SupabaseAuthActions} from "./first-breath.ts";
 if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 const require=createRequire(import.meta.url);
 type ManagedPool=PgPoolPort&{end():Promise<void>;on(event:"error",listener:()=>void):unknown};
@@ -83,5 +84,6 @@ export function buildLivingBridge(env:Readonly<Record<string,string|undefined>>,
  const vault=new PostgresSessionVault(pinned,cipher,clock,retentionMs);
  const sessions=new ServerSessionCoordinator(vault,new SupabaseTokenClient(config.publishableKey,fetcher),verifier,clock);
  const identity=new ServerIdentityBoundary(devIssuer,verifier,new PersistentIdentityAuthority(new GatewayPostgresIdentityBackend(pinned)),()=>new Date(clock()).toISOString());
- return {sessions,identity,vault,close:()=>pool.end()};
+ const handle=createAuthHandlers(config.siteOrigin,sessions,identity,new SupabaseAuthActions(config.publishableKey,fetcher,config.siteOrigin));
+ return {sessions,identity,vault,handle,close:()=>pool.end()};
 }

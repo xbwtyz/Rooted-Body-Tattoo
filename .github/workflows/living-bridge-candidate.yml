@@ -4,6 +4,9 @@ on:
     paths:
       - 'apps/web/src/server/**'
       - 'tests/database/living-bridge-driver.mjs'
+      - 'tests/database/first-breath-postgres.mjs'
+      - 'tests/fixtures/first-breath.mjs'
+      - 'scripts/ci-first-breath-database.sh'
       - 'scripts/ci-living-bridge.sh'
       - '.github/workflows/living-bridge-candidate.yml'
       - 'package.json'
