@@ -83,3 +83,10 @@ test("CO-02 candidate styling remains scoped and uses no imported fonts",()=>{
  assert.doesNotMatch(artStyles,/@font-face|@import|url\(/i);
  assert.match(artStyles,/min-height:44px/);
 });
+
+const welcomeStyles=readFileSync(new URL("../apps/web/src/styles/welcoming.css",import.meta.url),"utf8");
+test("WG-01–09 public palette aliases reuse qualified candidate semantic colors",()=>{
+ for(const [legacy,candidate] of [["bg","bg"],["surface","surface"],["text","text"],["muted","muted"],["accent","teal"],["secondary","lavender"],["border","border"],["focus","focus"],["canopy","raised"]])assert.ok(welcomeStyles.includes("--color-"+legacy+":var(--art-"+candidate+")"),legacy);
+ assert.match(welcomeStyles,/body\.public-theme:has\(\.public-content\)/);
+ assert.doesNotMatch(welcomeStyles,/@font-face|@import|url\(/i);
+});

@@ -9,6 +9,7 @@ import "../styles/site.css";
 import "../styles/demo.css";
 import "../styles/atlas.css";
 import "../styles/art.css";
+import "../styles/welcoming.css";
 
 export const metadata: Metadata = {
   title: { default: "Rooted Body Tattoo | Development preview", template: "%s | Rooted Body Tattoo" },
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
-      <body>
+      <body className="public-theme">
         <a className="skip-link" href="#main-content">Skip to content</a>
         <div className="preview-banner" role="note">Development preview · Not accepting bookings or payments</div>
         <header className="site-header">
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <main id="main-content" tabIndex={-1} className="site-width site-main">{children}</main>
         <footer className="site-footer">
           <div className="site-width footer-inner">
-            <span>Rooted Body Tattoo · Studio website preview</span>
+            <div className="studio-footer-identity"><span>Rooted Body Tattoo · Studio website preview</span><p>Seattle · Artist portfolios and appointment information</p></div><nav aria-label="Studio footer" className="studio-footer-nav"><Link href="/artists">Meet the artists</Link><Link href="/gallery">View the gallery</Link><Link href="/booking">Explore booking</Link><Link href="/information">Studio guidance</Link></nav>
             <div className="footer-preview-links"><Link href="/design-preview">Design foundation</Link><Link href="/preview/atlas">Garden Atlas review</Link><Link href="/preview/color">Color of Art review</Link><Link href="/preview/artist">Artist prototype</Link><Link href="/preview/management">Management prototype</Link></div>
           </div>
         </footer>

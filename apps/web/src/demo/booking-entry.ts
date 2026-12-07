@@ -13,6 +13,11 @@ export function updateChoice(choice:DemoChoice,action:DemoAction,allowed:readonl
  default:return choice;
  }
 }
+// URL selection is an advisory fixture choice, never proof of artist availability.
+export function choiceFromQuery(query:string,allowed:readonly string[]):DemoChoice{
+ const values=new URLSearchParams(query).getAll("artist");
+ return values.length===1?updateChoice(emptyChoice,{type:"artist",slug:values[0]},allowed):emptyChoice;
+}
 export function describeChoice(choice:DemoChoice):readonly string[]{
  if(!choice.artistSlug||!choice.mode||!choice.session)return [];
  const session=choice.session==="defined"?"Artist-defined duration and price":"Client-selected duration and estimated price";

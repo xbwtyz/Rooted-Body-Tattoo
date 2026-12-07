@@ -7,7 +7,7 @@ import { Surface } from "../../components/ui/surface";
 export const metadata: Metadata = { title: "Booking", description: "Explore fictional instant and artist-approved booking scenarios. No reservations or payments." };
 export default function Booking() {
   return (
-    <>
+    <div className="public-content public-booking">
       <PageIntro eyebrow="Appointments" title="Booking">The future booking experience will support artist-controlled direct booking and appointment requests.</PageIntro>
       <section aria-label="Booking options" className="section-grid two-columns">
         <Surface><h2>Direct booking</h2><p>Choose an available session when the artist enables instant booking.</p></Surface>
@@ -15,6 +15,6 @@ export default function Booking() {
       </section>
       <aside className="notice" aria-label="Booking availability"><strong>Booking is not available in this preview.</strong><p>No appointment form, account, deposit or payment collection is connected.</p></aside>
       <BookingEntry artists={publicContent.artists().map(a=>({slug:a.slug,name:a.name}))}/>
-    </>
+    </div>
   );
 }

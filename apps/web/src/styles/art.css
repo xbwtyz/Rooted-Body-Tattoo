@@ -1,5 +1,5 @@
 /* D-069: scoped candidate design system. Existing root tokens untouched. */
-.art-system {
+.public-theme, .art-system {
  --art-bg: #101814;
  --art-surface: #1C342B;
  --art-raised: #294138;
@@ -20,6 +20,8 @@
  --art-font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
  --art-space-1:.25rem; --art-space-2:.5rem; --art-space-3:.75rem; --art-space-4:1rem; --art-space-5:1.5rem; --art-space-6:2rem; --art-space-7:3rem;
  --art-radius:.75rem; --art-radius-panel:1.25rem;
+}
+.art-system {
  color:var(--art-text);background:var(--art-bg);font-family:var(--art-font-body);
  display:grid;gap:var(--art-space-6);padding:clamp(1rem,3vw,2.5rem);border-radius:var(--art-radius-panel);min-width:0;
 }

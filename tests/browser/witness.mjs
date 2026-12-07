@@ -57,6 +57,11 @@ try {
         assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
         assert.ok(await page.getByText("Development preview · Not accepting bookings or payments", { exact: true }).isVisible());
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), route + " overflows " + profile);
+        if(!route.startsWith("/preview/")&&route!=="/design-preview"){
+          assert.equal(await page.locator(".public-content").count(),1);
+          assert.equal(await page.locator("body").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(16, 24, 20)");
+          assert.equal(await page.getByRole("navigation",{name:"Studio footer"}).getByRole("link").count(),4);
+        }else assert.equal(await page.locator(".public-content").count(),0);
         if(route === "/artists/sara-berlin") { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/artists"); }
         if(route.startsWith("/information/")) { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/information"); assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible()); }
         if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin" && !route.startsWith("/information/")) {
@@ -125,6 +130,16 @@ try {
       await page.getByRole("link",{name:"View Sara Berlin's profile"}).click();
       await page.waitForURL(origin+"/artists/sara-berlin");
       assert.equal(await page.locator("h1").innerText(),"Sara Berlin");
+      await page.getByRole("link",{name:"Booking preview",exact:true}).click();
+      await page.waitForURL(origin+"/booking?artist=sara-berlin");
+      await page.locator('input[name="sample-artist"]:enabled').waitFor();
+      assert.equal(await page.getByRole("radio",{name:"Sara Berlin",exact:true}).isChecked(),true);
+      assert.equal(await page.getByRole("radio",{name:"Artist approval example"}).isChecked(),false);
+      assert.equal(await page.getByRole("button",{name:"Reservations unavailable"}).isDisabled(),true);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-artist-booking-link.png",fullPage:true});
+      await page.goto(origin+"/booking?artist=unknown");
+      await page.locator('input[name="sample-artist"]:enabled').waitFor();
+      assert.equal(await page.getByRole("radio",{name:"Sara Berlin",exact:true}).isChecked(),false);
       await page.goto(origin + "/preview/artist");
       await page.getByRole("button",{name:"Save sample profile"}).waitFor();
       await page.getByLabel("Display name").fill("Sample revised");
@@ -680,7 +695,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

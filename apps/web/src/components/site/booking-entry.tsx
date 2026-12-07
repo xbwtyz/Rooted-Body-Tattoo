@@ -1,11 +1,12 @@
 "use client";
 import {useState,useEffect} from "react";
-import {emptyChoice,updateChoice,describeChoice} from "../../demo/booking-entry";
+import {emptyChoice,updateChoice,describeChoice,choiceFromQuery} from "../../demo/booking-entry";
 import type {DemoAction} from "../../demo/booking-entry";
 type ArtistOption=Readonly<{slug:string;name:string}>;
 export function BookingEntry({artists}:{artists:readonly ArtistOption[]}){
  const [choice,setChoice]=useState(emptyChoice);
- const [ready,setReady]=useState(false);useEffect(()=>setReady(true),[]);
+ const [ready,setReady]=useState(false);
+ useEffect(()=>{setChoice(choiceFromQuery(window.location.search,artists.map(a=>a.slug)));setReady(true);},[artists]);
  const allowed=artists.map(a=>a.slug);
  const steps=describeChoice(choice);
  const apply=(action:DemoAction)=>setChoice(prev=>updateChoice(prev,action,allowed));

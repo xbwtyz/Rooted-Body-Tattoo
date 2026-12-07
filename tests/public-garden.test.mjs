@@ -20,3 +20,10 @@ test("gallery samples are layout-only and have distinct ratios",()=>{
 test("approved image resolver emits only local manifest URLs or safe fallback",()=>{
  for(const key of Object.keys(brandAssets)){const actual=approvedAsset(key);assert.ok(actual===null||actual==="/brand/"+brandAssets[key].filename);}
 });
+
+import {choiceFromQuery} from "../apps/web/src/demo/booking-entry.ts";
+test("WG-06 artist-specific preview links accept exactly one published artist and no booking state",()=>{
+ const allowed=["sara-berlin"];
+ assert.deepEqual(choiceFromQuery("?artist=sara-berlin&mode=instant&session=defined",allowed),{artistSlug:"sara-berlin",mode:null,session:null});
+ for(const query of ["","?artist=unknown","?artist=sara-berlin&artist=unknown","?artist=sara-berlin&artist=sara-berlin","?artist=__proto__"])assert.deepEqual(choiceFromQuery(query,allowed),{artistSlug:null,mode:null,session:null});
+});
