@@ -67,10 +67,15 @@ try {
         }
         if(route==="/"){
           const hero=page.locator("img[data-atelier=hero]");
-          if(await hero.count()){assert.equal(await page.locator(".hero-brand .hero-ornament").isVisible(),false);assert.ok(await hero.evaluate(el=>el.getBoundingClientRect().width>0));}
-          else assert.ok(await page.locator(".hero-brand .hero-ornament").isVisible(),"art transfer pending: preserve fallback");
-          console.log("ATELIER_BROWSER "+JSON.stringify({engine,profile,hero:await hero.count()?"rendered":"transfer-pending"}));
+          assert.equal(await hero.count(),1,"required hero artwork");
+          assert.equal(await page.locator(".hero-brand .hero-ornament").isVisible(),false);
+          assert.ok(await hero.evaluate(el=>el.getBoundingClientRect().width>0));
+          assert.equal(await page.locator("img[data-atelier=divider]").count(),1);
+          assert.equal(await page.locator("img[data-atelier=texture]").count(),1);
+          console.log("ATELIER_BROWSER "+JSON.stringify({engine,profile,hero:"rendered"}));
         }
+        if(route==="/gallery"){assert.equal(await page.locator("img[data-atelier=divider]").count(),1);assert.equal(await page.locator("img[data-atelier=texture]").count(),1);}
+        if(route.startsWith("/information/"))assert.equal(await page.locator("img[data-atelier=corner]").count(),1);
         if(route === "/artists/sara-berlin") { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/artists"); }
         if(route.startsWith("/information/")) { assert.equal(await page.locator('nav [aria-current="location"]').getAttribute("href"),"/information"); assert.ok(await page.getByText("Content awaiting studio approval",{exact:true}).isVisible()); }
         if (route !== "/design-preview" && !route.startsWith("/preview/") && route !== "/artists/sara-berlin" && !route.startsWith("/information/")) {

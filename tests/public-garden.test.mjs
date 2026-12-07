@@ -38,5 +38,5 @@ test("BA-06 generated artwork manifest has distinct files, exact dimensions, dig
  assert.equal(approvedAtelier("__proto__"),null);
 });
 test("BA-06 generated artwork resolves only its exact local verified bytes or fallback",()=>{
- for(const key of Object.keys(atelierAssets)){const a=approvedAtelier(key);assert.ok(a===null||a==="/atelier/"+atelierAssets[key].filename);}
+ for(const key of Object.keys(atelierAssets)){const a=approvedAtelier(key);assert.ok(a===null||a==="/atelier/"+atelierAssets[key].filename);assert.equal(a,"/atelier/"+atelierAssets[key].filename,"Required uploaded artwork: "+key);}
 });

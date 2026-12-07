@@ -72,12 +72,11 @@ try {
   const artwork=[];
   for(const [key,a] of Object.entries(atelierAssets)){
     const response=await fetch("http://127.0.0.1:"+port+"/atelier/"+a.filename);
-    if(response.status===404){artwork.push({key,state:"transfer-pending"});continue;}
     assert.equal(response.status,200);assert.match(response.headers.get("content-type")||"",/image\/webp/);
     const b=Buffer.from(await response.arrayBuffer());assert.equal(b.length,a.bytes);assert.equal(createHash("sha256").update(b).digest("hex"),a.sha256);
     artwork.push({key,state:"verified",bytes:b.length});
   }
-  assert.ok(artwork.every(a=>a.state==="verified")||artwork.every(a=>a.state==="transfer-pending"),"Do not qualify a partial artwork transfer");
+  assert.equal(artwork.length,9);assert.ok(artwork.every(a=>a.state==="verified"),"Every approved artwork must be present and digest verified");
   console.log("ATELIER_ASSETS "+JSON.stringify(artwork));
   for(const legacy of ["/blank-4","/sara-booking-seattle","/sara-inquiry","/intake-form","/aftercare","/copy-of-tattoo","/event"]){
     const response=await fetch("http://127.0.0.1:"+port+legacy,{redirect:"manual"});
