@@ -13,7 +13,9 @@ if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 const require=createRequire(import.meta.url);
 type ManagedPool=PgPoolPort&{end():Promise<void>;on(event:"error",listener:()=>void):unknown};
 type RawClient=PgConnectionPort&{on(event:"error",listener:()=>void):unknown;removeListener(event:"error",listener:()=>void):unknown};
-type RawPool=ManagedPool&{connect():Promise<RawClient>};
+// Replace, rather than intersect, the public connect signature so TypeScript
+// retains the checked-out client event methods at the driver boundary.
+type RawPool=Omit<ManagedPool,"connect">&{connect():Promise<RawClient>};
 export function createDriverPool(options:DevPoolOptions):ManagedPool{
  if(options.ssl.rejectUnauthorized!==true||options.ssl.servername!==options.host||options.ssl.minVersion!=="TLSv1.2")throw Error("BRIDGE_TLS_REQUIRED");
  const certificates=options.ssl.ca.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);

@@ -6,3 +6,7 @@ Concrete inactive bridge uses actual pg Pool and Supabase createClient through e
 
 ## Stage A corrective evidence
 Run 47894220844: npm resolution/install, audit (0 vulnerabilities), TypeScript and real SDK signature/issuer/remote-user mismatch witness passed; candidate manifests exported. TLS witness failed with a checked-out client idle-in-transaction timeout and unhandled error, obscuring the initial assertion. Corrective change wraps checked-out pg clients with an error listener and destroys failed clients, ensures each fixture checkout is released even on assertion failure, proves TLS before SET ROLE using the login role's stats visibility and verifies the exact same physical backend through the pinned adapter. Retains parameter binding, reuse, recovery and wrong-CA assertions; adds stage diagnostics; no timeout/limit changes. Existing lock unchanged until complete Stage A qualification. No hosted changes.
+
+
+## Stage A second correction
+Runs 47894975421 and 47894975473 failed on the same TS2339 errors: intersecting ManagedPool with a second connect signature retained the original PgConnectionPort overload. Replace only the raw driver connect signature using Omit, leaving public adapter types unchanged; retain checked-out error handling and every TLS assertion. All 12 Node and four database jobs and Garden Guard passed; browser checks blocked by build. Candidate dependency audit again zero vulnerabilities. Original TLS assertion remains unqualified; no timeouts changed or hosted changes.
