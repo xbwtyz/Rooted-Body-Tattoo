@@ -19,7 +19,43 @@ NEXT_TELEMETRY_DISABLED=1 npm run build
 docker cp package.json bridge-tls:/tmp/bridge/package.json
 docker cp apps/web/next.config.ts bridge-tls:/tmp/bridge/apps/web/next.config.ts
 docker cp apps/web/tsconfig.json bridge-tls:/tmp/bridge/apps/web/tsconfig.json
-docker cp apps/web/.next bridge-tls:/tmp/bridge/apps/web/.next
+# Preserve Next's relative external dependency links in their original layout.
+# Docker cp rejects links escaping the copied .next subtree even though the
+# pinned node_modules tree is already installed at the correct destination.
+# Stream only this build directory; verify every link stays inside the
+# repository and resolves to an existing target both before and after transfer.
+node --input-type=module <<'JS'
+import { readdirSync,lstatSync,realpathSync } from "node:fs";
+import { resolve,sep } from "node:path";
+const root=realpathSync(".");
+function visit(dir){
+ for(const name of readdirSync(dir)){
+  const p=resolve(dir,name),s=lstatSync(p);
+  if(s.isSymbolicLink()){
+   const target=realpathSync(p);
+   if(!target.startsWith(root+sep))throw Error("BUILD_LINK_OUTSIDE_REPO");
+  }else if(s.isDirectory())visit(p);
+ }
+}
+visit("apps/web/.next");
+JS
+tar -C apps/web -cf - .next | docker exec -i bridge-tls tar -C /tmp/bridge/apps/web -xf -
+docker exec bridge-tls /tmp/bridge-node --input-type=module -e '
+import { readdirSync,lstatSync,realpathSync } from "node:fs";
+import { resolve,sep } from "node:path";
+const root=realpathSync("/tmp/bridge");let links=0;
+function visit(dir){
+ for(const name of readdirSync(dir)){
+  const p=resolve(dir,name),s=lstatSync(p);
+  if(s.isSymbolicLink()){
+   if(!realpathSync(p).startsWith(root+sep))throw Error("BUILD_LINK_OUTSIDE_FIXTURE");
+   links++;
+  }else if(s.isDirectory())visit(p);
+ }
+}
+visit("/tmp/bridge/apps/web/.next");
+console.log("FIRST_LIGHT_BUILD_TRANSFER_OK",JSON.stringify({links}));
+'
 if test -d apps/web/public; then docker cp apps/web/public bridge-tls:/tmp/bridge/apps/web/public; fi
 docker cp tests/database/first-light-preload.cjs bridge-tls:/tmp/bridge/tests/database/first-light-preload.cjs
 docker cp tests/database/first-light-next.mjs bridge-tls:/tmp/bridge/tests/database/first-light-next.mjs
