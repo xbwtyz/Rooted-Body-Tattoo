@@ -23,7 +23,7 @@ cat <<'SQL' | q bridge_identity
 CREATE ROLE authenticator NOLOGIN NOINHERIT NOBYPASSRLS;
 GRANT anon,authenticated,service_role TO authenticator;
 CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT NOBYPASSRLS;
-CREATE SCHEMA auth;
+CREATE SCHEMA auth AUTHORIZATION supabase_auth_admin;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email varchar(255),email_confirmed_at timestamptz,is_anonymous boolean NOT NULL);
 CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id),created_at timestamptz,not_after timestamptz);
 ALTER TABLE auth.users OWNER TO supabase_auth_admin;
@@ -37,8 +37,10 @@ for f in supabase/proposals/awakened-identity.sql supabase/proposals/guardian-ta
  { printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; cat "$f"; } | q bridge_identity
 done
 cat <<'SQL' | q bridge_identity
+SET ROLE supabase_auth_admin;
 INSERT INTO auth.users VALUES('10000000-0000-4000-8000-000000000001','fixture@example.invalid',date_trunc('second',now())-interval '10 seconds',false);
 INSERT INTO auth.sessions VALUES('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',date_trunc('second',now())-interval '10 seconds',now()+interval '1 hour');
+RESET ROLE;
 SET ROLE root_identity_bootstrap_guarded;
 SELECT root_identity_gateway.guardian_bootstrap('manager-fixture','10000000-0000-4000-8000-000000000001','fixture@example.invalid','fixture-approval','20000000-0000-4000-8000-000000000001','https://dotiwyybrvdvwdkmwylu.supabase.co/auth/v1',date_trunc('second',now())-interval '1 second',date_trunc('second',now())+interval '5 minutes',date_trunc('milliseconds',now())) AS boot \gset
 \if :boot
