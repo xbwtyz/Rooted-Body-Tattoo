@@ -159,3 +159,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-099 | The Keykeeper's Plan KP-01–10 | Owner green approved read-only inventory, owner credential setup guide and disposable preflight; no actual credentials, hosted writes, account creation, emails, activation, deployment, charges or merge. Eleven immutable migrations. |
 
 | D-100 | The Pinned Passage | Owner confirmed exact DEV session pooler hostname and green approved pinning it with disposable qualification; no actual hosted connection, credentials, hosted writes, deployment, costs or merge. |
+
+| D-101 | The Sheltered Canopy | Owner green approved one exact-head protected inactive preview. Attempt canceled by existing V-10 ignored-build freeze; no settings changed. Old preview READY; separate authorization required to repin freeze and retry. No credentials, activation, production or merge. |
