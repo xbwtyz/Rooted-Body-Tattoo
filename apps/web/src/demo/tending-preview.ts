@@ -1,6 +1,7 @@
 // Synthetic local workspace; accepted historical appointments are seeded via the
 // qualified reservation engine with an explicit zero-deposit fixture, no payments.
 import {TendingHands} from "../domain/tending-hands.ts";
+import type {OperationalGrant} from "../domain/guardian-vines.ts";
 import {SyntheticReservationLedger} from "../domain/reservations.ts";
 import {submitRequest} from "../domain/requests.ts";
 import {availabilityForOffering} from "../domain/offerings.ts";
@@ -9,7 +10,7 @@ import type {Principal} from "../domain/authorization.ts";
 import type {TrustedIdentityDirectory} from "../domain/trusted-identity.ts";
 import type {TimeGarden} from "../domain/time-garden.ts";
 import {groveNow,sampleCustomers,sampleGuest} from "./grove-preview.ts";
-export function createTendingPreview(directory:TrustedIdentityDirectory,time:TimeGarden){
+export function createTendingPreview(directory:TrustedIdentityDirectory,time:TimeGarden,caseGrants:readonly OperationalGrant[]=[]){
  const records=["demo-artist-a","demo-artist-b"].map(id=>time.trustedRecord(id,groveNow)!);
  const catalog=records.map(r=>r.catalog);
  const historical=catalog.map(r=>({...r,artist:{...r.artist,deposit:{kind:"amount" as const,amount:{currency:"USD" as const,minor:0}}}}));
@@ -40,7 +41,7 @@ export function createTendingPreview(directory:TrustedIdentityDirectory,time:Tim
   verifyGuest(reference,now){return reference==="guest-checkout"&&now>=groveNow&&now<"2030-01-02T12:00:00.000Z"?sampleGuest.id:null;},
   claimReference:"guest-claim",accountId:"demo-guest-account",
   changePolicies:catalog.map(r=>({artistId:r.artist.id,cancel:"review",reschedule:"review"}))
- });
+ },caseGrants);
  time.bindLiveAppointments(now=>hands.trustedCalendarAppointments(now));
  return hands;
 }

@@ -43,3 +43,8 @@
 .sanctuary .demo-metrics {margin-block:0;}
 @media(max-width:47.99rem){.sanctuary-nav {grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:24rem){.sanctuary-nav {grid-template-columns:minmax(0,1fr);}}
+
+/* V-07: same scoped management visual system. */
+.observatory .returning-list li {padding-block:.5rem;}
+.observatory [data-testid="observatory-case-history"] {min-width:0;overflow-wrap:anywhere;}
+.observatory .art-panel {overflow-wrap:anywhere;}

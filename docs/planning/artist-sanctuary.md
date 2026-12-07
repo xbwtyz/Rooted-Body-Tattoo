@@ -8,3 +8,5 @@ Scope choice: client-only synthetic preview, grouped related editing panels to p
 
 ### D-075 corrective qualification
 Exact head 733d30c8ca8c843744641a1a80973b7655e856d3, Seed Checks 47734325787: 19/22 passed; Chromium and Firefox failed at witness line 904 and aggregate failed. Both reached communications isolation after profile, portfolio, schedule, requests and finance checks. The new test incorrectly assumed default preparation=false; qualified optionalDefaults.studio.preparation=true. Corrected witness asserts inherited true, explicitly disables resident preparation, verifies visiting remains true, switches back to verify resident false and saved courtesy, then revisits visiting to verify independence again. No application, engine, default, limits or existing safeguards changed. Candidate CI pending; do not poll. No hosted change, merge or deployment.
+
+D-075 exact head 1e83d4762c266d320d37cbaaefe208c3e2641a84 qualified, Seed Checks 47734805468 all 22 passed; six Sanctuary browser viewport witnesses. Owner visual review outstanding.

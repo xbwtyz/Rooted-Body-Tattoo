@@ -26,7 +26,7 @@ try {
     ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"],
     ["/design-preview", "Root System Foundation"],
     ["/preview/artist", "Artist portal preview"],
-    ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"], ["/preview/atlas","The Garden Atlas"], ["/preview/color","The Color of Art"], ["/preview/booking","Guided booking preview"], ["/preview/customer","Returning customer preview"], ["/preview/artist/sanctuary","Artist sanctuary preview"],
+    ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"], ["/preview/atlas","The Garden Atlas"], ["/preview/color","The Color of Art"], ["/preview/booking","Guided booking preview"], ["/preview/customer","Returning customer preview"], ["/preview/artist/sanctuary","Artist sanctuary preview"], ["/preview/management/observatory","Keeper observatory preview"],
   ];
   const titles=new Set(),descriptions=new Set();
   const measurements=[];
@@ -54,6 +54,7 @@ try {
     assert.equal(page.headers.get("content-security-policy"), "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
     assert.equal(page.headers.get("x-robots-tag"), "noindex, nofollow");
     assert.equal(page.headers.get("x-powered-by"), null);
+    if (route === "/preview/management/observatory") {assert.doesNotMatch(html, /<form(?:\s|>)/i);assert.ok(html.includes("Management workspace unavailable"));assert.ok(!html.includes("Granted cases only"));}
     if (route === "/preview/artist/sanctuary") {assert.doesNotMatch(html, /<form(?:\s|>)/i);assert.ok(html.includes("Artist workspace unavailable"));assert.ok(!html.includes("Private financial statement"));}
     if (route === "/preview/customer") {assert.doesNotMatch(html, /<form(?:\s|>)/i);assert.ok(html.includes("Fictional customer workspace"));assert.ok(!html.includes("visitor-booking-1 · confirmed"));}
     if (route === "/preview/booking") {assert.doesNotMatch(html, /<form(?:\s|>)/i);assert.ok(html.includes("Fictional booking journey"));}
@@ -88,7 +89,7 @@ try {
   console.log("SECOND_BLOOM_PAYLOADS "+JSON.stringify(measurements));
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (nineteen routes, security headers, noindex, booking guard, missing route)");
+  console.log("Production HTTP smoke: passed (twenty routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

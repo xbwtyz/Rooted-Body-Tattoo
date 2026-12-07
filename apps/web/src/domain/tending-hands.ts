@@ -20,7 +20,8 @@ import {PrivatePassage} from "./private-passage.ts";
 import type {GuestProof} from "./private-passage.ts";
 import {recoveryDeliveryDraft,recoveryDeliveryEligibility,simulateRecoveryDelivery,recoveryAuditProjection,consentDefault,isCommunicationConsent,communicationEligibility} from "./secret-petals.ts";
 import type {RecoveryDelivery,CommunicationConsent} from "./secret-petals.ts";
-import {operationalRows,operationalDashboard} from "./keepers-ledger.ts";
+import {operationalRows,operationalDashboard,operationalCaseProjection} from "./keepers-ledger.ts";
+import type {OperationalGrant} from "./guardian-vines.ts";
 import {financialStatement,lifecycleAnalytics} from "./orchards-yield.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,BookingTimeRecord} from "./time-garden.ts";
@@ -74,12 +75,16 @@ export class TendingHands {
  private communicationConsents=new Map<string,CommunicationConsent>();
  private reportAudit:Readonly<{at:string;accountId:string;purpose:"studio-operations-and-finance";workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
  private artistStatementAudit:Readonly<{at:string;accountId:string;artistId:string;purpose:"artist-finance";workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
+ private readonly caseGrants:readonly OperationalGrant[];
+ private caseAudit:Readonly<{at:string;accountId:string;purpose:"booking-support";cases:readonly Readonly<{bookingId:string;grantId:string}>[];workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
- constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
+ constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture,caseGrants:readonly OperationalGrant[]=[]){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
    !isResourceConfig(resources)||!allocationsFit(resources)||!resources.rules.every(r=>Object.hasOwn(offeringOwners,r.offeringId))||now<directory.snapshot().now||now<ledger.snapshot().now||
    !requests.every(r=>r.updatedAt<=now&&offeringOwners[r.selection.offeringId]===r.artistId&&directory.snapshot().customers.some(c=>c.id===r.customerId)))throw Error("INVALID_TENDING_SEED");
   if(!denseArray(visitorIntake)||!visitorIntake.every(isIntakeConfig)||new Set(visitorIntake.map(c=>c.artistId)).size!==visitorIntake.length||!visitorIntake.every(c=>Object.values(offeringOwners).includes(c.artistId)))throw Error("INVALID_VISITOR_INTAKE_SEED");
+  if(!denseArray(caseGrants)||!caseGrants.every(g=>obj(g)&&isId(g.id)&&isId(g.accountId)&&isId(g.bookingId)&&g.purpose==="booking-support"&&isInstant(g.issuedAt)&&isInstant(g.expiresAt)&&g.issuedAt<g.expiresAt)||new Set(caseGrants.map(g=>g.id)).size!==caseGrants.length)throw Error("INVALID_CASE_GRANTS");
+  this.caseGrants=copy(caseGrants);
   this.visitorIntake=copy(visitorIntake);this.visitorFixture=visitorFixture;
   this.directory=directory;this.time=time;this.ledger=ledger.fork();this.requests=copy(requests);this.resources=copy(resources);this.offeringOwners=copy(offeringOwners);this.clock=now;
  }
@@ -648,6 +653,26 @@ export class TendingHands {
   this.reportAudit.push({at:now,accountId:p.accountId,purpose:why,workspaceRevision:s.revision,identityRevision:s.authority,ledgerRevision:s.ledger});
   return copy({dashboard,finance,analytics,reviewIntents});
  }
+ // KO-05: purpose-limited history over the SAME live ledger as the dashboard.
+ // The trusted fixture supplies immutable grants at construction. Callers cannot
+ // create grants, choose a customer identity or enumerate private records.
+ managementCaseHistory(reference:unknown,id:unknown,purpose:unknown,now:string){
+  if(purpose!=="booking-support"||!isId(id))return null;
+  const s=this.stamp(),count=this.caseAudit.length,p=this.manager(reference,now);
+  if(!p||!same(s,this.stamp())||count!==this.caseAudit.length||decide(p,"studio.dashboard.read",{kind:"studio"},now)!=="allow-intent")return null;
+  const grant=(bookingId:string)=>this.caseGrants.find(g=>g.accountId===p.accountId&&g.bookingId===bookingId&&g.purpose===purpose&&g.issuedAt<=now&&now<g.expiresAt);
+  if(!grant(id))return null;
+  const rows=operationalRows(this.requests,this.ledger.snapshot().reservations,now),anchors=rows.filter(r=>r.id===id);
+  if(anchors.length!==1)return null;
+  const anchor=anchors[0],identity=this.directory.snapshot(),customer=identity.customers.find(c=>c.id===anchor.customerId);
+  if(!customer||(customer.accountId!==null&&!identity.accounts.some(a=>a.id===customer.accountId&&a.status==="active"&&a.binding.kind==="customer"&&a.binding.customerId===customer.id)))return null;
+  const scoped=rows.filter(r=>r.customerId===anchor.customerId&&rows.filter(x=>x.id===r.id).length===1).flatMap(row=>{const g=grant(row.id);return g?[{row,grant:g}]:[];});
+  if(!scoped.some(x=>x.row.id===id)||!same(p,this.manager(reference,now))||!same(s,this.stamp())||count!==this.caseAudit.length||!scoped.every(x=>grant(x.row.id)?.id===x.grant.id))return null;
+  this.caseAudit.push({at:now,accountId:p.accountId,purpose,cases:scoped.map(x=>({bookingId:x.row.id,grantId:x.grant.id})),workspaceRevision:s.revision,identityRevision:s.authority,ledgerRevision:s.ledger});
+  return copy({anchor:id,scope:"granted-cases-only" as const,cases:scoped.map(x=>operationalCaseProjection(x.row))});
+ }
+ // Private diagnostic evidence; no raw audit data exposed in the UI.
+ managementCaseAuditSnapshot(){return copy(this.caseAudit);}
  // Private diagnostic evidence; never a visitor/staff notes or export feature.
  managementReportAuditSnapshot(){return copy(this.reportAudit);}
  managementView(reference:unknown,now:string){

@@ -694,3 +694,40 @@ test("AS-01–09 resident and visiting artist have same own workspace capabiliti
  }
  assert.equal(f.time.read("management",a,now),null);
 });
+
+import {createObservatoryPreview} from "../apps/web/src/demo/observatory-preview.ts";
+test("KO-05 purpose-bound same-ledger case history needs independent live grants and audits only allowed reads",()=>{
+ const {store:h}=createObservatoryPreview(),id=a+"-appointment",req=a+"-request";
+ for(const ref of ["anonymous","resident","visiting","customer-a","inactive"])assert.equal(h.managementCaseHistory(ref,id,"booking-support",now),null);
+ assert.equal(h.managementCaseHistory("management",id,"financial-reconciliation",now),null);
+ assert.equal(h.managementCaseHistory("management",b+"-appointment","booking-support",now),null);
+ assert.equal(h.managementCaseHistory("management","missing-sample-case","booking-support",now),null);
+ assert.equal(h.managementCaseAuditSnapshot().length,0);
+ const result=h.managementCaseHistory("management",id,"booking-support",now);
+ assert.equal(result.scope,"granted-cases-only");assert.deepEqual(result.cases.map(r=>r.id).sort(),[id,req].sort());
+ assert.deepEqual(Object.keys(result.cases[0]).sort(),["id","artistId","kind","status","mode","createdAt","session","holdExpiresAt"].sort());
+ assert.equal(h.managementCaseAuditSnapshot()[0].cases.length,2);
+ const partial=h.managementCaseHistory("management",id,"booking-support",plus(30));assert.deepEqual(partial.cases.map(x=>x.id),[id]);
+ assert.equal(h.managementCaseHistory("management",req,"booking-support",plus(30)),null);
+ assert.equal(h.managementCaseHistory("management",id,"booking-support",plus(60)),null);
+ assert.equal(h.managementCaseAuditSnapshot().length,2);
+});
+test("KO-02/03/08/09 observatory lifecycle, shared resources and defaults remain authorized",()=>{
+ const f=createObservatoryPreview(),h=f.store,baseline=h.managementReport("management","studio-operations-and-finance",now);
+ assert.equal(baseline.finance.agreedAppointmentValue.minor,30000);
+ assert.equal(f.invite("resident",now),false);assert.equal(f.invite("management",now),true);
+ assert.equal(h.managementReport("management","studio-operations-and-finance",now).dashboard.artists.invited,1);
+ const v=h.managementView("management",now);
+ assert.equal(h.setCapacity("resident",v.revision,"shared-chair",3,now).ok,false);
+ assert.equal(h.setCapacity("management",v.revision,"shared-chair",1,now).ok,false);
+ ok(h.setCapacity("management",v.revision,"shared-chair",5,now));
+ assert.equal(h.managementView("management",now).resources[0].capacity,5);
+ const n=h.notificationSettings("management",now);ok(h.setOptionalCommunications("management",n.revision,null,{...n.optional,preparation:false},now));
+ assert.equal(h.notificationSettings("resident",now).optional.preparation,false);
+ assert.equal(h.setOptionalCommunications("resident",h.notificationSettings("resident",now).revision,null,{preparation:true,aftercare:true},now).ok,false);
+ assert.equal(f.time.read("management",a,now),null);
+ const before=h.customerView("customer-a",now).appointments;
+ ok(h.deactivate("management",h.managementView("management",now).revision,a,now));
+ assert.deepEqual(h.customerView("customer-a",now).appointments,before);
+ assert.equal(h.managementReport("management","studio-operations-and-finance",now).dashboard.offboarding.outstanding,2);
+});

@@ -40,7 +40,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"],["/preview/customer","Returning customer preview"],["/preview/artist/sanctuary","Artist sanctuary preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"],["/preview/customer","Returning customer preview"],["/preview/artist/sanctuary","Artist sanctuary preview"],["/preview/management/observatory","Keeper observatory preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -920,6 +920,64 @@ try {
       assert.equal(await sanctuary.getByTestId("artist-request-demo-artist-b-request").count(),0);
       await page.reload();assert.equal(await page.getByTestId("sanctuary-denied").count(),1);
       console.log("SANCTUARY_BROWSER "+JSON.stringify({engine,profile,roleParity:"passed",ownScope:"passed",navigation:"passed"}));
+      await page.goto(origin+"/preview/management");
+      await page.getByRole("link",{name:"Open keeper observatory preview"}).click();
+      await page.waitForURL(origin+"/preview/management/observatory");
+      const observatory=page.getByTestId("keeper-observatory"),obsSession=observatory.getByLabel("Observatory sample session"),obsNav=observatory.getByRole("navigation",{name:"Observatory sections"}),obsMessage=page.getByTestId("observatory-message");
+      assert.equal(await page.getByTestId("observatory-denied").count(),1);
+      for(const role of ["resident","visiting","customer-a","inactive"]){
+        await obsSession.selectOption(role);assert.equal(await page.getByTestId("observatory-denied").count(),1);assert.equal(await obsNav.count(),0);assert.equal(await page.getByTestId("observatory-case-history").count(),0);
+      }
+      await obsSession.selectOption("management");
+      assert.equal(await obsNav.getByRole("button").count(),7);
+      assert.equal(await page.getByTestId("observatory-offboarding").innerText(),"0");
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-observatory-overview.png",fullPage:true});
+      await obsNav.getByRole("button",{name:"Artist accounts"}).click();
+      assert.ok(await page.getByTestId("observatory-section").evaluate(el=>el===document.activeElement));
+      await observatory.getByRole("button",{name:"Record sample invitation"}).click();
+      assert.equal(await page.getByTestId("observatory-account-demo-invitation").innerText(),"invited");
+      await observatory.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
+      await observatory.getByRole("button",{name:"Confirm observatory deactivation"}).click();
+      assert.equal(await page.getByTestId("observatory-account-demo-artist-a").innerText(),"deactivated");
+      await obsNav.getByRole("button",{name:"Overview",exact:true}).click();
+      assert.equal(await page.getByTestId("observatory-offboarding").innerText(),"2");
+      await obsNav.getByRole("button",{name:"Studio finances"}).click();
+      assert.match(await page.getByTestId("observatory-finance").innerText(),/\$300\.00/);
+      await obsNav.getByRole("button",{name:"Booking analytics"}).click();
+      assert.match(await page.getByTestId("observatory-analytics").innerText(),/lifecycle not implemented/);
+      await obsNav.getByRole("button",{name:"Shared resources"}).click();
+      await observatory.getByLabel("Sample shared capacity").fill("1");
+      await observatory.getByRole("button",{name:"Save sample capacity"}).click();
+      assert.match(await obsMessage.innerText(),/rejected/);
+      await observatory.getByLabel("Sample shared capacity").fill("5");
+      await observatory.getByRole("button",{name:"Save sample capacity"}).click();
+      assert.match(await page.getByTestId("observatory-resource").innerText(),/5 units/);
+      await obsNav.getByRole("button",{name:"Communications & policies"}).click();
+      await observatory.getByLabel("Sample courtesy message").selectOption("thanks");
+      await observatory.getByLabel("Plan sample preparation instructions").uncheck();
+      assert.equal(await observatory.getByLabel("Plan sample preparation instructions").isChecked(),false);
+      await obsNav.getByRole("button",{name:"Private cases"}).click();
+      const obsCase=observatory.getByLabel("Fictional case reference"),obsPurpose=observatory.getByLabel("Case access purpose"),obsRead=observatory.getByRole("button",{name:"Review granted sample case"});
+      await obsCase.selectOption("missing-sample-case");await obsRead.click();const obsDenied=await obsMessage.innerText();
+      await obsCase.selectOption("demo-artist-b-appointment");await obsRead.click();assert.equal(await obsMessage.innerText(),obsDenied);
+      await obsCase.selectOption("demo-artist-a-appointment");await obsPurpose.selectOption("financial-reconciliation");await obsRead.click();assert.equal(await obsMessage.innerText(),obsDenied);
+      await obsPurpose.selectOption("booking-support");await obsRead.click();
+      const obsHistory=page.getByTestId("observatory-case-history");
+      assert.match(await obsHistory.innerText(),/2 authorized case records/);
+      assert.equal(await page.getByTestId("observatory-case-demo-artist-b-appointment").count(),0);
+      assert.doesNotMatch(await obsHistory.innerText(),/example\.invalid|demo-client|sample-support-a|Abstract botanical study/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-observatory-cases.png",fullPage:true});
+      await observatory.getByRole("button",{name:"Advance case review clock 30 minutes"}).click();assert.equal(await obsHistory.count(),0);
+      await obsRead.click();assert.match(await obsHistory.innerText(),/1 authorized case records/);
+      assert.equal(await page.getByTestId("observatory-case-demo-artist-a-request").count(),0);
+      await observatory.getByRole("button",{name:"Advance case review clock 30 minutes"}).click();
+      await obsRead.click();assert.equal(await obsHistory.count(),0);assert.equal(await obsMessage.innerText(),obsDenied);
+      assert.equal(await observatory.locator("form,input[type=file],input[type=email]").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      assert.equal(await observatory.evaluate(el=>Array.from(el.querySelectorAll("input,select,textarea")).filter(c=>!c.labels?.length&&!c.getAttribute("aria-label")).length),0);
+      await observatory.getByRole("button",{name:"End management session"}).click();assert.equal(await obsNav.count(),0);assert.equal(await obsHistory.count(),0);
+      await page.reload();assert.equal(await page.getByTestId("observatory-denied").count(),1);
+      console.log("OBSERVATORY_BROWSER "+JSON.stringify({engine,profile,caseGrants:"passed",accountLifecycle:"passed",scope:"passed"}));
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -943,7 +1001,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest","sanctuary-overview","sanctuary-finance"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest","sanctuary-overview","sanctuary-finance","observatory-overview","observatory-cases"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
