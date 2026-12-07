@@ -153,3 +153,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-096 | The First Light FL-01–10 | Owner green approved read-only hosted inspection, credentialless restricted login role candidate, disposable Next runtime witness and staged activation proposal. No hosted writes, credentials, accounts, emails, charges, deployment, Root Audit, merge or production. All ten applied bodies immutable. |
 
 | D-097 | The Sunlit Passage SP-01–10 | Owner green approved bounded session-pooler adapter and disposable qualification; actual hosted endpoint, credentials and activation separately gated. Ten applied bodies immutable, no hosted writes, costs, deployment or merge. |
+
+| D-098 | The Golden Passage | Owner green approved exact qualified credentialless eleventh DEV migration; applied and catalog verified. Eleven immutable migrations, zero direct runtime-login schema/table grants, SET-only guarded role membership. No credentials, authentication activation, accounts, messages, costs, deployment or merge. |
