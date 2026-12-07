@@ -145,3 +145,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-092 | The Living Bridge Stage B | Owner green approved exact qualified npm lock adoption and enduring driver/SDK/TLS witness; nine migrations unchanged; no hosted activation or charges. |
 
 | D-093 | The First Breath FB-01–10 | Owner green approved inactive HTTP handlers and integrated actual driver/SDK/vault disposable qualification; no hosted writes, credentials, accounts, charges, deployment or merge. |
+
+| D-094 | The Open Gate OG-01–10 | Owner green approved inactive routes, login rate candidate, durable denial hardening and real DB browser witness; tenth migration disposable only, no hosted writes, accounts, credentials, charges or deployment. |

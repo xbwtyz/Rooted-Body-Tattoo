@@ -87,6 +87,7 @@ try {
     assert.equal(response.status,404,"legacy redirect must remain inactive: "+legacy);
   }
   console.log("SECOND_BLOOM_PAYLOADS "+JSON.stringify(measurements));
+  for(const path of ["/auth/login","/auth/session","/auth/portal/management","/auth/callback?code=fixture&state=fixture"]){const r=await fetch("http://127.0.0.1:"+port+path,{redirect:"manual"});assert.equal(r.status,404,"Inactive auth route "+path);assert.equal(r.headers.get("cache-control"),"private, no-store");}
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
   console.log("Production HTTP smoke: passed (twenty routes, security headers, noindex, booking guard, missing route)");

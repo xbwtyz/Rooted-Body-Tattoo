@@ -61,6 +61,7 @@ const bad="e".repeat(43),sid2="40000000-0000-4000-8000-000000000002";
 await v.putSession(bad,{...initial,sessionId:sid2,expiresAt:nowMs+1000});
 q("UPDATE root_session_vault.sessions SET envelope=repeat('x',60) WHERE handle_hash='"+hashVaultHandle(bad)+"'");
 assert.equal(await w.useSession(bad,async s=>({next:null,result:s})),null);assert.equal(q("SELECT count(*) FROM root_session_vault.sessions"),"0");
+assert.equal(q("SELECT count(*) FROM root_private.identity_session_denials WHERE session_id='"+sid2+"' AND subject='"+subject+"'"),"1");
 let denials=0;
 for(const role of ["anon","authenticated","service_role","authenticator","root_booking_reader","root_identity_bootstrap_guarded"]){
  for(const sql of ["SELECT * FROM root_session_vault.flows","SELECT * FROM root_session_vault.sessions","SELECT root_session_vault.revoke_handle(NULL,NULL)"]){

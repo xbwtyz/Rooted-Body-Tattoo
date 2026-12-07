@@ -55,3 +55,20 @@ docker exec bridge-tls mkdir -p /tmp/bridge/tests/fixtures
 docker cp tests/fixtures/first-breath.mjs bridge-tls:/tmp/bridge/tests/fixtures/first-breath.mjs
 docker cp tests/database/first-breath-postgres.mjs bridge-tls:/tmp/bridge/tests/database/first-breath-postgres.mjs
 docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node --experimental-strip-types tests/database/first-breath-postgres.mjs
+
+# OG: separate proposal after the unchanged nine-body First Breath witness.
+{ printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; cat supabase/proposals/open-gate.sql; } | q bridge_identity
+cat <<'SQL' | q bridge_identity
+SET ROLE supabase_auth_admin;
+INSERT INTO auth.sessions VALUES
+('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001',date_trunc('second',now())-interval '10 seconds',now()+interval '1 hour'),
+('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001',date_trunc('second',now())-interval '10 seconds',now()+interval '1 hour');
+RESET ROLE;
+SQL
+docker cp tests/database/open-gate-worker.mjs bridge-tls:/tmp/bridge/tests/database/open-gate-worker.mjs
+node tests/browser/node_modules/playwright/cli.js install --with-deps chromium firefox
+node --experimental-strip-types tests/browser/open-gate.mjs chromium
+node --experimental-strip-types tests/browser/open-gate.mjs firefox
+docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_private.identity_session_denials WHERE session_id IN ('20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003')" | grep -x 2
+docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_login_guard.buckets WHERE bucket='global' AND attempts<=30" | grep -x 1
+echo OPEN_GATE_PERSISTENT_WITNESS_OK

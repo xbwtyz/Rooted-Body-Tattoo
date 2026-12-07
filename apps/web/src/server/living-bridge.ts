@@ -10,6 +10,7 @@ import {ServerIdentityBoundary} from "./identity-boundary.ts";
 import {PostgresSessionVault,VaultCipher} from "./secret-garden.ts";
 import {ServerSessionCoordinator,SupabaseTokenClient} from "./living-session.ts";
 import {createAuthHandlers,SupabaseAuthActions} from "./first-breath.ts";
+import {createLoginAdmission} from "./login-admission.ts";
 if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 const require=createRequire(import.meta.url);
 type ManagedPool=PgPoolPort&{end():Promise<void>;on(event:"error",listener:()=>void):unknown};
@@ -74,7 +75,7 @@ export function loadVaultCipher(active:string,serialized:string):VaultCipher{
 }
 // No environment read, routes, secret provisioning or invocation on import.
 // Actual session lifetime must be ratified before this can be activated.
-export function buildLivingBridge(env:Readonly<Record<string,string|undefined>>,siteOrigin:string,retentionMs:number,clock:()=>number,fetcher:typeof fetch){
+export function buildLivingBridge(env:Readonly<Record<string,string|undefined>>,siteOrigin:string,retentionMs:number,clock:()=>number,fetcher:typeof fetch,requireAdmission=false){
  const config=devConnectionConfig(env,siteOrigin);
  const cipher=loadVaultCipher(env.ROOTED_VAULT_ACTIVE_KEY??"",env.ROOTED_VAULT_KEYS??"");
  if(!Number.isSafeInteger(retentionMs)||retentionMs<=0)throw Error("BRIDGE_RETENTION");
@@ -84,6 +85,7 @@ export function buildLivingBridge(env:Readonly<Record<string,string|undefined>>,
  const vault=new PostgresSessionVault(pinned,cipher,clock,retentionMs);
  const sessions=new ServerSessionCoordinator(vault,new SupabaseTokenClient(config.publishableKey,fetcher),verifier,clock);
  const identity=new ServerIdentityBoundary(devIssuer,verifier,new PersistentIdentityAuthority(new GatewayPostgresIdentityBackend(pinned)),()=>new Date(clock()).toISOString());
- const handle=createAuthHandlers(config.siteOrigin,sessions,identity,new SupabaseAuthActions(config.publishableKey,fetcher,config.siteOrigin));
+ const admit=requireAdmission?createLoginAdmission(pinned,env.ROOTED_LOGIN_GUARD_KEY??""):undefined;
+ const handle=createAuthHandlers(config.siteOrigin,sessions,identity,new SupabaseAuthActions(config.publishableKey,fetcher,config.siteOrigin),admit);
  return {sessions,identity,vault,handle,close:()=>pool.end()};
 }

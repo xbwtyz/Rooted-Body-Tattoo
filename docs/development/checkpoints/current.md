@@ -181,3 +181,7 @@ Exact d94585fc266059e74d4fadb3e070863ce6ba2c08: Seed Checks 47896668624 22/22 an
 
 ## D-093 — The First Breath
 LB qualified e2da975 22/22 and bridge witness passed. Owner green approved FB-01–10 disposable integrated authentication. See ../first-breath.md. Actual driver/gateway/vault DB and inactive handlers, synthetic provider and browser fixtures. No mounted routes, hosted activation or changes; nine migrations immutable. CI pending, do not poll.
+
+
+## D-094 — The Open Gate
+FB qualified 643c7f1, 22/22 and Living Bridge success; identity 63/63, real driver synthetic login 45.11ms, separate browsers passed. Owner green approved OG-01–10. See ../open-gate.md. Inactive mounted routes and role UI, proposed private tenth login guard migration, durable denial hardening, combined actual database browser witnesses. Nine hosted bodies unchanged; no hosted activation. CI pending, do not poll.

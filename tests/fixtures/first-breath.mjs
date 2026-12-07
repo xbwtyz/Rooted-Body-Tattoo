@@ -4,11 +4,11 @@ import {createHash,createSign,generateKeyPairSync} from "node:crypto";
 import {devAuthOrigin,devIssuer} from "../../apps/web/src/server/living-connection.ts";
 export const subject="10000000-0000-4000-8000-000000000001",sessionId="20000000-0000-4000-8000-000000000001",email="fixture@example.invalid";
 export const fixtureKey="sb_"+"publishable_fixture";
-export function providerFixture(){
+export function providerFixture(fixtureSessionId=sessionId){
  const now=Math.floor(Date.now()/1000),{publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
  const jwk={...publicKey.export({format:"jwk"}),kid:"first-breath-fixture",alg:"RS256",use:"sig"};
  const enc=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
- const base={iss:devIssuer,aud:"authenticated",sub:subject,session_id:sessionId,is_anonymous:false,email,iat:now-1,exp:now+300,role:"service_role"};
+ const base={iss:devIssuer,aud:"authenticated",sub:subject,session_id:fixtureSessionId,is_anonymous:false,email,iat:now-1,exp:now+300,role:"service_role"};
  function jwt(claims){const s=enc({alg:"RS256",kid:jwk.kid,typ:"JWT"})+"."+enc(claims);return s+"."+createSign("RSA-SHA256").update(s).sign(privateKey).toString("base64url");}
  const access=jwt(base);let challenge="",callback="",used=false,logouts=0,exchanges=0,failLogout=false;
  const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{"content-type":"application/json"}});

@@ -90,7 +90,10 @@ export class PostgresSessionVault implements SessionVault{
    if(result.next){
     if(!prior||!obj(row)||!ms(row.retire)||this.now()>=row.retire||!session(result.next)||result.next.subject!==prior.subject||result.next.sessionId!==prior.sessionId)throw Error("VAULT_SESSION_REBIND");
     await change(c,"UPDATE root_session_vault.sessions SET envelope=$2 WHERE handle_hash=$1",[hash,this.cipher.seal(result.next,sessionAAD(hash,prior.subject,prior.sessionId,row.retire))]);
-   }else if(rows.length===1){await change(c,"DELETE FROM root_session_vault.sessions WHERE handle_hash=$1",[hash]);}
+   }else if(rows.length===1){
+    // Preserve durable session denial even when ciphertext, refresh or proof fails.
+    if(await one(c,"SELECT to_jsonb(root_session_vault.revoke_handle($1::text,$2::timestamptz)) AS value",[hash,date(this.now())])!==true)throw Error("VAULT_REVOKE");
+   }
    return result.result;
   });
  }
@@ -104,9 +107,14 @@ export class PostgresSessionVault implements SessionVault{
   if(!Number.isInteger(batch)||batch<1||batch>1000)throw Error("VAULT_CLEANUP_BATCH");
   return transaction(this.pool,async c=>{
    let total=0;
-   for(const [table,column,lock] of [["flows","expires_at",""],["sessions","retire_at"," FOR UPDATE SKIP LOCKED"]]){
-    const v=await one(c,"WITH due AS (SELECT handle_hash FROM root_session_vault."+table+" WHERE "+column+"<=$1::timestamptz ORDER BY "+column+",handle_hash LIMIT $2::integer"+lock+"), removed AS (DELETE FROM root_session_vault."+table+" t USING due WHERE t.handle_hash=due.handle_hash RETURNING 1) SELECT count(*)::int AS value FROM removed",[date(this.now()),batch]);
-    if(typeof v!=="number"||!Number.isInteger(v)||v<0||v>batch)throw Error("VAULT_CLEANUP");total+=v;
+   const flows=await one(c,"WITH due AS (SELECT handle_hash FROM root_session_vault.flows WHERE expires_at<=$1::timestamptz ORDER BY expires_at,handle_hash LIMIT $2::integer), removed AS (DELETE FROM root_session_vault.flows t USING due WHERE t.handle_hash=due.handle_hash RETURNING 1) SELECT count(*)::int AS value FROM removed",[date(this.now()),batch]);
+   if(typeof flows!=="number"||!Number.isInteger(flows)||flows<0||flows>batch)throw Error("VAULT_CLEANUP");
+   total+=flows;
+   const due=await c.query("SELECT to_jsonb(handle_hash) AS value FROM root_session_vault.sessions WHERE retire_at<=$1::timestamptz ORDER BY retire_at,handle_hash LIMIT $2::integer FOR UPDATE SKIP LOCKED",[date(this.now()),batch]);
+   if(due.length>batch)throw Error("VAULT_CLEANUP");
+   for(const hash of due){
+    if(typeof hash!=="string"||! /^[a-f0-9]{64}$/.test(hash)||await one(c,"SELECT to_jsonb(root_session_vault.revoke_handle($1::text,$2::timestamptz)) AS value",[hash,date(this.now())])!==true)throw Error("VAULT_REVOKE");
+    total++;
    }
    return total;
   });

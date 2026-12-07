@@ -3,6 +3,7 @@ import {allowMutation,flowCookie,sessionCookie,opaqueCookie,privateResponseHeade
 import type {ServerSessionCoordinator} from "./living-session.ts";
 import type {ServerIdentityBoundary} from "./identity-boundary.ts";
 import {devAuthOrigin} from "./living-connection.ts";
+import type {LoginAdmission} from "./login-admission.ts";
 if(typeof window!=="undefined")throw Error("SERVER_IDENTITY_ONLY");
 type LoginInput=Readonly<{email:string;challenge:string;callbackUrl:string}>;
 export interface AuthProviderActions{
@@ -58,25 +59,29 @@ export class SupabaseAuthActions implements AuthProviderActions{
 }
 type Sessions=Pick<ServerSessionCoordinator,"begin"|"complete"|"accessForServer"|"clearLocal">;
 type Identity=Pick<ServerIdentityBoundary,"execute">;
-export function createAuthHandlers(origin:string,sessions:Sessions,identity:Identity,provider:AuthProviderActions){
+export function createAuthHandlers(origin:string,sessions:Sessions,identity:Identity,provider:AuthProviderActions,admit?:LoginAdmission){
  const site=new URL(origin);if(site.protocol!=="https:"||site.origin!==origin||site.username||site.password)throw Error("AUTH_ORIGIN");
  return async (req:Request):Promise<Response>=>{
   const url=new URL(req.url);if(url.origin!==origin)return reply(403,{ok:false});
-  const session=cookie(req.headers.get("cookie"),sessionCookie),flow=cookie(req.headers.get("cookie"),flowCookie);
+  const rawCookie=req.headers.get("cookie");
+  const session=cookie(rawCookie,sessionCookie),flow=cookie(rawCookie,flowCookie);
+  if(rawCookie&&((rawCookie.split(";").some(x=>x.trim().startsWith(sessionCookie+"="))&&!session)||(rawCookie.split(";").some(x=>x.trim().startsWith(flowCookie+"="))&&!flow)))return reply(403,{ok:false});
   const mutation=()=>allowMutation(req.method,req.headers.get("origin"),req.headers.get("sec-fetch-site"),origin);
   try{
    if(url.pathname==="/auth/begin"){
     if(!mutation()||session||url.search)return reply(403,{ok:false});
     let body:unknown;try{body=await boundedJson(req);}catch{return reply(400,{ok:false});}
     if(typeof body!=="object"||body===null||Array.isArray(body)||Object.keys(body).length!==1||!("email" in body)||!validEmail(body.email))return reply(400,{ok:false});
+    if(admit&&!await admit(body.email))return reply(429,{ok:false});
     const start=await sessions.begin();
     const cb=new URL(origin+"/auth/callback");cb.searchParams.set("state",start.state);
     // Generic response avoids distinguishing existing and unknown accounts.
-    const accepted=await provider.begin({email:body.email,challenge:start.challenge,callbackUrl:cb.href});
-    return reply(202,{ok:true},accepted?[start.cookie]:[]);
+    await provider.begin({email:body.email,challenge:start.challenge,callbackUrl:cb.href});
+    // Same status, body and cookie shape even when provider denies an email.
+    return reply(202,{ok:true},[start.cookie]);
    }
    if(url.pathname==="/auth/callback"){
-    if(req.method!=="GET"||session||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1||[...url.searchParams.keys()].length!==2||!flow)return reply(403,{ok:false});
+    if(req.method!=="GET"||session||(req.headers.has("sec-fetch-mode")&&req.headers.get("sec-fetch-mode")!=="navigate")||(req.headers.has("sec-fetch-dest")&&req.headers.get("sec-fetch-dest")!=="document")||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1||[...url.searchParams.keys()].length!==2||!flow)return reply(403,{ok:false});
     const result=await sessions.complete(flow,url.searchParams.get("state"),url.searchParams.get("code"));
     if(!result)return reply(403,{ok:false},[opaqueCookie(flowCookie,null)]);
     return redirect("/auth/landing",[result.cookie,result.clearFlow]);

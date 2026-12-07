@@ -41,3 +41,5 @@ D-090 qualified 9f3595f, Seed Checks 47892082609 22/22. D-091 [Living Bridge](..
 D-091 Stage A qualified d94585f 22/22 and bridge witness success. D-092 Stage B commits exact verified dependency lock and durable witness; pending exact-head qualification. Actual hosted activation remains gated.
 
 D-092 qualified e2da975, Seed Checks 47898756954 22/22 and Living Bridge Witness 47898756902 passed. D-093 [First Breath](../development/first-breath.md) integrated inactive authentication candidate; actual provider method, route activation and hosted changes gated.
+
+D-093 qualified 643c7f1 22/22 plus bridge witness. D-094 [Open Gate](../development/open-gate.md) candidate gated route, durable login guard and combined browser/DB; tenth migration and hosted activation separately gated.
