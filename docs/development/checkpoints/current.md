@@ -147,3 +147,7 @@ Baseline a628402, Seed Checks 47760400546 22/22; LI qualified. Owner approved HI
 
 ## D-085 — The Guardian Roots
 Baseline dbaa681, Seed Checks 47763816602 22/22; HI PostgreSQL witness qualified. Owner approved GR-01–10 disposable candidate, see ../guardian-roots.md. Restricted runtime/operator roles, private session/lock helpers and atomic bootstrap audit proposal, normalized appointment deactivation and adversarial witness. All seven applied migrations immutable; 52-table candidate only disposable. Actual provider owner, privileges, SDK/pool and activation gated. No hosted writes, accounts, credentials, charges, deployment, merge or Root Audit. CI pending; do not poll.
+
+
+## D-086 — The Guardian Takes Root
+Baseline 4b80bf3 22/22, guardian witness 25 denials. Hosted read-only verified Free, 51 empty RLS tables, seven migrations, 0 WARN/ERROR, no users/sessions. 188 PUBLIC extension routine ACLs require preserving root_private schema denial. Owner approved disposable compatibility candidate; see ../guardian-takes-root.md. D-085 not to be applied. Exact eighth proposal pending CI; no hosted writes, real accounts, credentials, charges, deployment or merge. Separate approval required.

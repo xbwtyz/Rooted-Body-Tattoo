@@ -88,6 +88,8 @@ case "$mode" in
   evergreen)
     newdb nursery_evergreen
     migrate nursery_evergreen 6
+    clone nursery_evergreen nursery_gateway_identity
+    { printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; cat supabase/proposals/awakened-identity.sql; } | docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d nursery_gateway_identity
     node --experimental-strip-types tests/database/root-network-evergreen.mjs --integrity --require-provider-boundary
     # D-082: qualify separately proposed SQL without changing any applied migration.
     clone nursery_evergreen nursery_identity_proposal
@@ -105,6 +107,7 @@ case "$mode" in
     clone nursery_boundary_owner nursery_guardian_identity
     psql_file nursery_guardian_identity supabase/proposals/awakened-identity.sql
     node --experimental-strip-types tests/database/guardian-roots-postgres.mjs
+    node --experimental-strip-types tests/database/guardian-gateway-postgres.mjs
     ;;
   storm)
     newdb nursery_storm

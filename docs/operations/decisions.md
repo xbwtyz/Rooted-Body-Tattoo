@@ -129,3 +129,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-084 | The Heart of Identity HI-01–10: PostgreSQL transaction backend and disposable integration | Owner approved bounded engineering; all seven applied migrations, tests, safeguards and limits retained; no hosted writes, real accounts, credentials, provider activation, charges, deployment or merge. |
 
 | D-085 | The Guardian Roots GR-01–10: restricted identity runtime, private session/lock and audited bootstrap proposal, appointment/security witness | Owner approved disposable qualification only; no hosted schema, roles, grants, credentials, real accounts, charges, merge or deployment. Preserve all seven applied migrations and existing tests/limits. |
+
+| D-086 | The Guardian Takes Root GT-01–10 | Owner approved read-only DEV compatibility and disposable hardening; no hosted changes. Preserve seven migrations and all tests; exact eighth candidate uses separate private identity gateway, not D-085 direct schema access. |

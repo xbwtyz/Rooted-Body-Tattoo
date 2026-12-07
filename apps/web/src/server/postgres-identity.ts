@@ -166,3 +166,18 @@ export async function bootstrapGuardianIdentity(pool:IdentitySqlPool,approved:Re
  if(!validProof(p)||!isId(approved.accountId)||!isId(approved.approvalRef)||approved.subject!==p.subject||approved.email!==p.email||!isInstant(now)||now<p.issuedAt||now>=p.expiresAt)return false;
  try{return await inTransaction(pool,async c=>await one(c,"SELECT to_jsonb(root_private.guardian_bootstrap($1::text,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::timestamptz,$8::timestamptz,$9::timestamptz)) AS value",[approved.accountId,p.subject,p.email,approved.approvalRef,p.sessionId,p.issuer,p.issuedAt,p.expiresAt,now])===true,true);}catch{return false;}
 }
+
+// D-086: restrict static server-owned SQL to the isolated identity gateway.
+// No client SQL, dynamic identifiers or parameter interpolation.
+function gatewayPool(pool:IdentitySqlPool):IdentitySqlPool{
+ return {async connect(){
+  const c=await pool.connect();
+  return {query:(sql,parameters)=>c.query(sql.replaceAll("root_private.","root_identity_gateway."),parameters),release:discard=>c.release(discard)};
+ }};
+}
+export class GatewayPostgresIdentityBackend extends RestrictedPostgresIdentityBackend{
+ constructor(pool:IdentitySqlPool){super(gatewayPool(pool));}
+}
+export function bootstrapGatewayIdentity(pool:IdentitySqlPool,approved:Readonly<{accountId:string;subject:string;email:string;approvalRef:string}>,p:VerifiedIdentitySession,now:string):Promise<boolean>{
+ return bootstrapGuardianIdentity(gatewayPool(pool),approved,p,now);
+}
