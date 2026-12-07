@@ -72,3 +72,7 @@ Last qualified exact head 91876ffcba5cf35fdff695b434b19621d356406e, Seed Checks 
 
 ## D-070 — The Welcoming Garden
 Last qualified exact head c0a416fde9f9aaa9106b9c27599dc53c9c6f3f1c, Seed Checks 47724493175 all 22 passed. D-069 CI qualified; owner visual/Atlas review pending. Owner approved V-03/WG-01–10. See ../../brand/welcoming-garden.md. Scoped public candidate visual tokens, editorial home, directory/profile/gallery/education/booking, footer wayfinding; allowlisted fictional artist-specific entry. Original logo/portrait/assets, routes and qualified engines retained. Two added deterministic tests plus browser expansion. Candidate CI pending; do not poll. Next verify exact head and seek V-04 approval; visual review and separate protected preview update outstanding. No fabricated art, unsupported claims, actual integrations, hosted changes, charges, deployment, merge or production.
+
+
+## D-071 — The Botanical Atelier roadmap insertion
+D-070 exact head b85b2cd7a4326a4c922a84ccb6cecf6b1044f216, Seed Checks 47725778382 all 22 passed. Owner approved inserting V-03A before V-04; planning only. See ../../brand/botanical-atelier.md. Ten principal operations unchanged (3/10 CI qualified); supporting art track tracked separately. No image generation, binary transfer, UI/engine edits or hosted changes authorized by roadmap approval. Owner visual/Atlas review remains outstanding. Next seek bounded approval for generation and incorporation. Documentation candidate only; routine CI triggered by push, do not poll.
