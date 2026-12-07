@@ -146,13 +146,33 @@ BEGIN
     END IF;
    END IF;
   END LOOP;
-  FOR routine IN SELECT oid FROM pg_proc WHERE pronamespace=nsp LOOP
+  FOR routine IN
+   SELECT p.oid,p.prosecdef,p.proowner,
+    EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid
+      WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.objsubid=0
+      AND d.refclassid='pg_extension'::regclass AND d.deptype='e'
+      AND e.extname='btree_gist' AND e.extnamespace=nsp
+      AND e.extowner=p.proowner AND pg_get_userbyid(e.extowner)='supabase_admin') AS provider_gist
+   FROM pg_proc p WHERE p.pronamespace=nsp
+  LOOP
    IF has_function_privilege(api_role.oid,routine.oid,'EXECUTE') THEN
-    RAISE EXCEPTION 'Unexpected API role private routine privileges' USING ERRCODE='23514';
+    -- Supabase-managed btree_gist routines may retain PUBLIC EXECUTE because
+    -- postgres is not their owner. Only real, invoker-security members of
+    -- that exact provider-owned extension may retain this object-level ACL,
+    -- and only while schema lookup/creation and owner-role access are denied.
+    IF NOT routine.provider_gist OR routine.prosecdef
+      OR pg_has_role(api_role.oid,routine.proowner,'MEMBER')
+      OR has_schema_privilege(api_role.oid,nsp,'USAGE,CREATE')
+      OR pg_has_role(current_user,routine.proowner,'USAGE') THEN
+     RAISE EXCEPTION 'Unexpected API role private routine privileges' USING ERRCODE='23514';
+    END IF;
    END IF;
   END LOOP;
  END LOOP;
 END $private_boundary$;
+-- D-081: extension-owned object ACLs are not application privileges. Never
+-- grant schema USAGE to an API role to make an extension callable. Review
+-- any future exposure or extension upgrade separately; no owner reassignment.
 -- Future object migrations must repeat explicit revocation and privilege audit
 -- in the creating transaction. Schema-local default ACL revocation cannot
 -- cancel a global default PUBLIC EXECUTE grant; do not change unrelated defaults.

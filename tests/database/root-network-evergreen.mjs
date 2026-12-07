@@ -169,12 +169,22 @@ if(providerRoles==="3"){
  for(const role of ["anon","authenticated","service_role"]){
   assert.equal(run("SELECT has_schema_privilege("+lit(role)+",'root_private','USAGE,CREATE');"),"f");
   assert.equal(run("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r' AND (has_table_privilege("+lit(role)+",c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege("+lit(role)+",c.oid,'SELECT,INSERT,UPDATE,REFERENCES'));"),"0");
-  assert.equal(run("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private' AND has_function_privilege("+lit(role)+",p.oid,'EXECUTE');"),"0");
+  // Every application routine must still have zero API-role EXECUTE.
+  const exactProviderMember="EXISTS(SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.objsubid=0 AND d.refclassid='pg_extension'::regclass AND d.deptype='e' AND e.extname='btree_gist' AND e.extnamespace=n.oid AND e.extowner=p.proowner AND pg_get_userbyid(e.extowner)='supabase_admin' AND NOT p.prosecdef)";
+  assert.equal(run("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private' AND has_function_privilege("+lit(role)+",p.oid,'EXECUTE') AND NOT "+exactProviderMember+";"),"0");
+  const extensionGrants=Number(run("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private' AND has_function_privilege("+lit(role)+",p.oid,'EXECUTE') AND "+exactProviderMember+";"));
+  assert.ok(extensionGrants>0,"provider discrepancy was not exercised");
+  assert.equal(run("SELECT pg_has_role("+lit(role)+",'supabase_admin','MEMBER');"),"f");
+  const callable=run("SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private' AND p.proname='gbt_int4_compress' AND "+exactProviderMember+" LIMIT 1;");
+  assert.ok(callable,"expected real btree_gist function");
+  // Schema lookup must fail even though the provider extension's object ACL remains.
+  assert.throws(()=>run("SET SESSION AUTHORIZATION "+role+"; SELECT root_private.gbt_int4_compress(NULL);"),/permission denied/);
+  console.log("PROVIDER_EXTENSION_BOUNDARY "+JSON.stringify({role,extensionGrants,schemaAccess:false,applicationRoutineGrants:0}));
   for(const statement of ["SELECT * FROM root_private.customers;","SELECT * FROM root_private.repository_batches;","SELECT * FROM root_private.reader_bindings;","SELECT * FROM root_private.checkpoint_header;","SELECT root_private.load_verified_checkpoint();","SELECT root_private.commit_financial_batch(0,now(),'[]','[]','[]','[]','[]');","UPDATE root_private.reservations SET status='confirmed';","SET ROLE root_booking_reader;"])
    assert.throws(()=>run("SET SESSION AUTHORIZATION "+role+";"+statement),/permission denied/);
  }
  assert.equal(count("repository_batches"),8);await eq();
- console.log("PROVIDER_BOUNDARY_OK "+JSON.stringify({...inventory,roles:3,deniedStatements:24}));
+ console.log("PROVIDER_BOUNDARY_OK "+JSON.stringify({...inventory,roles:3,deniedStatements:27}));
 }
 console.log("EVERGREEN_INTEGRITY_OK");
 

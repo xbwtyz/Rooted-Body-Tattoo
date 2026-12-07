@@ -23,11 +23,43 @@ migrate() {
   local target="$1" count="$2" f
   local files=(supabase/migrations/20261206000100_root_identity.sql supabase/migrations/20261206000200_root_catalog.sql supabase/migrations/20261206000300_root_booking.sql supabase/migrations/20261206000400_root_transactions.sql supabase/migrations/20261206000500_root_finance_security.sql supabase/migrations/20261206000600_evergreen_checkpoint.sql)
   for f in "${files[@]:0:count}"; do
-    if [[ "$f" == *20261206000600_evergreen_checkpoint.sql && "$count" == 6 ]]; then
-      psql_file "$target" tests/database/nursery-provider-roles.sql
+    if [[ "$count" == 6 ]]; then
+      if [[ "$f" == *20261206000100_root_identity.sql ]]; then
+        psql_file "$target" tests/database/nursery-provider-ownership.sql
+      fi
+      if [[ "$f" == *20261206000600_evergreen_checkpoint.sql ]]; then
+        psql_file "$target" tests/database/nursery-provider-roles.sql
+        # Preserve the original all-routine zero ACL witness under owner authority.
+        clone "$target" nursery_boundary_owner
+        psql_file nursery_boundary_owner "$f"
+        test "$(psql_query nursery_boundary_owner "SELECT count(*) FROM pg_roles r CROSS JOIN pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE r.rolname IN ('anon','authenticated','service_role') AND n.nspname='root_private' AND has_function_privilege(r.oid,p.oid,'EXECUTE')")" = 0
+        test "$(psql_query nursery_boundary_owner "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r' AND c.relrowsecurity")" = 45
+        echo "OWNER_AUTHORITY_ZERO_ROUTINE_GRANTS"
+        clone "$target" nursery_boundary_adversarial
+        psql_query nursery_boundary_adversarial "CREATE FUNCTION root_private.nursery_unowned_application() RETURNS integer LANGUAGE sql AS 'SELECT 1'; GRANT EXECUTE ON FUNCTION root_private.nursery_unowned_application() TO PUBLIC;"
+        failure="$(mktemp)"
+        if { printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; cat "$f"; } | docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d nursery_boundary_adversarial >"$failure" 2>&1; then
+          cat "$failure"; rm -f "$failure"; exit 1
+        fi
+        grep -F "Unexpected API role private routine privileges" "$failure"
+        rm -f "$failure"
+        test "$(psql_query nursery_boundary_adversarial "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r'")" = 42
+        echo "UNOWNED_APPLICATION_ROUTINE_REJECTED"
+      fi
+      echo "Applying $f to $target (disposable provider-shaped CI)"
+      if [[ "$f" == *20261206000400_root_transactions.sql ]]; then
+        # Emulate hosted trusted-extension ownership only, in this witness.
+        # The exact migration 4 remains executed in transactions/finance.
+        { printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; sed 's/^CREATE EXTENSION btree_gist WITH SCHEMA root_private;$/RESET SESSION AUTHORIZATION; SET ROLE supabase_admin; CREATE EXTENSION btree_gist WITH SCHEMA root_private; RESET ROLE; SET SESSION AUTHORIZATION nursery_migrator;/' "$f"; } |
+          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d "$target"
+      else
+        { printf 'SET SESSION AUTHORIZATION nursery_migrator;\n'; cat "$f"; } |
+          docker exec -i nursery-db psql -X -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -d "$target"
+      fi
+    else
+      echo "Applying $f to $target (disposable CI)"
+      psql_file "$target" "$f"
     fi
-    echo "Applying $f to $target (disposable CI)"
-    psql_file "$target" "$f"
   done
   local expected=28
   if [[ "$count" == 4 ]]; then expected=33; elif [[ "$count" == 5 ]]; then expected=42; elif [[ "$count" == 6 ]]; then expected=45; fi

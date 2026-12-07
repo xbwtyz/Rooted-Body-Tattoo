@@ -15,3 +15,5 @@ Purpose: transform qualified synthetic capabilities into persistent isolated dev
 | E | VI-10 The Living Garden | Integrated development qualification and next release roadmap |
  
 Batch A candidate: [Establishing the Roots](../development/establishing-roots.md), routine CI pending. Exact hosted migration proposal separately gated, not approved by Batch A. After green seek owner approval before applying anything hosted. Separate authentication, RLS runtime mapping, provider and data handling review. Existing Wix production unchanged. Do not infer production or migration authority from roadmap. 
+
+D-080 qualified exact head 79be6aa; separately authorized DEV application first five committed, sixth rolled back. D-081 provider compatibility correction pending CI; resume sixth only after separate approval. See [The Unbroken Roots](../development/unbroken-roots.md). No VI-04/05 implementation approved.
