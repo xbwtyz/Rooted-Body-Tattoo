@@ -24,7 +24,7 @@ try {
     ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"],
     ["/design-preview", "Root System Foundation"],
     ["/preview/artist", "Artist portal preview"],
-    ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],
+    ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"], ["/preview/atlas","The Garden Atlas"],
   ];
   const titles=new Set(),descriptions=new Set();
   const measurements=[];
@@ -52,6 +52,7 @@ try {
     assert.equal(page.headers.get("content-security-policy"), "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
     assert.equal(page.headers.get("x-robots-tag"), "noindex, nofollow");
     assert.equal(page.headers.get("x-powered-by"), null);
+    if (route === "/preview/atlas") {assert.doesNotMatch(html, /<form(?:\s|>)/i);assert.ok(html.includes("fictional data only"));}
     if (route === "/booking") {
       assert.ok(html.includes("Booking is not available in this preview."));
       assert.doesNotMatch(html, /<form(?:\s|>)/i);
@@ -72,7 +73,7 @@ try {
   console.log("SECOND_BLOOM_PAYLOADS "+JSON.stringify(measurements));
   const missing = await fetch("http://127.0.0.1:" + port + "/not-a-real-route");
   assert.equal(missing.status, 404);
-  console.log("Production HTTP smoke: passed (fourteen routes, security headers, noindex, booking guard, missing route)");
+  console.log("Production HTTP smoke: passed (fifteen routes, security headers, noindex, booking guard, missing route)");
 } finally {
   if (server.exitCode === null) server.kill("SIGTERM");
   await Promise.race([exited, delay(3000, undefined, { ref: false })]);

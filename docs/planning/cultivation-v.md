@@ -3,7 +3,7 @@ Purpose: transform qualified synthetic capabilities into coherent, beautiful, ro
 
 | Operation | Outcome | Acceptance |
 |---|---|---|
-| V-01 The Garden Atlas | Information architecture, route map, navigation and task flows by role | Owner-reviewed wireframes and journeys; no exposed private paths |
+| V-01 The Garden Atlas | Information architecture, route map, navigation and task flows by role; [review blueprint](garden-atlas.md), /preview/atlas | Candidate CI and owner wireframe review pending; no new live private paths |
 | V-02 The Color of Art | Brand tokens, typography, spacing, accessible components, existing logo | Consistent design system and contrast checks; owner review |
 | V-03 The Welcoming Garden | Public homepage, artists, gallery, education and booking entry | Mobile/desktop editorial cohesion; no tattoo-style filter |
 | V-04 The Visitor's Journey | Guided instant/approval booking, duration, time, intake, quote, checkout | Reuse qualified engines; explicit prices and states, no hidden policy inventions |

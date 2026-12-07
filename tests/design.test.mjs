@@ -36,3 +36,34 @@ test("secondary action fill text contrast", () => assert.ok(contrast("--color-on
 test("secondary action focus indicator contrasts with surrounding dark surfaces", () => {
   for (const background of ["--color-bg", "--color-surface"]) assert.ok(contrast("--color-focus", background) >= 3);
 });
+
+import {atlas,atlasRoles,atlasPage,atlasTransition} from "../apps/web/src/demo/garden-atlas.ts";
+test("GA-02 atlas has four distinct roles, unique pages and valid local transitions",()=>{
+ assert.deepEqual(atlasRoles.map(r=>r.id),["public","customer","artist","management"]);
+ for(const {id:role} of atlasRoles){
+  const pages=atlas[role];assert.ok(pages.length>=5);
+  assert.equal(new Set(pages.map(p=>p.id)).size,pages.length);
+  for(const p of pages){assert.ok(p.title&&p.description&&p.boundary&&p.panels.length>=2);for(const to of p.next)assert.equal(atlasTransition(role,p.id,to)?.id,to);}
+ }
+ assert.equal(atlasPage("toString","home"),null);
+ assert.equal(atlasPage("unknown","home"),null);
+ assert.equal(atlasTransition("public","home","finance"),null);
+});
+test("GA-05 guided journeys branch at service choice and converge at deposit",()=>{
+ assert.equal(atlasTransition("customer","choose","instant").id,"instant");
+ assert.equal(atlasTransition("customer","choose","request").id,"request");
+ assert.equal(atlasTransition("customer","request","checkout"),null);
+ assert.equal(atlasTransition("customer","request","quote").id,"quote");
+ assert.equal(atlasTransition("customer","quote","checkout").id,"checkout");
+ assert.equal(atlasTransition("customer","instant","checkout").id,"checkout");
+ assert.match(atlasPage("customer","checkout").boundary,/No real payment/);
+});
+test("GA-06–08 wireframe privacy and artist autonomy remain explicit",()=>{
+ assert.equal(atlasPage("public","cases"),null);
+ assert.equal(atlasPage("management","calendar"),null);
+ assert.equal(atlasPage("artist","accounts"),null);
+ assert.match(atlasPage("management","cases").boundary,/No unrestricted search/);
+ assert.match(atlasPage("customer","appointments").boundary,/step-up/);
+ assert.match(atlasPage("artist","calendar").boundary,/No management override/);
+ assert.match(atlasPage("public","gallery").description,/without taxonomy or tattoo-style filters/);
+});

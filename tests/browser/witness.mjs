@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -596,6 +596,42 @@ try {
       for(const ms of Object.values(finalTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
       console.log("FLOURISHING_BROWSER "+JSON.stringify({engine,profile,...finalTimes,...canopyTimes,...singingTimes}));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-flourishing-garden.png",fullPage:true});
+      await page.goto(origin+"/preview/atlas");
+      const atlasRole=page.getByLabel("Review experience"),atlasLayout=page.getByLabel("Layout preview"),atlasNav=page.getByRole("navigation",{name:"Wireframe navigation"}),atlasTitle=page.getByTestId("atlas-page-title");
+      assert.equal(await atlasTitle.innerText(),"Art with roots.");
+      await atlasNav.getByRole("button",{name:"Artists",exact:true}).click();
+      await page.getByRole("button",{name:"Explore Artist portfolio",exact:true}).click();
+      assert.equal(await atlasTitle.innerText(),"The work speaks");
+      await page.getByRole("button",{name:"Back in journey"}).click();
+      assert.equal(await atlasTitle.innerText(),"Find your artist");
+      await atlasRole.selectOption("customer");
+      assert.equal(await atlasTitle.innerText(),"Make it yours");
+      await page.getByRole("button",{name:"Explore Request approval"}).click();
+      assert.equal(await page.getByRole("button",{name:"Explore Deposit"}).count(),0);
+      await page.getByRole("button",{name:"Explore Review quote"}).click();
+      await page.getByRole("button",{name:"Explore Deposit"}).click();
+      assert.equal(await atlasTitle.innerText(),"Review and reserve");
+      assert.match(await page.getByTestId("atlas-boundary").innerText(),/No real payment/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-atlas-customer.png",fullPage:true});
+      await atlasRole.selectOption("artist");
+      assert.equal(await page.getByRole("button",{name:"Back in journey"}).isDisabled(),true);
+      await atlasNav.getByRole("button",{name:"Calendar",exact:true}).click();
+      assert.match(await page.getByTestId("atlas-boundary").innerText(),/No management override/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-atlas-artist.png",fullPage:true});
+      await atlasRole.selectOption("management");
+      assert.equal(await atlasNav.getByRole("button",{name:"Calendar",exact:true}).count(),0);
+      await atlasNav.getByRole("button",{name:"Authorized cases",exact:true}).click();
+      assert.match(await page.getByTestId("atlas-boundary").innerText(),/No unrestricted search/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-atlas-management.png",fullPage:true});
+      await atlasLayout.selectOption("compact");
+      assert.ok(await page.getByTestId("atlas-frame").evaluate(el=>el.getBoundingClientRect().width<=390.5));
+      await atlasRole.selectOption("public");
+      assert.equal(await atlasTitle.innerText(),"Art with roots.");
+      assert.equal(await atlasNav.locator('[aria-current="page"]').count(),1);
+      assert.equal(await page.getByTestId("atlas-status").getAttribute("aria-live"),"polite");
+      assert.equal(await page.locator("form").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-atlas-public.png",fullPage:true});
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -619,7 +655,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
