@@ -352,9 +352,14 @@ test("CA-04 own artist and studio statements separate confirmed value, credit an
  assert.equal(f.g.operationsAuditSnapshot().length,4);
 });
 test("CA-04 unresolved collection and duplicate notification are not credited revenue",()=>{
- const f=fixture({events:[event(),event({id:"extra-event",chargeId:"extra-charge",occurredAt:t2}),event({id:"duplicate-event",occurredAt:t3})]});
+ const f=fixture({events:[event(),event({id:"extra-event",chargeId:"extra-charge",occurredAt:t2}),event({id:"duplicate-event"}),event({id:"collision-event",occurredAt:t3})]});
  confirm(f);ok(f.r.transact(2,t2,[{kind:"verified-event",eventId:"extra-event"}]));
  ok(f.r.transact(3,t3,[{kind:"verified-event",eventId:"duplicate-event"}]));
+ const afterDuplicate=f.r.snapshot();
+ assert.equal(afterDuplicate.ledger.receipts.at(-1).disposition,"duplicate-charge");
+ const collision=f.r.transact(4,t3,[{kind:"verified-event",eventId:"collision-event"}]);
+ assert.deepEqual(collision,{ok:false,reason:"CHARGE_COLLISION",index:0});
+ assert.deepEqual(f.r.snapshot(),afterDuplicate);
  const report=f.g.financeStatement("manager-proof","studio-finance",t3);
  assert.equal(report.creditedDeposits.minor,2700);assert.equal(report.unresolvedCollections.amount.minor,2700);
  assert.equal(report.unresolvedCollections.count,1);assert.equal(report.reconciliationCases,1);assert.equal(report.actualRevenue,null);

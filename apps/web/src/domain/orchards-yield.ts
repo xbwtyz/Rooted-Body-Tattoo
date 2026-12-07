@@ -10,7 +10,7 @@ const copy=<T>(v:T):T=>structuredClone(v);
 export function financialStatement(ledger:ReservationSnapshot,now:string,artistId?:string){
  const rows=ledger.reservations.filter(r=>artistId===undefined||r.artistId===artistId);
  const confirmed=rows.filter(r=>r.status==="confirmed");
- let agreed=0n,credited=0n,due=0n,overpaid=0n,unresolved=0n;
+ let agreed=BigInt(0),credited=BigInt(0),due=BigInt(0),overpaid=BigInt(0),unresolved=BigInt(0);
  let unresolvedOverflow=false,reconciliationCases=0,unresolvedCount=0;
  for(const r of rows){
   const p=financialRecoveryProjection(r,ledger.receipts);
