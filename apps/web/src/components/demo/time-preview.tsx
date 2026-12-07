@@ -40,9 +40,9 @@ export function TimePreview({store,reference,artistId,now,onCommit}:{store:TimeG
  }
  return <section aria-labelledby="time-garden-heading">
   <h2 id="time-garden-heading">The Time Garden</h2><p>Local fictional schedule and service editor. Weekly times use the selected time zone; busy intervals use explicit UTC. Existing appointments are read-only.</p>
-  <p role="note" aria-live="polite" data-testid="time-message">{message}</p><p>Schedule revision: <strong data-testid="time-revision">{saved.revision}</strong></p>
+  <p role="status" aria-live="polite" aria-atomic="true" data-testid="time-message">{message}</p><p>Schedule revision: <strong data-testid="time-revision">{saved.revision}</strong></p>
   <div className="demo-grid">
-   <Surface><h3>Weekly availability</h3><fieldset disabled={!!review} className="demo-fields">
+   <Surface><h3 id="time-weekly-heading">Weekly availability</h3><fieldset disabled={!!review} className="demo-fields" aria-labelledby="time-weekly-heading">
     <label>Time zone<input value={c.timeZone} onChange={e=>calendar({timeZone:e.target.value})}/></label>
     {c.weekly.map((w,i)=><div key={i} className="demo-inset grove-art"><label>Window {i+1} weekday<select value={w.weekday} onChange={e=>calendar({weekly:c.weekly.map((x,j)=>j===i?{...x,weekday:number(e.target.value)}:x)})}>{days.map((d,j)=><option key={d} value={j}>{d}</option>)}</select></label>
     <label>Window {i+1} start (minutes after midnight)<input type="number" min="0" max="1439" value={Number.isFinite(w.startMinute)?w.startMinute:""} onChange={e=>calendar({weekly:c.weekly.map((x,j)=>j===i?{...x,startMinute:number(e.target.value)}:x)})}/></label>
@@ -53,7 +53,7 @@ export function TimePreview({store,reference,artistId,now,onCommit}:{store:TimeG
     <label className="demo-check"><input type="checkbox" checked={c.customDuration!==null} onChange={e=>calendar({customDuration:e.target.checked?{minimum:60,maximum:240,increment:30}:null})}/>Allow custom duration</label>
     {c.customDuration&&(["minimum","maximum","increment"] as const).map(key=><label key={key}>Custom duration {key} (minutes)<input type="number" min="1" value={Number.isFinite(c.customDuration![key])?c.customDuration![key]:""} onChange={e=>calendar({customDuration:{...c.customDuration!,[key]:number(e.target.value)}})}/></label>)}
    </fieldset></Surface>
-   <Surface><h3>Exceptions and busy periods</h3><fieldset disabled={!!review} className="demo-fields"><label>Exception date<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
+   <Surface><h3 id="time-exceptions-heading">Exceptions and busy periods</h3><fieldset disabled={!!review} className="demo-fields" aria-labelledby="time-exceptions-heading"><label>Exception date<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>
     <button type="button" onClick={()=>calendar({exceptions:[...c.exceptions.filter(x=>x.date!==day),{date:day,windows:[]}]})}>Add day off</button>
     <button type="button" onClick={()=>calendar({exceptions:[...c.exceptions.filter(x=>x.date!==day),{date:day,windows:[{startMinute:600,endMinute:1080}]}]})}>Add special hours</button>
     {c.exceptions.map((x,i)=><div key={x.date} className="demo-inset"><p>{x.date}: {x.windows.length?"Special hours":"Day off"}</p>{x.windows.map((w,j)=><div key={j}><label>Exception {i+1} window {j+1} start (minutes)<input type="number" value={Number.isFinite(w.startMinute)?w.startMinute:""} onChange={e=>calendar({exceptions:c.exceptions.map((y,k)=>k===i?{...y,windows:y.windows.map((z,l)=>l===j?{...z,startMinute:number(e.target.value)}:z)}:y)})}/></label><label>Exception {i+1} window {j+1} end (minutes)<input type="number" value={Number.isFinite(w.endMinute)?w.endMinute:""} onChange={e=>calendar({exceptions:c.exceptions.map((y,k)=>k===i?{...y,windows:y.windows.map((z,l)=>l===j?{...z,endMinute:number(e.target.value)}:z)}:y)})}/></label></div>)}<button type="button" onClick={()=>calendar({exceptions:c.exceptions.filter((_,j)=>j!==i)})}>Remove exception {i+1}</button></div>)}
@@ -61,7 +61,7 @@ export function TimePreview({store,reference,artistId,now,onCommit}:{store:TimeG
     <button type="button" onClick={()=>change({busy:[...draft.busy,{id:"busy-"+(draft.busy.reduce((n,b)=>Math.max(n,Number(b.id.split("-").at(-1))||0),0)+1),range:{start:busyStart,end:busyEnd}}]})}>Simulate busy import</button>
     {draft.busy.map((b,i)=><div key={b.id} className="demo-inset"><p>{b.range.start} — {b.range.end}</p><button type="button" onClick={()=>change({busy:draft.busy.filter(x=>x.id!==b.id)})}>Remove simulated busy period {i+1}</button></div>)}</fieldset>
    </Surface>
-   <Surface><h3>Offerings and personal links</h3><fieldset disabled={!!review} className="demo-fields"><label>Artist booking slug<input value={draft.slug} onChange={e=>change({slug:e.target.value})}/></label>
+   <Surface><h3 id="time-offerings-heading">Offerings and personal links</h3><fieldset disabled={!!review} className="demo-fields" aria-labelledby="time-offerings-heading"><label>Artist booking slug<input value={draft.slug} onChange={e=>change({slug:e.target.value})}/></label>
     {draft.offerings.map((o,i)=>{
      const patch=(p:Partial<typeof o>)=>change({offerings:draft.offerings.map((x,j)=>j===i?{...x,...p}:x)});
      return <div className="demo-inset grove-art" key={o.id}><h3>{o.durationMinutes===null?"Custom duration":"Defined session"} {i+1}</h3><label>Offering {i+1} name<input value={o.name} onChange={e=>patch({name:e.target.value})}/></label><label>Offering {i+1} description<textarea value={o.description} onChange={e=>patch({description:e.target.value})}/></label>{o.durationMinutes!==null&&<label>Offering {i+1} duration (minutes)<input type="number" min="1" value={Number.isFinite(o.durationMinutes)?o.durationMinutes:""} onChange={e=>patch({durationMinutes:number(e.target.value)})}/></label>}

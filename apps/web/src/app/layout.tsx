@@ -12,6 +12,7 @@ import "../styles/art.css";
 import "../styles/welcoming.css";
 import "../styles/journey.css";
 import "../styles/pocket.css";
+import "../styles/accessible.css";
 
 export const metadata: Metadata = {
   title: { default: "Rooted Body Tattoo | Development preview", template: "%s | Rooted Body Tattoo" },

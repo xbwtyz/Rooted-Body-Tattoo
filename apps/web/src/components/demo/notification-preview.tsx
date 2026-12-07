@@ -28,5 +28,5 @@ export function NotificationPreview({store,reference,now,onCommit}:{store:Tendin
  {notices.map((n,i)=><article className="demo-inset" key={n.kind+"-"+n.bookingId+"-"+i} data-testid={"notification-"+n.kind}>
  <h4>{n.rendered.subject}</h4><p>State: {n.state}</p><p>Recorded: {n.at}</p>{n.dueAt&&<p>Reminder due: {n.dueAt}</p>}{n.suppression&&<p>Suppression: {n.suppression}</p>}
  {n.rendered.body.split("\n").slice(1).map((line,j)=><p key={j}>{line}</p>)}</article>)}</div></Surface>}
- </div><p data-testid="notification-message" aria-live="polite">{message}</p></section>;
+ </div><p data-testid="notification-message" role="status" aria-live="polite" aria-atomic="true">{message}</p></section>;
 }

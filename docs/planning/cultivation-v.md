@@ -11,8 +11,8 @@ Purpose: transform qualified synthetic capabilities into coherent, beautiful, ro
 | V-05 The Returning Guest | /preview/customer scoped history and guest recovery; [review notes](returning-guest.md) | CI qualified at c8a83ca (47732010958); owner visual review pending |
 | V-06 The Artist's Sanctuary | /preview/artist/sanctuary; [review notes](artist-sanctuary.md) | CI qualified at 1e83d47 (47734805468); owner visual review pending |
 | V-07 The Keeper's Observatory | /preview/management/observatory; [review notes](keeper-observatory.md) | CI qualified at 708ba97 (47736375555); owner visual review pending |
-| V-08 The Pocket Garden | Mobile-first layouts and measured touch/rotation qualification; [review notes](pocket-garden.md) | Candidate CI pending; existing and supplemental viewport evidence |
-| V-09 The Accessible Garden | Keyboard, focus, labels, errors, contrast, reduced motion and interaction polish | Meaningful accessibility and usability tests; no unsupported compliance claim |
+| V-08 The Pocket Garden | Mobile-first layouts and measured touch/rotation qualification; [review notes](pocket-garden.md) | CI qualified at 82f8953 (47738818310); owner visual review pending |
+| V-09 The Accessible Garden | Keyboard, focus, labels, errors, contrast, reduced motion and scaled-text qualification; [review notes](accessible-garden.md) | Candidate CI pending; no unsupported compliance claim |
 | V-10 The Garden in Bloom | Integrated visual qualification, owner QA, design gap ledger | Exact-head routine evidence; protected preview and release separately gated |
 
 Sequence update: V-01–03 CI qualified (owner visual/Atlas review outstanding). Owner approved adding V-03A before V-04; the supporting art track does not renumber the ten principal operations. Asset generation and incorporation require bounded approval; subsequent work approved in focused batches. User testing and protected preview updates require separate authorization. Live infrastructure and unresolved policy work remain separate, tracked in Cultivation IV closeout.

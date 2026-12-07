@@ -32,7 +32,7 @@ async function loadedImage(page,img,context,contract){
 }
 // PG-01/08/09: measure actual browser layout and response/resource timing.
 // Timings are observations, not device/network or real-world Core Web Vitals claims.
-const pocketEvidence=[];
+const pocketEvidence=[],accessibleEvidence=[];
 async function pocketLayout(page,scope){
  const result=await page.evaluate(()=>{
   const controls=[...document.querySelectorAll(".site-nav a,.studio-footer-nav a,.footer-preview-links a,.public-content .primary-link,.public-content .secondary-link,.art-system .art-button,.art-system .art-field select,.art-system .art-field input:not([type=checkbox]),.sanctuary .demo-grid button,.sanctuary .demo-grid select,.sanctuary .demo-grid input:not([type=checkbox]),.sanctuary .demo-grid textarea,.returning-shortcuts a")];
@@ -60,6 +60,24 @@ async function pocketPayload(page){
  });
 }
 function pocketLog(profile,route,kind,data){const row={engine,profile,route,kind,...data};pocketEvidence.push(row);console.log("POCKET_BROWSER "+JSON.stringify(row));}
+async function accessibilityWitness(page,profile,route,phase){
+ const result=await page.evaluate(()=>{
+  const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden"&&!e.closest("[hidden],[aria-hidden=true]");
+  const ids=[...document.querySelectorAll("[id]")].map(e=>e.id);
+  const duplicates=ids.filter((id,i)=>id&&ids.indexOf(id)!==i);
+  const controls=[...document.querySelectorAll("main input:not([type=hidden]),main select,main textarea,main button,main a[href],header a[href],footer a[href]")].filter(visible);
+  const unnamed=controls.filter(e=>{if(e.getAttribute("aria-label")?.trim()||e.getAttribute("aria-labelledby")?.trim())return false;if(e.matches("input,select,textarea"))return ![...(e.labels??[])].some(l=>l.textContent.trim());return !(e.textContent?.trim()||e.querySelector("img[alt]:not([alt=''])"));}).map(e=>e.outerHTML.slice(0,180));
+  const references=[...document.querySelectorAll("[aria-labelledby],[aria-describedby]")].filter(visible).flatMap(e=>["aria-labelledby","aria-describedby"].flatMap(attr=>(e.getAttribute(attr)??"").split(/\s+/).filter(Boolean).filter(id=>!document.getElementById(id)).map(id=>attr+":"+id)));
+  const focusInHidden=[...document.querySelectorAll("[hidden] :is(button,a[href],input,select,textarea,[tabindex])")].filter(e=>e.getClientRects().length>0).length;
+  return {language:document.documentElement.lang,main:document.querySelectorAll("main").length,h1:document.querySelectorAll("h1").length,controls:controls.length,duplicates:[...new Set(duplicates)],unnamed,references,focusInHidden,reducedMotion:matchMedia("(prefers-reduced-motion: reduce)").matches};
+ });
+ assert.equal(result.language,"en");assert.equal(result.main,1);assert.equal(result.h1,1);
+ assert.deepEqual(result.duplicates,[],route+" duplicate IDs");assert.deepEqual(result.unnamed,[],route+" unnamed controls");
+ assert.deepEqual(result.references,[],route+" broken accessible descriptions");assert.equal(result.focusInHidden,0);assert.equal(result.reducedMotion,true);
+ const row={engine,profile,route,phase,...result};accessibleEvidence.push(row);console.log("ACCESSIBLE_BROWSER "+JSON.stringify(row));
+}
+async function keyboardActivate(locator,page){await locator.focus();assert.ok(await locator.evaluate(el=>el===document.activeElement));await page.keyboard.press("Enter");}
+async function focused(locator){assert.ok(await locator.evaluate(el=>el===document.activeElement),"expected focused control");}
 try {
   let ready = false;
   for (let i = 0; i < 60; i++) {
@@ -163,6 +181,7 @@ try {
           assert.equal(await page.getByRole("link",{name:"Primary action",exact:true}).evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
           if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-design.png",fullPage:true});
         }
+        await accessibilityWitness(page,profile,route,"initial");
         const pocketBox=await pocketLayout(page,engine+" "+profile+" "+route);
         const pocketFinal=await pocketPayload(page);
         if(route==="/"){const selectedHero=await page.locator("img[data-atelier=hero]").evaluate(el=>new URL(el.currentSrc).pathname);assert.ok(["/atelier/hero.webp","/atelier/hero-small.webp"].includes(selectedHero));if(profile!=="desktop")assert.equal(selectedHero,"/atelier/hero-small.webp");pocketLog(profile,route,"hero",{selectedHero,fetchPriority:await page.locator("img[data-atelier=hero]").getAttribute("fetchpriority")});}
@@ -258,7 +277,7 @@ try {
       flourishTimes.portalNavigationMs=performance.now()-flourishStart;
       await page.getByLabel("Fictional session").selectOption("management");
       assert.equal(await page.getByRole("button",{name:"Review artist changes"}).count(),0);
-      assert.match(await page.getByRole("status").innerText(),/access denied/);
+      assert.match(await page.locator(".demo-status[role=status]").innerText(),/access denied/);
       await page.getByLabel("Fictional session").selectOption("cross-artist");
       assert.equal(await page.getByLabel("Artist display name").count(),0);
       flourishStart=performance.now();
@@ -279,7 +298,7 @@ try {
       await page.getByLabel("Artist deposit type").selectOption("percentage");
       await page.getByLabel("Artist deposit value").fill("101");
       await page.getByRole("button",{name:"Review artist changes"}).click();
-      assert.match(await page.getByRole("status").innerText(),/Invalid deposit/);
+      assert.match(await page.locator(".demo-status[role=status]").innerText(),/Invalid deposit/);
       await page.getByLabel("Artist deposit value").fill("17.5");
       await page.getByRole("button",{name:"Review artist changes"}).click();
       assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Artist A");
@@ -772,12 +791,18 @@ try {
       await page.getByRole("button",{name:"Continue with selected time"}).click();
       await page.getByRole("button",{name:/Accept exact.*begin sample checkout/}).click();
       assert.match(await journeyMessage.innerText(),/Complete the required/);
+      for(const id of ["placement","size","concept"]){const field=page.locator("#journey-"+id);assert.equal(await field.getAttribute("aria-invalid"),"true");assert.match(await field.getAttribute("aria-describedby"),new RegExp("journey-"+id+"-error"));assert.ok(await page.locator("#journey-"+id+"-error").isVisible());}
+      await focused(page.locator("#journey-placement"));
+      await accessibilityWitness(page,profile,"/preview/booking","intake-errors");
       await sampleIntake();
+      for(const id of ["placement","size","concept"]){assert.notEqual(await page.locator("#journey-"+id).getAttribute("aria-invalid"),"true");assert.equal(await page.locator("#journey-"+id+"-error").count(),0);}
+      await accessibilityWitness(page,profile,"/preview/booking","intake-corrected");
       await page.getByRole("button",{name:/Accept exact.*begin sample checkout/}).click();
       assert.equal(await page.getByTestId("journey-reservation-state").innerText(),"awaiting_deposit");
       const journeyHold=await page.getByTestId("journey-hold").innerText();
       await page.getByRole("button",{name:"Simulate deposit failure"}).click();
       assert.match(await page.getByTestId("journey-payment-state").innerText(),/retry-required/);
+      await focused(journeyMessage);assert.equal(await journeyMessage.getAttribute("aria-atomic"),"true");
       await page.getByRole("button",{name:"Retry sample deposit"}).click();
       assert.equal(await page.getByTestId("journey-hold").innerText(),journeyHold);
       await page.getByRole("button",{name:"Simulate deposit confirmation"}).click();
@@ -825,6 +850,8 @@ try {
       const paidButton=returning.getByRole("button",{name:/^View visitor-booking-/});
       const paidName=await paidButton.innerText();
       await paidButton.click();
+      await focused(returning.getByRole("heading",{name:"Selected appointment"}));
+      await accessibilityWitness(page,profile,"/preview/customer","own-appointment");
       assert.match(await page.getByTestId("returning-receipt").innerText(),/\$50\.00/);
       await returning.getByRole("button",{name:"Request cancellation review"}).click();
       assert.match(await returningMessage.innerText(),/Appointment and payment unchanged/);
@@ -904,6 +931,7 @@ try {
       const pocketArtistStart=performance.now();
       await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
       assert.ok(await page.getByTestId("sanctuary-section").evaluate(el=>el===document.activeElement));
+      await accessibilityWitness(page,profile,"/preview/artist/sanctuary","authorized-profile");
       pocketLog(profile,"/preview/artist/sanctuary","interaction",{action:"section navigation",elapsedMs:performance.now()-pocketArtistStart,layout:await pocketLayout(page,"sanctuary "+profile)});
       await sanctuary.getByLabel("Artist display name").fill("Sample Sanctuary A");
       await sanctuary.getByLabel("Publish artwork 1").check();
@@ -980,7 +1008,9 @@ try {
       await observatory.getByRole("button",{name:"Record sample invitation"}).click();
       assert.equal(await page.getByTestId("observatory-account-demo-invitation").innerText(),"invited");
       await observatory.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
+      await focused(observatory.getByRole("button",{name:"Confirm observatory deactivation"}));
       await observatory.getByRole("button",{name:"Confirm observatory deactivation"}).click();
+      await focused(obsMessage);
       assert.equal(await page.getByTestId("observatory-account-demo-artist-a").innerText(),"deactivated");
       await obsNav.getByRole("button",{name:"Overview",exact:true}).click();
       assert.equal(await page.getByTestId("observatory-offboarding").innerText(),"2");
@@ -1007,6 +1037,7 @@ try {
       await obsPurpose.selectOption("booking-support");const pocketCaseStart=performance.now();await obsRead.click();
       const obsHistory=page.getByTestId("observatory-case-history");
       assert.match(await obsHistory.innerText(),/2 authorized case records/);
+      await accessibilityWitness(page,profile,"/preview/management/observatory","granted-case");
       pocketLog(profile,"/preview/management/observatory","interaction",{action:"authorized case read",elapsedMs:performance.now()-pocketCaseStart,layout:await pocketLayout(page,"observatory "+profile)});
       assert.equal(await page.getByTestId("observatory-case-demo-artist-b-appointment").count(),0);
       assert.doesNotMatch(await obsHistory.innerText(),/example\.invalid|demo-client|sample-support-a|Abstract botanical study/);
@@ -1108,7 +1139,57 @@ try {
    await pocket.getByRole("button",{name:"End management session"}).tap();assert.equal(await pocket.getByTestId("observatory-case-history").count(),0);
    assert.deepEqual(touchErrors,[],"pocket uncaught errors");assert.deepEqual(touchExternal,[],"pocket external requests");assert.deepEqual(touchWrites,[],"pocket mutation requests");
   }catch(error){await pocket.screenshot({path:dir+"/pocket-failure.png",fullPage:true}).catch(()=>{});throw error;}finally{await touch.close();await writeFile(dir+"/pocket-evidence.json",JSON.stringify(pocketEvidence,null,2)+"\n");}
+  // Supplemental text-only scaling and keyboard flow, independent of CSS viewport
+  // rotation. This is a browser proxy, not a screen-reader or OS zoom certification.
+  const accessContext=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
+  const access=await accessContext.newPage(),accessErrors=[],accessExternal=[],accessWrites=[];
+  access.on("pageerror",e=>accessErrors.push(e.message));
+  access.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("data:"))accessExternal.push(r.url());if(!["GET","HEAD","OPTIONS"].includes(r.method()))accessWrites.push(r.method());});
+  async function scaled(route){
+   const r=await access.goto(origin+route);assert.equal(r.status(),200);
+   const original=await access.locator("html").evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+   await access.addStyleTag({content:"html {font-size:200% !important;}"});
+   assert.ok(await access.locator("html").evaluate((el,base)=>parseFloat(getComputedStyle(el).fontSize)>=base*1.99,original));
+   await accessibilityWitness(access,"text-200",route,"scaled-initial");
+   assert.ok(await access.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),route+" text scaling overflow");
+  }
+  async function scaledEvidence(route,name){
+   await accessibilityWitness(access,"text-200",route,"scaled-interaction");
+   assert.ok(await access.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),route+" scaled interaction overflow");
+   await access.screenshot({path:dir+"/accessible-"+name+".png",fullPage:true});
+  }
+  try {
+   await scaled("/");
+   await access.keyboard.press("Tab");await focused(access.getByRole("link",{name:"Skip to content"}));await access.keyboard.press("Enter");await focused(access.locator("main"));
+   await scaledEvidence("/","public");
+   await scaled("/preview/booking");
+   await access.getByLabel("Sample artist",{exact:true}).selectOption("sample-artist-1");await access.getByLabel("Sample service").selectOption("fixed-session");await access.getByLabel("Booking method",{exact:true}).selectOption("approval");
+   await keyboardActivate(access.getByRole("button",{name:"Continue to time"}),access);await focused(access.getByTestId("journey-heading"));
+   await keyboardActivate(access.getByRole("button",{name:"Continue without preferred time"}),access);await focused(access.getByTestId("journey-heading"));
+   await keyboardActivate(access.getByRole("button",{name:"Submit sample request"}),access);await focused(access.locator("#journey-placement"));
+   await scaledEvidence("/preview/booking","booking");
+   await scaled("/preview/customer");
+   await access.getByLabel("Returning sample session").selectOption("customer-a");
+   await keyboardActivate(access.getByRole("button",{name:/^View visitor-booking-/}),access);await focused(access.getByRole("heading",{name:"Selected appointment"}));
+   await scaledEvidence("/preview/customer","customer");
+   await scaled("/preview/artist/sanctuary");await access.getByLabel("Fictional session").selectOption("resident");
+   const accessNav=access.getByRole("navigation",{name:"Sanctuary sections"});
+   await keyboardActivate(accessNav.getByRole("button",{name:"Profile, portfolio & deposits"}),access);await focused(access.getByTestId("sanctuary-section"));
+   await access.getByLabel("Artist display name").fill("Sample accessible draft");
+   await scaledEvidence("/preview/artist/sanctuary","artist");
+   await keyboardActivate(access.getByRole("button",{name:"End sample session"}),access);await focused(access.getByLabel("Fictional session"));assert.equal(await accessNav.count(),0);
+   await scaled("/preview/management/observatory");await access.getByLabel("Observatory sample session").selectOption("management");
+   await keyboardActivate(access.getByRole("navigation",{name:"Observatory sections"}).getByRole("button",{name:"Private cases"}),access);await focused(access.getByTestId("observatory-section"));
+   await access.getByLabel("Fictional case reference").selectOption("demo-artist-a-appointment");
+   await keyboardActivate(access.getByRole("button",{name:"Review granted sample case"}),access);
+   assert.match(await access.getByTestId("observatory-case-history").innerText(),/2 authorized case records/);
+   await scaledEvidence("/preview/management/observatory","management");
+   await keyboardActivate(access.getByRole("button",{name:"End management session"}),access);await focused(access.getByLabel("Observatory sample session"));assert.equal(await access.getByTestId("observatory-case-history").count(),0);
+   assert.deepEqual(accessErrors,[]);assert.deepEqual(accessExternal,[]);assert.deepEqual(accessWrites,[]);
+  }catch(error){await access.screenshot({path:dir+"/accessible-failure.png",fullPage:true}).catch(()=>{});throw error;}finally{await accessContext.close();await writeFile(dir+"/accessible-evidence.json",JSON.stringify(accessibleEvidence,null,2)+"\n");}
   const evidence=await readdir(dir);
+  for(const name of ["public","booking","customer","artist","management"])assert.ok(evidence.includes("accessible-"+name+".png"),"missing accessibility evidence "+name);
+  assert.ok(evidence.includes("accessible-evidence.json"));
   for(const name of ["gallery","booking","customer","artist","management"])assert.ok(evidence.includes("landscape-pocket-"+name+".png"),"missing Pocket evidence "+name);
   assert.ok(evidence.includes("pocket-evidence.json"),"missing Pocket metrics");
   for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest","sanctuary-overview","sanctuary-finance","observatory-overview","observatory-cases"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");

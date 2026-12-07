@@ -99,3 +99,12 @@ test("PG-02–09 mobile presentation keeps native interaction and avoids externa
  assert.doesNotMatch(pocketStyles,/@font-face|@import|url\(/i);
  assert.doesNotMatch(pocketStyles,/touch-action:\s*none|user-select:\s*none|overflow-x:\s*hidden/i);
 });
+
+const accessibleStyles=readFileSync(new URL("../apps/web/src/styles/accessible.css",import.meta.url),"utf8");
+test("AG-05/08 accessible candidate preserves native scaling and visible focus in reduced motion and forced colors",()=>{
+ assert.match(accessibleStyles,/prefers-reduced-motion:reduce/);
+ assert.match(accessibleStyles,/forced-colors:active/);
+ assert.match(accessibleStyles,/outline:3px solid Highlight/);
+ assert.match(accessibleStyles,/aria-invalid="true"/);
+ assert.doesNotMatch(accessibleStyles,/user-select:\s*none|touch-action:\s*none|text-size-adjust:\s*none|outline:\s*none/i);
+});

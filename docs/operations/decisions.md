@@ -109,6 +109,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 
 | D-077 | The Pocket Garden V-08/PG-01–10: responsive layouts, touch navigation, image loading and measured browser qualification | Owner approved bounded design/performance batch; preserve all tests, limits, safeguards, autonomy and policy gates; no engine changes, actual integrations, hosted changes, charges, deployment, merge or production |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-077 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
+| D-078 | The Accessible Garden V-09/AG-01–10: targeted accessibility fixes and expanded keyboard, semantic and scaled-text witnesses | Owner approved bounded design/qualification batch; preserve tests, safeguards, limits, privacy, autonomy and policy gates; no compliance claim, engine changes, actual integrations, hosted changes, charges, deployment, merge or production |
+
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-078 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

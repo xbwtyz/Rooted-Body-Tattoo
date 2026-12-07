@@ -13,7 +13,7 @@ export function TendingPreview({store,reference,artistId,now,onCommit}:Props){
  function apply(r:{ok:boolean;reason?:string}){setMessage(r.ok?"Sample operation saved.": "Operation rejected: "+r.reason);setTick(tick+1);if(r.ok)onCommit?.();}
  if(!artist&&!customer&&!management)return null;
  return <section aria-labelledby="tending-heading">
- <h2 id="tending-heading">The Tending Hands</h2><p data-testid="tending-message" role="note" aria-live="polite">{message}</p>
+ <h2 id="tending-heading">The Tending Hands</h2><p data-testid="tending-message" role="status" aria-live="polite" aria-atomic="true">{message}</p>
  {artist&&<div className="demo-grid">
   <Surface><h3>Appointment requests</h3>{store.artistChanges(reference,artistId,now).map(r=><p key={r.id}>Appointment change requested: {r.action} · {r.bookingId}</p>)}<p data-testid="tending-schedule-conflicts">{artist.conflicts.length} current schedule conflicts</p><p>Offers are not reservations and never occupy time.</p>
    {artist.requests.map(r=><div key={r.id} data-testid={"artist-request-"+r.id} className="demo-inset grove-art"><p data-testid="tending-request-status">{r.status} · revision {r.revision}</p>

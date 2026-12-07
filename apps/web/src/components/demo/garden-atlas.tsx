@@ -1,5 +1,5 @@
 "use client";
-import {useState,useRef} from "react";
+import {useState,useRef,useEffect} from "react";
 import {atlas,atlasRoles,atlasPage,atlasTransition} from "../../demo/garden-atlas.ts";
 import type {AtlasRole} from "../../demo/garden-atlas.ts";
 import {LeafSample} from "./demo-shell";
@@ -8,14 +8,15 @@ export function GardenAtlas(){
  const [id,setId]=useState("home");
  const [layout,setLayout]=useState<"responsive"|"compact">("responsive");
  const [history,setHistory]=useState<string[]>([]);
- const heading=useRef<HTMLHeadingElement>(null);
+ const heading=useRef<HTMLHeadingElement>(null),focusNext=useRef(false);
+ useEffect(()=>{if(focusNext.current){heading.current?.focus();focusNext.current=false;}},[id,role]);
  const page=atlasPage(role,id)??atlas[role][0];
  function navigate(target:string,viaFlow=false){
   if(!(viaFlow?atlasTransition(role,page.id,target):atlasPage(role,target)))return;
-  setHistory(old=>[...old,page.id]);setId(target);heading.current?.focus();
+  setHistory(old=>[...old,page.id]);if(target===page.id)heading.current?.focus();else focusNext.current=true;setId(target);
  }
  function switchRole(next:AtlasRole){setRole(next);setId(atlas[next][0].id);setHistory([]);}
- function back(){const prev=history.at(-1);if(prev&&atlasPage(role,prev)){setId(prev);setHistory(old=>old.slice(0,-1));heading.current?.focus();}}
+ function back(){const prev=history.at(-1);if(prev&&atlasPage(role,prev)){if(prev===page.id)heading.current?.focus();else focusNext.current=true;setId(prev);setHistory(old=>old.slice(0,-1));}}
  return <div className="atlas">
   <aside className="atlas-note"><strong>Interactive wireframe · fictional data only</strong><p>Review layout and journeys. Role selection is not a login. No real records or actions. Existing application routes remain unchanged.</p></aside>
   <div className="atlas-controls">
