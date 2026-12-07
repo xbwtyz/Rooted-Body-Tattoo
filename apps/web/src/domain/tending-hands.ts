@@ -73,6 +73,7 @@ export class TendingHands {
  private optionalMessages:OptionalSettings=optionalDefaults;
  private communicationConsents=new Map<string,CommunicationConsent>();
  private reportAudit:Readonly<{at:string;accountId:string;purpose:"studio-operations-and-finance";workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
+ private artistStatementAudit:Readonly<{at:string;accountId:string;artistId:string;purpose:"artist-finance";workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
@@ -616,6 +617,19 @@ export class TendingHands {
    const v=requestView(r,now);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
   }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...this.appointmentProjection(r,now),priceProposals:copy(r.priceProposals)}))});
  }
+ // AS-08: same exact-cent qualified statement over this live synthetic ledger.
+ // Explicit own-artist scope, current verified authority and revalidation.
+ artistStatement(reference:unknown,artistId:unknown,purpose:unknown,now:string){
+  if(purpose!=="artist-finance"||!isId(artistId))return null;
+  const s=this.stamp(),count=this.artistStatementAudit.length,p=this.settingsArtist(reference,artistId,now);
+  if(!p||p.artistId!==artistId||!same(s,this.stamp())||count!==this.artistStatementAudit.length)return null;
+  const report=financialStatement(this.ledger.snapshot(),now,artistId);
+  if(!same(p,this.settingsArtist(reference,artistId,now))||!same(s,this.stamp())||count!==this.artistStatementAudit.length)return null;
+  this.artistStatementAudit.push({at:now,accountId:p.accountId,artistId,purpose,workspaceRevision:s.revision,identityRevision:s.authority,ledgerRevision:s.ledger});
+  return copy(report);
+ }
+ // Private synthetic diagnostic evidence; not exposed in the UI.
+ artistStatementAuditSnapshot(){return copy(this.artistStatementAudit);}
  // Management preview uses the same reporting contracts as Guardian Vines,
  // against this workspace's authoritative live requests and reservation ledger.
  // Combined aggregate read requires both capabilities; no private case list.

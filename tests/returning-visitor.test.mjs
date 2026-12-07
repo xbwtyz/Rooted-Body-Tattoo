@@ -669,3 +669,28 @@ test("RG-08/09 returning preview preferences and notices remain own-account and 
  assert.equal(h.communicationConsent("customer-b",now).choices.marketingEmail,false);
  assert.deepEqual(h.notificationView("customer-a",now),baseline);assert.equal(typeof recoveryMessage,"string");
 });
+
+test("AS-08 own artist statements are authoritative and audited, never cross-role or cross-artist",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("customer-a",own(h).revision,instantPayload(h),now);ok(r);ok(h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now));
+ for(const [ref,id] of [["resident",b],["visiting",a],["anonymous",a],["management",a],["inactive","demo-artist-c"],["customer-a",a]])assert.equal(h.artistStatement(ref,id,"artist-finance",now),null);
+ assert.equal(h.artistStatement("resident",a,"studio-finance",now),null);
+ assert.equal(h.artistStatementAuditSnapshot().length,0);
+ const first=h.artistStatement("resident",a,"artist-finance",now),second=h.artistStatement("visiting",b,"artist-finance",now);
+ assert.equal(first.scope,"own-artist");assert.equal(first.confirmedAppointments,2);assert.equal(first.creditedDeposits.minor,5000);
+ assert.equal(second.confirmedAppointments,1);assert.equal(second.creditedDeposits.minor,0);
+ assert.equal(first.actualRevenue,null);assert.equal(first.settlement,"policy-pending");
+ assert.deepEqual(h.artistStatementAuditSnapshot().map(x=>x.artistId),[a,b]);
+ first.creditedDeposits.minor=0;assert.equal(h.artistStatement("resident",a,"artist-finance",now).creditedDeposits.minor,5000);
+ ok(h.deactivate("management",own(h).revision,a,now));
+ assert.equal(h.artistStatement("resident",a,"artist-finance",now),null);assert.equal(h.artistStatement("visiting",b,"artist-finance",now).confirmedAppointments,1);
+});
+test("AS-01–09 resident and visiting artist have same own workspace capabilities, with cross-artist denial",()=>{
+ const f=fixture(),{h}=f;
+ for(const [ref,id,other] of [["resident",a,b],["visiting",b,a]]){
+  assert.ok(f.grove.read(ref,id,now));assert.ok(f.time.read(ref,id,now));assert.ok(h.artistView(ref,id,now));
+  assert.equal(f.grove.read(ref,other,now),null);assert.equal(f.time.read(ref,other,now),null);assert.equal(h.artistView(ref,other,now),null);
+  assert.equal(h.notificationSettings(ref,now).artistId,id);assert.equal(h.artistStatement(ref,id,"artist-finance",now).scope,"own-artist");
+ }
+ assert.equal(f.time.read("management",a,now),null);
+});

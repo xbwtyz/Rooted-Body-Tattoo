@@ -40,7 +40,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"],["/preview/customer","Returning customer preview"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"],["/preview/customer","Returning customer preview"],["/preview/artist/sanctuary","Artist sanctuary preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -845,6 +845,72 @@ try {
       assert.equal(await returning.evaluate(el=>Array.from(el.querySelectorAll("input,select,textarea")).filter(c=>!c.labels?.length&&!c.getAttribute("aria-label")).length),0);
       await page.reload();assert.equal(await page.getByTestId("returning-private").count(),1);assert.equal(await page.getByTestId("returning-guest-reference").count(),0);
       console.log("RETURNING_GUEST_BROWSER "+JSON.stringify({engine,profile,accountScope:"passed",guestRecovery:"passed",linkedReceipt:"passed"}));
+      await page.goto(origin+"/preview/artist");
+      await page.getByRole("link",{name:"Open artist sanctuary preview"}).click();
+      await page.waitForURL(origin+"/preview/artist/sanctuary");
+      const sanctuary=page.getByTestId("artist-sanctuary"),sanctuarySession=sanctuary.getByLabel("Fictional session"),sanctuaryNav=sanctuary.getByRole("navigation",{name:"Sanctuary sections"});
+      assert.equal(await page.getByTestId("sanctuary-denied").count(),1);
+      for(const ref of ["management","customer-a","cross-artist","inactive"]){
+        await sanctuarySession.selectOption(ref);assert.equal(await page.getByTestId("sanctuary-denied").count(),1);
+        assert.equal(await sanctuaryNav.count(),0);assert.equal(await page.getByTestId("sanctuary-statement").count(),0);
+        assert.equal(await sanctuary.getByRole("heading",{name:"The Time Garden"}).count(),0);
+      }
+      await sanctuarySession.selectOption("resident");
+      assert.equal(await page.getByTestId("sanctuary-denied").count(),0);
+      assert.match(await page.getByTestId("sanctuary-overview").innerText(),/Own requests/);
+      const sanctuaryNames=await sanctuaryNav.getByRole("button").allTextContents();assert.equal(sanctuaryNames.length,6);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-sanctuary-overview.png",fullPage:true});
+      await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
+      assert.ok(await page.getByTestId("sanctuary-section").evaluate(el=>el===document.activeElement));
+      await sanctuary.getByLabel("Artist display name").fill("Sample Sanctuary A");
+      await sanctuary.getByLabel("Publish artwork 1").check();
+      await sanctuaryNav.getByRole("button",{name:"Overview",exact:true}).click();
+      await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
+      assert.equal(await sanctuary.getByLabel("Artist display name").inputValue(),"Sample Sanctuary A");
+      await sanctuary.getByRole("button",{name:"Review artist changes"}).click();
+      await sanctuary.getByRole("button",{name:"Commit reviewed changes"}).click();
+      assert.equal(await page.getByTestId("grove-public-name").innerText(),"Sample Sanctuary A");
+      assert.match(await page.getByTestId("grove-public-art").innerText(),/^1 published/);
+      await sanctuaryNav.getByRole("button",{name:"Calendar & services"}).click();
+      await sanctuary.getByLabel("Offering 1 price (USD cents)").fill("17000");
+      await sanctuary.getByRole("button",{name:"Review Time Garden changes"}).click();
+      await sanctuary.getByRole("button",{name:"Commit Time Garden changes"}).click();
+      assert.equal(await sanctuary.getByLabel("Offering 1 price (USD cents)").inputValue(),"17000");
+      await sanctuaryNav.getByRole("button",{name:"Requests & appointments"}).click();
+      const ownRequest=sanctuary.getByTestId("artist-request-demo-artist-a-request");
+      assert.equal(await ownRequest.count(),1);assert.equal(await sanctuary.getByTestId("artist-request-demo-artist-b-request").count(),0);
+      await ownRequest.getByRole("button",{name:"Review sample request"}).click();
+      await ownRequest.getByRole("button",{name:"Issue sample quote"}).click();
+      assert.match(await ownRequest.getByTestId("tending-offer").innerText(),/Awaiting explicit customer acceptance/);
+      await sanctuaryNav.getByRole("button",{name:"Private finances"}).click();
+      assert.match(await page.getByTestId("sanctuary-statement").innerText(),/\$150\.00/);
+      assert.match(await page.getByTestId("sanctuary-statement").innerText(),/policy-pending/);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-sanctuary-finance.png",fullPage:true});
+      await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
+      await sanctuary.getByLabel("Sample courtesy message").selectOption("thanks");
+      await sanctuary.getByLabel("Plan sample preparation instructions").check();
+      await sanctuarySession.selectOption("visiting");
+      assert.deepEqual(await sanctuaryNav.getByRole("button").allTextContents(),sanctuaryNames);
+      await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
+      assert.equal(await sanctuary.getByLabel("Artist display name").inputValue(),"Sample Artist B");
+      assert.equal(await sanctuary.getByLabel("Publish artwork 1").isChecked(),false);
+      await sanctuaryNav.getByRole("button",{name:"Requests & appointments"}).click();
+      assert.equal(await sanctuary.getByTestId("artist-request-demo-artist-a-request").count(),0);
+      assert.equal(await sanctuary.getByTestId("artist-request-demo-artist-b-request").count(),1);
+      await sanctuaryNav.getByRole("button",{name:"Private finances"}).click();
+      assert.ok(await page.getByTestId("sanctuary-statement").isVisible());
+      await sanctuaryNav.getByRole("button",{name:"Communications & policies"}).click();
+      assert.notEqual(await sanctuary.getByLabel("Sample courtesy message").inputValue(),"thanks");
+      assert.equal(await sanctuary.getByLabel("Plan sample preparation instructions").isChecked(),false);
+      assert.equal(await sanctuaryNav.locator('[aria-current="page"]').count(),1);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      assert.equal(await sanctuary.locator("form,input[type=file],input[type=email]").count(),0);
+      assert.equal(await sanctuary.evaluate(el=>Array.from(el.querySelectorAll("input,select,textarea")).filter(c=>!c.labels?.length&&!c.getAttribute("aria-label")).length),0);
+      await sanctuary.getByRole("button",{name:"End sample session"}).click();
+      assert.equal(await sanctuaryNav.count(),0);assert.equal(await page.getByTestId("sanctuary-statement").count(),0);
+      assert.equal(await sanctuary.getByTestId("artist-request-demo-artist-b-request").count(),0);
+      await page.reload();assert.equal(await page.getByTestId("sanctuary-denied").count(),1);
+      console.log("SANCTUARY_BROWSER "+JSON.stringify({engine,profile,roleParity:"passed",ownScope:"passed",navigation:"passed"}));
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -868,7 +934,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest","sanctuary-overview","sanctuary-finance"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

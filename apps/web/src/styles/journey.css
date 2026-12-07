@@ -27,3 +27,19 @@
 .returning [data-testid="returning-account-detail"] {display:grid;gap:.8rem;min-width:0;}
 .returning .demo-inset {background:var(--art-bg);overflow-wrap:anywhere;min-width:0;}
 .returning .art-feedback {position:static;}
+
+/* V-06: candidate artist shell around existing qualified editors. */
+.sanctuary {
+ --color-bg:var(--art-bg);--color-surface:var(--art-surface);--color-text:var(--art-text);--color-muted:var(--art-muted);--color-accent:var(--art-teal);--color-secondary:var(--art-lavender);--color-on-accent:var(--art-ink);--color-border:var(--art-border);--color-focus:var(--art-focus);--radius-control:var(--art-radius);
+}
+.sanctuary-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;}
+.sanctuary-nav .art-button {width:100%;text-align:left;}
+.sanctuary-pane {min-width:0;display:grid;gap:1rem;}
+.sanctuary-pane[hidden] {display:none!important;}
+.sanctuary .demo-grid .surface {min-width:0;overflow-wrap:anywhere;}
+.sanctuary .demo-grid input:not([type=checkbox]),.sanctuary .demo-grid select,.sanctuary .demo-grid textarea {min-height:44px;max-width:100%;}
+.sanctuary .demo-grid button {width:100%;margin-block:.15rem;}
+.sanctuary .demo-grid h3 {margin-block:.2rem;color:var(--art-text);}
+.sanctuary .demo-metrics {margin-block:0;}
+@media(max-width:47.99rem){.sanctuary-nav {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:24rem){.sanctuary-nav {grid-template-columns:minmax(0,1fr);}}
