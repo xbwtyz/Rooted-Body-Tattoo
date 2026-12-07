@@ -67,3 +67,19 @@ test("GA-06–08 wireframe privacy and artist autonomy remain explicit",()=>{
  assert.match(atlasPage("artist","calendar").boundary,/No management override/);
  assert.match(atlasPage("public","gallery").description,/without taxonomy or tattoo-style filters/);
 });
+
+const artStyles=readFileSync(new URL("../apps/web/src/styles/art.css",import.meta.url),"utf8");
+const artPalette=Object.fromEntries([...artStyles.matchAll(/(--art-[\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map(m=>[m[1],m[2]]));
+function artContrast(a,b){const [hi,lo]=[luminance(artPalette["--art-"+a]),luminance(artPalette["--art-"+b])].sort((x,y)=>y-x);return (hi+.05)/(lo+.05);}
+test("CO-09 candidate text and status colors meet 4.5:1 on all three surfaces",()=>{
+ for(const bg of ["bg","surface","raised"])for(const fg of ["text","muted","sage","teal","lavender","success","warning","danger"])assert.ok(artContrast(fg,bg)>=4.5,fg+" / "+bg);
+});
+test("CO-09 control borders and focus meet 3:1 on all candidate surfaces",()=>{
+ for(const bg of ["bg","surface","raised"])for(const fg of ["border","focus"])assert.ok(artContrast(fg,bg)>=3,fg+" / "+bg);
+});
+test("CO-05 filled actions retain readable ink",()=>{for(const bg of ["teal","lavender","sage"])assert.ok(artContrast("ink",bg)>=4.5,bg);});
+test("CO-02 candidate styling remains scoped and uses no imported fonts",()=>{
+ assert.match(artStyles,/^\/\* D-069[\s\S]*?\.art-system\s*\{/);
+ assert.doesNotMatch(artStyles,/@font-face|@import|url\(/i);
+ assert.match(artStyles,/min-height:44px/);
+});

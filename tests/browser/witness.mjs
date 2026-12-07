@@ -24,7 +24,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -632,6 +632,31 @@ try {
       assert.equal(await page.locator("form").count(),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-atlas-public.png",fullPage:true});
+      await page.goto(origin+"/preview/color");
+      const art=page.getByTestId("art-system"),choice=page.getByLabel("Sample session option"),review=page.getByRole("button",{name:"Review sample choice"}),feedback=page.getByTestId("art-feedback");
+      assert.equal(await art.getByRole("list",{name:"Candidate botanical colors"}).getByRole("listitem").count(),6);
+      assert.equal(await art.locator(".art-logo img").count(),1);
+      assert.equal(await art.locator(".art-logo img").getAttribute("src"),"/brand/rooted-body-logo.webp");
+      assert.equal(await page.getByRole("button",{name:"Disabled sample"}).isDisabled(),true);
+      assert.equal(await page.getByLabel("Unavailable sample").isDisabled(),true);
+      await review.click();
+      assert.equal(await choice.getAttribute("aria-invalid"),"true");
+      assert.match(await choice.getAttribute("aria-describedby"),/art-choice-error/);
+      assert.match(await feedback.innerText(),/Choose a sample option/);
+      await choice.selectOption("fixed");
+      await page.getByLabel("Sample preference (not consent)").check();
+      await page.keyboard.press("Tab");
+      assert.ok(await review.evaluate(el=>document.activeElement===el&&el.matches(":focus-visible")&&parseFloat(getComputedStyle(el).outlineWidth)>=3));
+      await page.keyboard.press("Enter");
+      assert.match(await feedback.innerText(),/Nothing submitted/);
+      assert.equal(await choice.getAttribute("aria-invalid"),"false");
+      assert.equal(await feedback.getAttribute("aria-live"),"polite");
+      await page.getByRole("button",{name:"Reset sample controls"}).click();
+      assert.equal(await choice.inputValue(),"");
+      assert.equal(await page.getByLabel("Sample preference (not consent)").isChecked(),false);
+      assert.equal(await art.locator("form").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-color-of-art.png",fullPage:true});
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -655,7 +680,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");
