@@ -86,3 +86,7 @@ echo FIRST_LIGHT_PERSISTENT_OK
 docker cp apps/web/src/server/living-connection.ts bridge-tls:/tmp/bridge/apps/web/src/server/living-connection.ts
 docker cp tests/database/sunlit-passage-driver.mjs bridge-tls:/tmp/bridge/tests/database/sunlit-passage-driver.mjs
 docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node --experimental-strip-types tests/database/sunlit-passage-driver.mjs
+
+# KP: isolated explicit read-only preflight after all prior witnesses.
+docker cp tests/database/keykeeper-preflight.mjs bridge-tls:/tmp/bridge/tests/database/keykeeper-preflight.mjs
+docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node --experimental-strip-types tests/database/keykeeper-preflight.mjs
