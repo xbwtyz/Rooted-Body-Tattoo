@@ -21,8 +21,8 @@ export function allowMutation(method:string,origin:string|null,fetchSite:string|
  try{const u=new URL(expectedOrigin);return u.protocol==="https:"&&u.origin===expectedOrigin&&method==="POST"&&origin===expectedOrigin&&(fetchSite===null||fetchSite==="same-origin");}catch{return false;}
 }
 type Tokens=Readonly<{access:string;refresh:string}>;
-type Session=Readonly<{tokens:Tokens;subject:string;sessionId:string;expiresAt:number}>;
-type Flow=Readonly<{verifier:string;expiresAt:number}>;
+export type Session=Readonly<{tokens:Tokens;subject:string;sessionId:string;expiresAt:number}>;
+export type Flow=Readonly<{verifier:string;expiresAt:number}>;
 export interface SessionVault{
  // Atomic one-use flow take; insert must fail on collision. Store only server
  // side. Real implementation must be durable across instances, private,
@@ -32,6 +32,7 @@ export interface SessionVault{
  putSession(id:string,session:Session):Promise<void>;
  // Serialize refresh and revoke across instances, no retry of callback.
  // Return result only after atomically replacing/deleting session.
+ revokeSession?(id:string):Promise<void>;
  useSession<T>(id:string,work:(session:Session|null)=>Promise<Readonly<{next:Session|null;result:T}>>):Promise<T>;
 }
 export interface TokenClient{
@@ -107,10 +108,10 @@ export class ServerSessionCoordinator{
    }catch{return {next:null,result:null};}
   });}catch{return null;}
  }
- // Local vault revocation; provider sign-out and durable DB denial are
- // separate required activation operations, not claimed by this method.
+ // Durable vault may atomically append local provider-session denial.
+ // Provider sign-out remains separately required before activation.
  async clearLocal(id:unknown):Promise<string>{
-  if(handle(id))await this.vault.useSession(id,async()=>({next:null,result:null}));
+  if(handle(id)){if(this.vault.revokeSession)await this.vault.revokeSession(id);else await this.vault.useSession(id,async()=>({next:null,result:null}));}
   return opaqueCookie(sessionCookie,null);
  }
 }

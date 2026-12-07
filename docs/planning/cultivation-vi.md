@@ -31,3 +31,5 @@ GR qualified 4b80bf3 22/22. D-086 [Guardian Takes Root](../development/guardian-
 GT qualified af9848d, Seed Checks 47879727686 22/22. D-087 Sealed Gateway eighth hosted migration applied and verified: 52 RLS tables, 15 invoker views, two NOLOGIN guarded roles, 0 WARN/ERROR, no accounts or sessions. Next server connection and activation proposal; separately authorize actual credentials, login roles, settings, bootstrap and deployment.
 
 D-087 qualified 37d3d41, Seed Checks 47881920036 22/22. D-088 [Living Connection](../development/living-connection.md) inactive connection/session candidate; actual dependency integration, durable vault, handlers and hosted activation separately gated.
+
+LC qualified 61f4c98, Seed Checks 47885731280 22/22. D-089 [Secret Garden](../development/secret-garden.md) vault and ninth migration candidate, disposable only. Green approves proposed engineering batch; hosted changes separately gated.

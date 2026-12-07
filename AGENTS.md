@@ -36,3 +36,5 @@ Planning: outcome, proposed approach, tradeoffs, acceptance criteria, approval b
 Cultivation = campaign; Seed Checks = routine CI; Garden Guard = security gate; Root Audit = opt-in deep qualification; Studio Review = owner approval; Canopy = release readiness. Do not claim any named gate exists until implemented and verified.
 
 The live studio website and production systems must remain untouched until separately approved.
+
+- Owner convention (D-089): green confirms owner-reported CI success and approves the already proposed bounded engineering batch once independently verified at exact head. It does not expand scope or waive separate approval for hosted writes/migrations, real credentials/accounts, paid changes, Root Audit, deployment, merge or production. Red/fire still means investigate and repair the approved batch. Do not poll CI.

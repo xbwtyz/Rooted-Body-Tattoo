@@ -159,3 +159,7 @@ Owner approved exact eighth DEV migration after af9848d 22/22 (47879727686). App
 
 ## D-088 — The Living Connection
 Baseline 37d3d41 22/22. Owner approved LC-01–10 inactive engineering. See ../living-connection.md. Pinned connection/TLS config, trusted SDK composition, token exchange client, opaque server session/vault and PKCE/CSRF contracts, ten synthetic tests. No actual dependencies installed, durable vault or routes yet; exact hosted activation gates remain. All eight SQL bodies immutable, no hosted changes, real credentials/accounts, charges, deployment or merge. CI pending; do not poll.
+
+
+## D-089 — The Secret Garden
+LC qualified 61f4c98 22/22. Green approves the proposed bounded engineering batch after exact-head verification. SV-01–10 candidate see ../secret-garden.md. Two RLS vault tables, encryption, atomic flow/refresh/revoke and cleanup; disposable only. All eight applied migrations immutable. Ninth proposal pending CI; hosted writes, credentials, real accounts, costs, Root Audit, deployment and merge separately gated.

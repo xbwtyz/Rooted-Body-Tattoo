@@ -108,6 +108,8 @@ case "$mode" in
     psql_file nursery_guardian_identity supabase/proposals/awakened-identity.sql
     node --experimental-strip-types tests/database/guardian-roots-postgres.mjs
     node --experimental-strip-types tests/database/guardian-gateway-postgres.mjs
+    clone nursery_gateway_identity nursery_secret_garden
+    node --experimental-strip-types tests/database/secret-garden-postgres.mjs
     ;;
   storm)
     newdb nursery_storm
