@@ -19,3 +19,5 @@ Batch A candidate: [Establishing the Roots](../development/establishing-roots.md
 D-080 qualified exact head 79be6aa; separately authorized DEV application first five committed, sixth rolled back. D-081 provider compatibility correction pending CI; resume sixth only after separate approval. See [The Unbroken Roots](../development/unbroken-roots.md). No VI-04/05 implementation approved.
 
 D-081 qualified ff83eb7, run 47753374110 22/22. Separately authorized sixth migration successfully applied DEV: all 45 private tables RLS, empty, no API application routine/schema/table grants. D-082 VI-04 bounded contract and proposal qualification pending; [Awakened Identity](../development/awakened-identity.md). Actual auth adapter and hosted writes separately gated.
+
+D-082 corrected and qualified 623440d 22/22; separately approved seventh migration and helper ACL remediation applied and verified; documentation head a45b159 qualified. D-083 LI-01–10 bounded engineering candidate, see [The Living Identity](../development/living-identity.md). Actual SQL driver and hosted provider activation remain gated; do not advance VI-05 on contract qualification alone.

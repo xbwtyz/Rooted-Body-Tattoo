@@ -253,3 +253,65 @@ test("AI-10 claim consumption conflict aborts the transaction rather than report
  assert.deepEqual(await gate.execute("claim",{kind:"link",expected:0,customerId:guestCustomer.id,accountId:"new-client"}),{ok:false,reason:"DENIED"});
  assert.equal(attempted,true);assert.equal(committed,null);
 });
+
+import {PersistentIdentityAuthority} from "../apps/web/src/server/persistent-identity.ts";
+import {SupabaseIdentityVerifier,managementBootstrapCandidate} from "../apps/web/src/server/supabase-identity-verifier.ts";
+test("LI restore retains full revision, invitation, audit and deactivation history",()=>{
+ const {d,proofs}=fixture();ok(d.inviteArtist(0,now,"manager",newInvite));ok(d.acceptArtist(1,later,"accept",newInvite.id));
+ ok(d.deactivateArtist(2,later,"manager",resident.id));
+ const saved=d.snapshot(), restored=TrustedIdentityDirectory.restore(saved,{verify:r=>proofs.get(r)});
+ assert.deepEqual(restored.snapshot(),saved);
+ assert.equal(restored.resolve("artist",later),null);
+ assert.equal(restored.acceptArtist(3,later,"accept",newInvite.id).ok,false);
+ for(const change of [{revision:0},{audit:[]},{invitations:[{...saved.invitations[0],usedAt:null}]},{resolutionFlags:["unknown"]}]){
+  assert.throws(()=>TrustedIdentityDirectory.restore({...saved,...change},{verify:()=>null}),/INVALID_IDENTITY_SNAPSHOT/);
+ }
+});
+function persistentFixture(){
+ const f=serverFixture();let stored=f.directory.snapshot(),commits=0,conflict=false;
+ const backend={async locked(work){
+  const initial=structuredClone(stored),draftClaims=structuredClone(f.claims);
+  let next=null;
+  const result=await work({async snapshot(){return initial;},currentSession:id=>f.sessions.get(id),
+   claims:(purpose,target,session)=>[...draftClaims.values()].filter(c=>c.purpose===purpose&&c.targetId===target&&c.sessionId===session),
+   target:()=>({kind:"studio"}),async commit(before,after,consume,session){
+    if(conflict||before.revision!==stored.revision||!f.sessions.has(session))return false;
+    if(consume){const c=draftClaims.get(consume.id);if(!c||c.consumedAt||c.revokedAt)return false;c.consumedAt=consume.at;}
+    next=after;return true;
+   }});
+  if(next){stored=structuredClone(next);for(const [k,v] of draftClaims)f.claims.set(k,v);commits++;}
+  return result;
+ }};
+ const gate=()=>new ServerIdentityBoundary(issuer,f.provider,new PersistentIdentityAuthority(backend),()=>now);
+ return {...f,gate,snapshot:()=>structuredClone(stored),commits:()=>commits,conflict:()=>{conflict=true;}};
+}
+test("LI persistent adapter restores across requests; invitation and claim commit together",async()=>{
+ const f=persistentFixture();ok(await f.gate().execute("manager",{kind:"invite",expected:0,invitation:newInvite}));
+ ok(await f.gate().execute("invite",{kind:"accept",expected:1,invitationId:newInvite.id}));
+ assert.equal(f.snapshot().revision,2);assert.equal(f.snapshot().audit.length,2);
+ assert.equal(f.claims.get("invite").consumedAt,now);
+ assert.equal((await f.gate().execute("invite",{kind:"session"})).principal.artistId,artist.id);
+ assert.equal((await f.gate().execute("invite",{kind:"accept",expected:2,invitationId:newInvite.id})).ok,false);
+ assert.equal(f.commits(),2);
+});
+test("LI persistent CAS failure rolls back claim and identity; deactivation survives reload",async()=>{
+ const f=persistentFixture();ok(await f.gate().execute("manager",{kind:"deactivate",expected:0,artistId:resident.id}));
+ assert.equal((await f.gate().execute("artist",{kind:"session"})).ok,false);
+ const before=f.snapshot();f.conflict();
+ assert.equal((await f.gate().execute("claim",{kind:"link",expected:1,customerId:guestCustomer.id,accountId:"new-client"})).ok,false);
+ assert.deepEqual(f.snapshot(),before);assert.equal(f.claims.get("claim").consumedAt,null);assert.equal(f.commits(),1);
+});
+test("LI provider adapter requires verified claims and authoritative confirmed user, ignores metadata",async()=>{
+ const f=serverFixture(),t=f.tokens.get("manager");
+ const c={iss:issuer,aud:"authenticated",is_anonymous:false,sub:t.subject,session_id:t.sessionId,email:t.email,iat:Date.parse(now)/1000,exp:Date.parse(end)/1000,app_metadata:{role:"management"}};
+ const u={id:t.subject,email:t.email,is_anonymous:false,email_confirmed_at:now};
+ let claims=c,user=u,error=null;
+ const verifier=new SupabaseIdentityVerifier(issuer,{async getClaims(){return {data:{claims},error};},async getUser(){return {data:{user},error:null};}});
+ const p=await verifier.verify("fixture-token");assert.deepEqual(p,t);
+ for(const patch of [{sub:"bad"},{iss:"wrong"},{aud:"anon"},{is_anonymous:true},{exp:"invalid"}]){claims={...c,...patch};assert.equal(await verifier.verify("fixture-token"),null);}
+ claims=c;
+ for(const patch of [{id:subjects.artist},{email:"wrong@example.invalid"},{email_confirmed_at:null},{is_anonymous:true}]){user={...u,...patch};assert.equal(await verifier.verify("fixture-token"),null);}
+ user=u;error={message:"invalid signature"};assert.equal(await verifier.verify("fixture-token"),null);
+ assert.equal(managementBootstrapCandidate({kind:"management-bootstrap",subject:t.subject,email:t.email},p,0),true);
+ assert.equal(managementBootstrapCandidate({kind:"management-bootstrap",subject:t.subject,email:t.email},p,1),false);
+});

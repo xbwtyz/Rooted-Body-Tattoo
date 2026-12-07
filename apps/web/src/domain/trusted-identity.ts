@@ -55,6 +55,44 @@ function validSeed(v:unknown):v is IdentitySeed{
  customers.every(x=>x.accountId===null||accounts.some(a=>a.id===x.accountId&&a.binding.kind==="customer"&&a.binding.customerId===x.id))&&
  v.bookings.every(x=>artists.some(a=>a.id===x.artistId)&&customers.some(c=>c.id===x.customerId));
 }
+
+function validSnapshot(value:unknown):value is IdentitySnapshot{
+ if(!obj(value)||!validSeed(value))return false;
+ const s=value as IdentitySeed & Obj;
+ const revision=s.revision;
+ if(typeof revision!=="number"||!Number.isSafeInteger(revision)||revision<0||
+  !denseArray(s.invitations)||!denseArray(s.audit)||!denseArray(s.resolutionFlags)||
+  s.audit.length!==revision)return false;
+ const invitations=s.invitations, audit=s.audit, flags=s.resolutionFlags;
+ if(!invitations.every((i):i is ArtistInvitation=>{
+  if(!obj(i)||!isId(i.id)||!isId(i.accountId)||!isId(i.artistId)||!email(i.email)||!isId(i.issuedBy)||
+   !isInstant(i.issuedAt)||!isInstant(i.expiresAt)||i.issuedAt>s.now||
+   Date.parse(i.expiresAt)-Date.parse(i.issuedAt)!==72*3600000||
+   !(i.usedAt===null||isInstant(i.usedAt)&&i.usedAt>=i.issuedAt&&i.usedAt<i.expiresAt&&i.usedAt<=s.now)||
+   !(i.revokedAt===null||isInstant(i.revokedAt)&&i.revokedAt>=i.issuedAt&&i.revokedAt<=s.now)||
+   i.usedAt!==null&&i.revokedAt!==null)return false;
+  const account=s.accounts.find(a=>a.id===i.accountId);
+  return !!account&&account.binding.kind==="artist"&&account.binding.artistId===i.artistId&&
+   s.accounts.some(a=>a.id===i.issuedBy&&a.binding.kind==="management")&&
+   (i.usedAt!==null?account.subject!==null&&account.status!=="invited":
+    i.revokedAt!==null?account.status==="deactivated":account.status==="invited");
+ }))return false;
+ if(!unique(invitations.map(i=>i.id))||!unique(invitations.map(i=>i.accountId)))return false;
+ if(!audit.every((a,index)=>obj(a)&&a.revision===index+1&&isInstant(a.at)&&a.at<=s.now&&
+  (index===0||obj(audit[index-1])&&typeof audit[index-1].at==="string"&&audit[index-1].at<=a.at)&&
+  isId(a.actorAccountId)&&isId(a.targetAccountId)&&isId(a.targetId)&&
+  s.accounts.some(x=>x.id===a.actorAccountId)&&s.accounts.some(x=>x.id===a.targetAccountId)&&
+  ["artist.invite","artist.accept","artist.deactivate","customer.link"].includes(String(a.action))))return false;
+ for(const i of invitations){
+  const events=audit.filter(a=>obj(a)&&a.targetAccountId===i.accountId&&a.targetId===i.artistId);
+  if(!events.some(a=>a.action==="artist.invite"&&a.at===i.issuedAt&&a.actorAccountId===i.issuedBy)||
+   (i.usedAt!==null)!==events.some(a=>a.action==="artist.accept"&&a.at===i.usedAt)||
+   (i.revokedAt!==null&&!events.some(a=>a.action==="artist.deactivate"&&a.at===i.revokedAt)))return false;
+ }
+ if(!flags.every(x=>isId(x)&&s.bookings.some(b=>b.id===x))||!unique(flags))return false;
+ return true;
+}
+
 function principal(a:IdentityAccount):Principal{
  const b=a.binding;
  if(b.kind==="artist")return {kind:"artist",accountId:a.id,artistId:b.artistId,status:a.status};
@@ -68,6 +106,16 @@ export class TrustedIdentityDirectory {
   if(!validSeed(seed)||!verifier||typeof verifier.verify!=="function")throw new Error("INVALID_IDENTITY_SEED");
   this.state=copy({...seed,revision:0,invitations:[],resolutionFlags:[],audit:[]});
   this.verifier=verifier;
+ }
+
+ // Server persistence only: restore a complete authoritative snapshot, not a seed.
+ // Historical identity evidence must survive process restart.
+ static restore(snapshot:unknown,verifier:TrustedIdentityVerifier):TrustedIdentityDirectory{
+  const s=copy(snapshot);
+  if(!validSnapshot(s))throw new Error("INVALID_IDENTITY_SNAPSHOT");
+  const directory=new TrustedIdentityDirectory(s,verifier);
+  directory.state=copy(s);
+  return directory;
  }
  snapshot():IdentitySnapshot{return copy(this.state);}
  private verify(reference:unknown,now:string,purpose:IdentityEvidence["purpose"],target:string|null):IdentityEvidence|null{

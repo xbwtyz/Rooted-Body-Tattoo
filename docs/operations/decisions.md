@@ -122,3 +122,6 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-082 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.
+
+
+| D-083 | The Identity Takes Root; The Living Identity LI-01–10 | Owner separately approved qualified seventh hosted migration and helper ACL remediation; both verified. Subsequent owner approval limited to server engineering and disposable qualification, seven applied migrations immutable, no hosted writes, real accounts, credentials, actual provider activation, charges, deployment or merge. |
