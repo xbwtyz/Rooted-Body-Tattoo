@@ -97,7 +97,7 @@ export function VisitorJourney({art}:{art:Readonly<Record<"session"|"quote"|"res
  const timeControls=<><ArtField id="journey-day" label="Sample date (UTC)"><input id="journey-day" type="date" value={day} onChange={e=>{setDay(e.target.value);clearTime();}}/></ArtField><ArtButton onClick={search}>Find sample availability</ArtButton>{found&&!current&&<p>Availability changed. Search again.</p>}{current&&<><p>{found.slots.length} sample times available.</p>{found.price&&<p data-testid="journey-exact-price">Selected duration: {money(found.price.minor)}{offering?.duration.kind==="custom"?" estimated":""}</p>}<ArtField id="journey-slot" label="Available sample time"><select id="journey-slot" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select a time</option>{found.slots.map(s=><option value={s.start} key={s.start}>{utc(s.start)}</option>)}</select></ArtField></>}</>;
  return <div className="art-system journey" data-testid="visitor-journey" data-revision={revision}>
   <aside className="journey-notice"><strong>Fictional booking journey · no real appointments or payments</strong><p>Sample Customer A and fictional artists only. No personal data or live login. This separate workspace resets on reload; all times UTC.</p></aside>
-  <ol className="journey-progress" aria-label="Booking steps">{sequence.map((s,i)=><li key={s} aria-current={s===stage?"step":undefined}><span>{i+1}</span>{labels[s]}</li>)}</ol>
+  <p className="pocket-step" aria-hidden="true">Step {sequence.indexOf(stage)+1} of {sequence.length} · {labels[stage]}</p><ol className="journey-progress" data-steps={sequence.length} aria-label="Booking steps">{sequence.map((s,i)=><li key={s} aria-current={s===stage?"step":undefined}><span className="journey-step-number">{i+1}</span><span className="journey-step-label">{labels[s]}</span></li>)}</ol>
   <div className="journey-layout">
    <ArtPanel><p className="art-kicker">Step {sequence.indexOf(stage)+1} of {sequence.length}</p><h2 ref={heading} tabIndex={-1} data-testid="journey-heading">{labels[stage]}</h2>
     <fieldset disabled={!ready} className="journey-fields">
@@ -118,7 +118,7 @@ export function VisitorJourney({art}:{art:Readonly<Record<"session"|"quote"|"res
     </fieldset>
     <p className="art-feedback" role="status" aria-live="polite" data-testid="journey-message">{message}</p>
    </ArtPanel>
-   <aside className="journey-art"><div className="journey-illustration">{art[artKey]}</div><p>Decorative Botanical Atelier artwork. Booking status is shown only by the qualified synthetic engine.</p>{page&&<ArtPanel><h3>Your selection</h3><p>{page.artistName}</p>{offering&&<p>{offering.name} · {minutes} minutes</p>}<p>{mode==="approval"?"Artist approval":mode==="instant"?"Instant booking":"Choose booking method"}</p></ArtPanel>}</aside>
+   <aside className="journey-art">{page&&<ArtPanel><h3>Your selection</h3><p>{page.artistName}</p>{offering&&<p>{offering.name} · {minutes} minutes</p>}<p>{mode==="approval"?"Artist approval":mode==="instant"?"Instant booking":"Choose booking method"}</p></ArtPanel>}<div className="journey-illustration">{art[artKey]}</div><p>Decorative Botanical Atelier artwork. Booking status is shown only by the qualified synthetic engine.</p></aside>
   </div>
   <ArtButton variant="outline" disabled={!ready} onClick={reset}>Reset entire fictional journey</ArtButton>
  </div>;

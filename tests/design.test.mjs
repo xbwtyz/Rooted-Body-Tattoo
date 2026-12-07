@@ -90,3 +90,12 @@ test("WG-01–09 public palette aliases reuse qualified candidate semantic color
  assert.match(welcomeStyles,/body\.public-theme:has\(\.public-content\)/);
  assert.doesNotMatch(welcomeStyles,/@font-face|@import|url\(/i);
 });
+
+const pocketStyles=readFileSync(new URL("../apps/web/src/styles/pocket.css",import.meta.url),"utf8");
+test("PG-02–09 mobile presentation keeps native interaction and avoids external assets",()=>{
+ assert.match(pocketStyles,/@media\(max-width:47\.99rem\)/);
+ assert.match(pocketStyles,/@media\(max-width:63\.99rem\)/);
+ assert.match(pocketStyles,/min-height:48px/);
+ assert.doesNotMatch(pocketStyles,/@font-face|@import|url\(/i);
+ assert.doesNotMatch(pocketStyles,/touch-action:\s*none|user-select:\s*none|overflow-x:\s*hidden/i);
+});

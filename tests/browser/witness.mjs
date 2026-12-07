@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium, firefox } from "playwright";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const engine = process.argv[2];
@@ -30,6 +30,36 @@ async function loadedImage(page,img,context,contract){
     } finally {await handle.dispose();}
   } catch(error){throw new Error(label+" failed loading or decoding",{cause:error});}
 }
+// PG-01/08/09: measure actual browser layout and response/resource timing.
+// Timings are observations, not device/network or real-world Core Web Vitals claims.
+const pocketEvidence=[];
+async function pocketLayout(page,scope){
+ const result=await page.evaluate(()=>{
+  const controls=[...document.querySelectorAll(".site-nav a,.studio-footer-nav a,.footer-preview-links a,.public-content .primary-link,.public-content .secondary-link,.art-system .art-button,.art-system .art-field select,.art-system .art-field input:not([type=checkbox]),.sanctuary .demo-grid button,.sanctuary .demo-grid select,.sanctuary .demo-grid input:not([type=checkbox]),.sanctuary .demo-grid textarea,.returning-shortcuts a")];
+  const visible=controls.filter(e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden");
+  const undersized=visible.flatMap(e=>{const r=e.getBoundingClientRect();return r.width<43.5||r.height<43.5?[{text:(e.textContent??"").trim().slice(0,60),width:r.width,height:r.height}]:[];});
+  return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,targets:visible.length,undersized};
+ });
+ assert.ok(result.scrollWidth<=result.width+1,scope+" overflow "+JSON.stringify(result));
+ assert.deepEqual(result.undersized,[],scope+" touch targets");
+ return result;
+}
+async function pocketPayload(page){
+ return page.evaluate(()=>{
+  const nav=performance.getEntriesByType("navigation")[0];
+  const entries=performance.getEntriesByType("resource").filter(e=>e.name.startsWith(location.origin+"/"));
+  const sums=entries.reduce((a,e)=>{
+   const path=new URL(e.name).pathname;
+   a.transferBytes+=e.transferSize||0;a.encodedBytes+=e.encodedBodySize||0;
+   if(path.startsWith("/atelier/")||path.startsWith("/brand/")){a.imageEncodedBytes+=e.encodedBodySize||0;a.imageTransferBytes+=e.transferSize||0;a.imageRequests++;}
+   if(path.startsWith("/_next/static/")&&path.endsWith(".js"))a.scriptEncodedBytes+=e.encodedBodySize||0;
+   if(path.startsWith("/preview/")||path==="/design-preview")a.previewRequests++;
+   return a;
+  },{transferBytes:0,encodedBytes:0,imageEncodedBytes:0,imageTransferBytes:0,imageRequests:0,scriptEncodedBytes:0,previewRequests:0});
+  return {...sums,resourceCount:entries.length,domContentLoadedMs:nav?.domContentLoadedEventEnd??null,loadMs:nav?.loadEventEnd??null,documentEncodedBytes:nav?.encodedBodySize??null};
+ });
+}
+function pocketLog(profile,route,kind,data){const row={engine,profile,route,kind,...data};pocketEvidence.push(row);console.log("POCKET_BROWSER "+JSON.stringify(row));}
 try {
   let ready = false;
   for (let i = 0; i < 60; i++) {
@@ -43,6 +73,7 @@ try {
   const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"],["/preview/customer","Returning customer preview"],["/preview/artist/sanctuary","Artist sanctuary preview"],["/preview/management/observatory","Keeper observatory preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    await context.addInitScript(()=>performance.setResourceTimingBufferSize(1000));
     const page = await context.newPage();
     const errors = [], external = [], writes = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -50,12 +81,14 @@ try {
     try {
       const titles=new Set(),descriptions=new Set();
       for (const [route, heading] of routes) {
+        const pocketStart=performance.now();
         const response = await page.goto(origin + route);
         assert.equal(response.status(), 200, route);
         await page.locator("h1").waitFor();
         assert.equal(await page.locator("h1").count(), 1, route);
         assert.equal(await page.locator("h1").innerText(), heading);
         assert.equal(await page.locator("main").count(), 1);
+        const pocketInitial={readyMs:performance.now()-pocketStart,...await pocketPayload(page)};
         const title=await page.title();
         const description=await page.locator('meta[name="description"]').getAttribute("content");
         assert.ok(title&&description,route+" metadata missing");
@@ -130,6 +163,10 @@ try {
           assert.equal(await page.getByRole("link",{name:"Primary action",exact:true}).evaluate(el=>getComputedStyle(el).outlineStyle),"solid");
           if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-design.png",fullPage:true});
         }
+        const pocketBox=await pocketLayout(page,engine+" "+profile+" "+route);
+        const pocketFinal=await pocketPayload(page);
+        if(route==="/"){const selectedHero=await page.locator("img[data-atelier=hero]").evaluate(el=>new URL(el.currentSrc).pathname);assert.ok(["/atelier/hero.webp","/atelier/hero-small.webp"].includes(selectedHero));if(profile!=="desktop")assert.equal(selectedHero,"/atelier/hero-small.webp");pocketLog(profile,route,"hero",{selectedHero,fetchPriority:await page.locator("img[data-atelier=hero]").getAttribute("fetchpriority")});}
+        pocketLog(profile,route,"load",{initial:pocketInitial,afterImageWitness:pocketFinal,layout:pocketBox});
         if (profile !== "narrow" && (route === "/" || route === "/booking")) await page.screenshot({ path: dir + "/" + profile + (route === "/" ? "-home" : "-booking") + ".png", fullPage: true });
       }
       assert.equal((await page.goto(origin+"/information/unknown")).status(),404);
@@ -719,8 +756,10 @@ try {
         assert.equal(await journeyHeading.innerText(),"Choose a sample time");
       }
       async function selectJourneyTime(){
+        const started=performance.now();
         await page.getByRole("button",{name:"Find sample availability"}).click();
         await page.getByLabel("Available sample time").selectOption("2030-01-07T22:00:00.000Z");
+        pocketLog(profile,"/preview/booking","interaction",{action:"availability and selection",elapsedMs:performance.now()-started,layout:await pocketLayout(page,"journey "+profile)});
       }
       async function sampleIntake(){
         await page.getByLabel("Sample placement (required)").selectOption("Sample forearm");
@@ -779,8 +818,10 @@ try {
       const returning=page.getByTestId("returning-guest"),returningSession=page.getByLabel("Returning sample session"),returningMessage=page.getByTestId("returning-message"),returningReference=page.getByLabel("Fictional appointment reference"),returningMailbox=page.getByLabel("Fictional recovery mailbox");
       assert.equal(await page.getByTestId("returning-private").count(),1);
       assert.equal(await page.getByTestId("returning-inbox").count(),0);
+      const pocketCustomerStart=performance.now();
       await returningSession.selectOption("customer-a");
       assert.match(await page.getByTestId("returning-history-count").innerText(),/^2 own sample appointments/);
+      pocketLog(profile,"/preview/customer","interaction",{action:"account selection",elapsedMs:performance.now()-pocketCustomerStart,layout:await pocketLayout(page,"customer "+profile)});
       const paidButton=returning.getByRole("button",{name:/^View visitor-booking-/});
       const paidName=await paidButton.innerText();
       await paidButton.click();
@@ -860,8 +901,10 @@ try {
       assert.match(await page.getByTestId("sanctuary-overview").innerText(),/Own requests/);
       const sanctuaryNames=await sanctuaryNav.getByRole("button").allTextContents();assert.equal(sanctuaryNames.length,6);
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-sanctuary-overview.png",fullPage:true});
+      const pocketArtistStart=performance.now();
       await sanctuaryNav.getByRole("button",{name:"Profile, portfolio & deposits"}).click();
       assert.ok(await page.getByTestId("sanctuary-section").evaluate(el=>el===document.activeElement));
+      pocketLog(profile,"/preview/artist/sanctuary","interaction",{action:"section navigation",elapsedMs:performance.now()-pocketArtistStart,layout:await pocketLayout(page,"sanctuary "+profile)});
       await sanctuary.getByLabel("Artist display name").fill("Sample Sanctuary A");
       await sanctuary.getByLabel("Publish artwork 1").check();
       await sanctuaryNav.getByRole("button",{name:"Overview",exact:true}).click();
@@ -961,9 +1004,10 @@ try {
       await obsCase.selectOption("missing-sample-case");await obsRead.click();const obsDenied=await obsMessage.innerText();
       await obsCase.selectOption("demo-artist-b-appointment");await obsRead.click();assert.equal(await obsMessage.innerText(),obsDenied);
       await obsCase.selectOption("demo-artist-a-appointment");await obsPurpose.selectOption("financial-reconciliation");await obsRead.click();assert.equal(await obsMessage.innerText(),obsDenied);
-      await obsPurpose.selectOption("booking-support");await obsRead.click();
+      await obsPurpose.selectOption("booking-support");const pocketCaseStart=performance.now();await obsRead.click();
       const obsHistory=page.getByTestId("observatory-case-history");
       assert.match(await obsHistory.innerText(),/2 authorized case records/);
+      pocketLog(profile,"/preview/management/observatory","interaction",{action:"authorized case read",elapsedMs:performance.now()-pocketCaseStart,layout:await pocketLayout(page,"observatory "+profile)});
       assert.equal(await page.getByTestId("observatory-case-demo-artist-b-appointment").count(),0);
       assert.doesNotMatch(await obsHistory.innerText(),/example\.invalid|demo-client|sample-support-a|Abstract botanical study/);
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-observatory-cases.png",fullPage:true});
@@ -1000,7 +1044,60 @@ try {
       throw error;
     } finally { await context.close(); }
   }
+  // Supplemental actual touch context: portrait tablet -> landscape without
+  // remounting the role-specific workspaces. Full original 3-profile suite remains.
+  const touch=await browser.newContext({viewport:{width:768,height:1024},hasTouch:true,reducedMotion:"reduce"});
+  await touch.addInitScript(()=>performance.setResourceTimingBufferSize(1000));
+  const pocket=await touch.newPage(),touchErrors=[],touchExternal=[],touchWrites=[];
+  pocket.on("pageerror",e=>touchErrors.push(e.message));
+  pocket.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("data:"))touchExternal.push(r.url());if(!["GET","HEAD","OPTIONS"].includes(r.method()))touchWrites.push(r.method());});
+  async function portrait(){await pocket.setViewportSize({width:768,height:1024});}
+  async function landscape(){await pocket.setViewportSize({width:844,height:390});}
+  async function openPocket(route){await portrait();const started=performance.now();const r=await pocket.goto(origin+route);assert.equal(r.status(),200,route);await pocket.locator("h1").waitFor();pocketLog("tablet",route,"load",{readyMs:performance.now()-started,...await pocketPayload(pocket),layout:await pocketLayout(pocket,"tablet "+route)});}
+  async function rotatePocket(route){await landscape();pocketLog("landscape",route,"layout",await pocketLayout(pocket,"landscape "+route));}
+  async function measured(route,action,perform,verify){const started=performance.now();await perform();await verify();pocketLog("tablet",route,"interaction",{action,elapsedMs:performance.now()-started,layout:await pocketLayout(pocket,route+" "+action)});}
+  try {
+   for(const [route] of routes.filter(([r])=>!r.startsWith("/preview/")&&r!=="/design-preview")){
+    await openPocket(route);await rotatePocket(route);
+    if(route==="/gallery"){assert.equal(await pocket.locator(".gallery-figure").count(),3);await pocket.screenshot({path:dir+"/landscape-pocket-gallery.png",fullPage:true});}
+   }
+   await openPocket("/");
+   await measured("/","navigation",()=>pocket.getByRole("navigation",{name:"Primary navigation"}).getByRole("link",{name:"Artists"}).tap(),()=>pocket.waitForURL(origin+"/artists"));
+   await openPocket("/preview/booking");
+   await pocket.getByLabel("Sample artist",{exact:true}).selectOption("sample-artist-1");
+   await pocket.getByLabel("Sample service").selectOption("fixed-session");
+   await pocket.getByRole("button",{name:"Continue to time"}).tap();
+   await measured("/preview/booking","availability",()=>pocket.getByRole("button",{name:"Find sample availability"}).tap(),async()=>{assert.ok(await pocket.getByLabel("Available sample time").isVisible());});
+   await pocket.getByLabel("Available sample time").selectOption("2030-01-07T22:00:00.000Z");
+   await rotatePocket("/preview/booking");
+   assert.equal(await pocket.getByLabel("Available sample time").inputValue(),"2030-01-07T22:00:00.000Z");
+   await pocket.getByRole("button",{name:"Continue with selected time"}).tap();assert.match(await pocket.getByTestId("journey-heading").innerText(),/Describe your sample tattoo/);
+   await pocket.screenshot({path:dir+"/landscape-pocket-booking.png",fullPage:true});
+   await openPocket("/preview/customer");
+   await measured("/preview/customer","account selection",()=>pocket.getByLabel("Returning sample session").selectOption("customer-a"),async()=>{assert.match(await pocket.getByTestId("returning-history-count").innerText(),/2 own sample appointments/);});
+   await pocket.getByRole("button",{name:/^View visitor-booking-/}).tap();
+   await rotatePocket("/preview/customer");assert.match(await pocket.getByTestId("returning-receipt").innerText(),/\$50\.00/);
+   await pocket.screenshot({path:dir+"/landscape-pocket-customer.png",fullPage:true});
+   await openPocket("/preview/artist/sanctuary");
+   await pocket.getByLabel("Fictional session").selectOption("resident");
+   const pNav=pocket.getByRole("navigation",{name:"Sanctuary sections"});
+   await measured("/preview/artist/sanctuary","section navigation",()=>pNav.getByRole("button",{name:"Profile, portfolio & deposits"}).tap(),async()=>{assert.ok(await pocket.getByLabel("Artist display name").isVisible());});
+   await pocket.getByLabel("Artist display name").fill("Sample pocket draft");await rotatePocket("/preview/artist/sanctuary");
+   assert.equal(await pocket.getByLabel("Artist display name").inputValue(),"Sample pocket draft");
+   await pocket.screenshot({path:dir+"/landscape-pocket-artist.png",fullPage:true});
+   await openPocket("/preview/management/observatory");
+   await pocket.getByLabel("Observatory sample session").selectOption("management");
+   await pocket.getByRole("navigation",{name:"Observatory sections"}).getByRole("button",{name:"Private cases"}).tap();
+   await pocket.getByLabel("Fictional case reference").selectOption("demo-artist-a-appointment");
+   await measured("/preview/management/observatory","authorized case read",()=>pocket.getByRole("button",{name:"Review granted sample case"}).tap(),async()=>{assert.match(await pocket.getByTestId("observatory-case-history").innerText(),/2 authorized case records/);});
+   await rotatePocket("/preview/management/observatory");assert.match(await pocket.getByTestId("observatory-case-history").innerText(),/2 authorized case records/);
+   await pocket.screenshot({path:dir+"/landscape-pocket-management.png",fullPage:true});
+   await pocket.getByRole("button",{name:"End management session"}).tap();assert.equal(await pocket.getByTestId("observatory-case-history").count(),0);
+   assert.deepEqual(touchErrors,[],"pocket uncaught errors");assert.deepEqual(touchExternal,[],"pocket external requests");assert.deepEqual(touchWrites,[],"pocket mutation requests");
+  }catch(error){await pocket.screenshot({path:dir+"/pocket-failure.png",fullPage:true}).catch(()=>{});throw error;}finally{await touch.close();await writeFile(dir+"/pocket-evidence.json",JSON.stringify(pocketEvidence,null,2)+"\n");}
   const evidence=await readdir(dir);
+  for(const name of ["gallery","booking","customer","artist","management"])assert.ok(evidence.includes("landscape-pocket-"+name+".png"),"missing Pocket evidence "+name);
+  assert.ok(evidence.includes("pocket-evidence.json"),"missing Pocket metrics");
   for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote","returning-customer","returning-guest","sanctuary-overview","sanctuary-finance","observatory-overview","observatory-cases"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
