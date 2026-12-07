@@ -1,0 +1,21 @@
+/* V-04: isolated candidate guided booking layout. */
+.journey {gap:1.5rem;}
+.journey-notice {border-left:3px solid var(--art-lavender);background:var(--art-surface);padding:1rem;overflow-wrap:anywhere;}
+.journey-progress {display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0;}
+.journey-progress li {display:flex;align-items:center;gap:.4rem;font-size:.85rem;color:var(--art-muted);padding:.45rem .6rem;border:1px solid var(--art-border);border-radius:var(--art-radius);}
+.journey-progress li span {font-weight:700;}
+.journey-progress li[aria-current=step] {background:var(--art-lavender);color:var(--art-ink);font-weight:650;}
+.journey-layout {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:1rem;align-items:start;}
+.journey-fields {border:0;margin:0;padding:0;min-width:0;display:grid;gap:1rem;}
+.journey-fields .art-button {width:100%;}
+.journey-fields .art-status {justify-self:start;}
+.journey-check {display:flex;align-items:center;gap:.65rem;min-height:44px;}
+.journey-check input {accent-color:var(--art-teal);width:1.15rem;height:1.15rem;}
+.journey-art {display:grid;gap:.75rem;min-width:0;}
+.journey-art p {font-size:.9rem;}
+.journey-illustration {display:grid;place-items:center;overflow:hidden;border-radius:var(--art-radius-panel);background:var(--art-surface);}
+.journey-illustration img {display:block;max-width:100%;width:100%;height:auto;}
+.journey-summary {margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem;}
+.journey-summary dd {margin:0;overflow-wrap:anywhere;color:var(--art-text);}
+.journey-summary dt {color:var(--art-muted);}
+@media(max-width:47.99rem){.journey-layout {grid-template-columns:minmax(0,1fr);}.journey-illustration {max-width:14rem;}.journey-progress li {flex:1 1 8rem;}.journey-summary {grid-template-columns:minmax(0,1fr);}}

@@ -611,3 +611,27 @@ test("FG-07 final engine witness, three independent complete synthetic scenarios
  }
  console.log("FLOURISHING_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
 });
+
+import {createJourneyPreview,journeyCustomer,journeyModes,journeyDurations,journeyWindow} from "../apps/web/src/demo/journey-preview.ts";
+test("VJ-02/03 guided fixture preserves artist-controlled price visibility and duration choices",()=>{
+ const h=createJourneyPreview(),dir=h.visitorDirectory(now),first=dir.find(p=>p.artistSlug===slug),second=dir.find(p=>p.artistSlug==="sample-artist-2");
+ const fixed=first.offerings.find(o=>o.slug===service),custom=first.offerings.find(o=>o.slug==="custom-session");
+ assert.deepEqual(journeyModes(fixed),["instant","approval"]);assert.deepEqual(journeyDurations(fixed),[60]);
+ assert.deepEqual(journeyDurations(custom),[60,90,120,150,180,210,240]);
+ assert.deepEqual(journeyModes(second.offerings.find(o=>o.slug===service)),["approval"]);
+ assert.equal(second.offerings[0].price,null);assert.equal(journeyWindow("2030-02-31"),null);
+ assert.equal(journeyWindow("2030-01-07").start,"2030-01-07T00:00:00.000Z");
+});
+test("VJ-04–08 guided fixture uses real synthetic checkout, retry, expiry and unchanged hold",()=>{
+ const h=createJourneyPreview(),p=instantPayload(h),r=h.acquireInstant(journeyCustomer,own(h).revision,p,now);ok(r);const id=r.appointment.id,hold=r.appointment.holdExpiresAt;
+ ok(h.simulateDepositFailure(journeyCustomer,own(h).revision,id,now));ok(h.retrySampleDeposit(journeyCustomer,own(h).revision,id,now));
+ assert.equal(own(h).appointments.find(x=>x.id===id).holdExpiresAt,hold);
+ ok(h.expireCheckoutHolds(own(h).revision,plus(30)));
+ assert.equal(own(h,plus(30)).appointments.find(x=>x.id===id).status,"expired");
+ assert.equal(h.simulateDeposit(journeyCustomer,own(h,plus(30)).revision,id,plus(30)).ok,false);
+});
+test("VJ-06 guided fixture still requires explicit approval before checkout",()=>{
+ const h=createJourneyPreview(),c=handoff(h),r=h.acquireApproval(journeyCustomer,c,now);ok(r);assert.equal(r.appointment.status,"awaiting_deposit");
+ ok(h.simulateDeposit(journeyCustomer,own(h).revision,r.appointment.id,now));assert.equal(own(h).appointments.find(x=>x.id===r.appointment.id).status,"confirmed");
+ assert.equal(h.paymentView("customer-b",r.appointment.id,now),null);
+});

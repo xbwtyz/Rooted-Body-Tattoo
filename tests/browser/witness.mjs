@@ -40,7 +40,7 @@ try {
   }
   assert.ok(ready, "Server readiness");
   browser = await (engine === "chromium" ? chromium : firefox).launch();
-  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"]];
+  const routes = [["/", "Art with roots."], ["/artists", "Artists"], ["/artists/sara-berlin", "Sara Berlin"], ["/gallery", "Gallery"], ["/booking", "Booking"], ["/information", "Information"], ["/information/preparation","Tattoo preparation"], ["/information/aftercare","Tattoo aftercare"], ["/information/faq","Frequently asked questions"], ["/information/studio","Studio information"], ["/design-preview", "Root System Foundation"], ["/preview/artist", "Artist portal preview"], ["/preview/artist/grove", "The Artist\u0027s Grove"], ["/preview/management", "Management preview"],["/preview/atlas","The Garden Atlas"],["/preview/color","The Color of Art"],["/preview/booking","Guided booking preview"]];
   for (const [profile, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["narrow", { width: 320, height: 720 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -707,6 +707,72 @@ try {
       assert.equal(await art.locator("form").count(),0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-color-of-art.png",fullPage:true});
+      await page.goto(origin+"/booking");
+      await page.getByRole("link",{name:"Open guided booking preview"}).click();
+      await page.waitForURL(origin+"/preview/booking");
+      const journey=page.getByTestId("visitor-journey"),journeyHeading=page.getByTestId("journey-heading"),journeyMessage=page.getByTestId("journey-message");
+      async function selectJourney(mode,artist="sample-artist-1"){
+        await page.getByLabel("Sample artist",{exact:true}).selectOption(artist);
+        await page.getByLabel("Sample service").selectOption("fixed-session");
+        await page.getByLabel("Booking method",{exact:true}).selectOption(mode);
+        await page.getByRole("button",{name:"Continue to time"}).click();
+        assert.equal(await journeyHeading.innerText(),"Choose a sample time");
+      }
+      async function selectJourneyTime(){
+        await page.getByRole("button",{name:"Find sample availability"}).click();
+        await page.getByLabel("Available sample time").selectOption("2030-01-07T22:00:00.000Z");
+      }
+      async function sampleIntake(){
+        await page.getByLabel("Sample placement (required)").selectOption("Sample forearm");
+        await page.getByLabel("Sample size (required)").selectOption("Sample 5 cm");
+        await page.getByLabel("Sample concept (required)").selectOption("Fictional fern");
+      }
+      await selectJourney("instant");
+      await selectJourneyTime();
+      assert.match(await page.getByTestId("journey-exact-price").innerText(),/\$150\.00/);
+      await page.getByRole("button",{name:"Continue with selected time"}).click();
+      await page.getByRole("button",{name:/Accept exact.*begin sample checkout/}).click();
+      assert.match(await journeyMessage.innerText(),/Complete the required/);
+      await sampleIntake();
+      await page.getByRole("button",{name:/Accept exact.*begin sample checkout/}).click();
+      assert.equal(await page.getByTestId("journey-reservation-state").innerText(),"awaiting_deposit");
+      const journeyHold=await page.getByTestId("journey-hold").innerText();
+      await page.getByRole("button",{name:"Simulate deposit failure"}).click();
+      assert.match(await page.getByTestId("journey-payment-state").innerText(),/retry-required/);
+      await page.getByRole("button",{name:"Retry sample deposit"}).click();
+      assert.equal(await page.getByTestId("journey-hold").innerText(),journeyHold);
+      await page.getByRole("button",{name:"Simulate deposit confirmation"}).click();
+      assert.equal(await page.getByTestId("journey-reservation-state").innerText(),"confirmed");
+      await loadedImage(page,journey.locator("img[data-atelier=reservation]"),engine+" "+profile+" journey reservation",el=>el.naturalWidth>0);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-visitor-journey.png",fullPage:true});
+      await page.getByRole("button",{name:"Explore preparation and aftercare"}).click();
+      await loadedImage(page,journey.locator("img[data-atelier=care]"),engine+" "+profile+" journey care",el=>el.naturalWidth>0);
+      await page.getByRole("button",{name:"Reset entire fictional journey"}).click();
+      await selectJourney("approval","sample-artist-2");
+      await page.getByRole("button",{name:"Continue without preferred time"}).click();
+      await sampleIntake();
+      await page.getByRole("button",{name:"Submit sample request"}).click();
+      assert.equal(await journeyHeading.innerText(),"Sample artist review");
+      await selectJourneyTime();
+      await page.getByRole("button",{name:"Issue sample artist quote"}).click();
+      assert.match(await page.getByTestId("journey-quote").innerText(),/\$160\.00/);
+      assert.equal(await page.getByRole("button",{name:"Begin sample approval checkout"}).count(),0);
+      await loadedImage(page,journey.locator("img[data-atelier=quote]"),engine+" "+profile+" journey quote",el=>el.naturalWidth>0);
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-visitor-quote.png",fullPage:true});
+      await page.getByRole("button",{name:"Accept exact sample quote"}).click();
+      await page.getByRole("button",{name:"Begin sample approval checkout"}).click();
+      await page.getByRole("button",{name:"Advance fictional clock 30 minutes"}).click();
+      assert.equal(await page.getByTestId("journey-reservation-state").innerText(),"expired");
+      assert.equal(await page.getByRole("button",{name:"Simulate deposit confirmation"}).count(),0);
+      await page.getByRole("button",{name:"Check sample restart eligibility"}).click();
+      assert.match(await journeyMessage.innerText(),/No booking created/);
+      assert.equal(await journey.locator("form,input[type=file],input[type=email]").count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      assert.equal(await journey.locator('[aria-current="step"]').count(),1);
+      const unnamedJourney=await journey.evaluate(el=>Array.from(el.querySelectorAll("input,select,textarea")).filter(c=>!c.labels?.length&&!c.getAttribute("aria-label")).length);
+      assert.equal(unnamedJourney,0);
+      await page.reload();
+      assert.equal(await journeyHeading.innerText(),"Choose your artist and service");
       await page.goto(origin + "/");
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Skip to content");
@@ -730,7 +796,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy","flourishing-garden","atlas-customer","atlas-artist","atlas-management","atlas-public","color-of-art","artist-booking-link","visitor-journey","visitor-quote"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageIntro } from "../../components/site/page-intro";
 import { BookingEntry } from "../../components/site/booking-entry";
 import { publicContent } from "../../content/public-repository";
@@ -14,6 +15,7 @@ export default function Booking() {
         <Surface><h2>Appointment requests</h2><p>Submit a concept for artist review when approval is required.</p></Surface>
       </section>
       <aside className="notice" aria-label="Booking availability"><strong>Booking is not available in this preview.</strong><p>No appointment form, account, deposit or payment collection is connected.</p></aside>
+      <section className="surface"><h2>Explore the guided experience</h2><p>Try our separate fictional booking journey. No real appointments or payments.</p><Link className="primary-link" href="/preview/booking">Open guided booking preview</Link></section>
       <BookingEntry artists={publicContent.artists().map(a=>({slug:a.slug,name:a.name}))}/>
     </div>
   );
