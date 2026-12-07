@@ -72,3 +72,6 @@ node --experimental-strip-types tests/browser/open-gate.mjs firefox
 docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_private.identity_session_denials WHERE session_id IN ('20000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003')" | grep -x 2
 docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_login_guard.buckets WHERE bucket='global' AND attempts<=30" | grep -x 1
 echo OPEN_GATE_PERSISTENT_WITNESS_OK
+
+# FL: preserve all previous witnesses; actual mounted Next server.
+bash scripts/ci-first-light.sh

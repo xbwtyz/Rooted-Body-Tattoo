@@ -4,6 +4,9 @@ on:
     paths:
       - 'apps/web/src/server/**'
       - 'apps/web/src/app/auth/**'
+      - 'tests/database/first-light-*.mjs'
+      - 'tests/database/first-light-preload.cjs'
+      - 'scripts/ci-first-light.sh'
       - 'tests/database/open-gate-worker.mjs'
       - 'tests/browser/open-gate.mjs'
       - 'tests/browser/package-lock.json'
