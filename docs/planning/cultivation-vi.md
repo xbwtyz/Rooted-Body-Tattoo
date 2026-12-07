@@ -23,3 +23,5 @@ D-081 qualified ff83eb7, run 47753374110 22/22. Separately authorized sixth migr
 D-082 corrected and qualified 623440d 22/22; separately approved seventh migration and helper ACL remediation applied and verified; documentation head a45b159 qualified. D-083 LI-01–10 bounded engineering candidate, see [The Living Identity](../development/living-identity.md). Actual SQL driver and hosted provider activation remain gated; do not advance VI-05 on contract qualification alone.
 
 LI qualified a628402 22/22. D-084 [Heart of Identity](../development/heart-of-identity.md) concrete SQL candidate; disposable PostgreSQL only. Actual restricted runtime permissions, provider integration and bootstrap audit still gated.
+
+HI qualified dbaa681, Seed Checks 47763816602 22/22. D-085 [Guardian Roots](../development/guardian-roots.md) restricted runtime and bootstrap proposal; disposable only. Actual provider and hosted authorization remain gated.

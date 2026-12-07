@@ -102,6 +102,9 @@ case "$mode" in
     clone nursery_boundary_owner nursery_identity_driver
     psql_file nursery_identity_driver supabase/proposals/awakened-identity.sql
     node --experimental-strip-types tests/database/heart-identity-postgres.mjs
+    clone nursery_boundary_owner nursery_guardian_identity
+    psql_file nursery_guardian_identity supabase/proposals/awakened-identity.sql
+    node --experimental-strip-types tests/database/guardian-roots-postgres.mjs
     ;;
   storm)
     newdb nursery_storm

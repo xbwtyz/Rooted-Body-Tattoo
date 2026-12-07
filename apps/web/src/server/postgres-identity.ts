@@ -52,10 +52,12 @@ async function changed(c:IdentitySqlConnection,sql:string,parameters:readonly un
  const count=await one(c,"WITH changed AS ("+sql+" RETURNING 1) SELECT count(*)::int AS value FROM changed",parameters);
  if(count!==1)throw Error("IDENTITY_SQL_CONFLICT");
 }
-async function inTransaction<T>(pool:IdentitySqlPool,work:(c:IdentitySqlConnection)=>Promise<T>):Promise<T>{
+async function inTransaction<T>(pool:IdentitySqlPool,work:(c:IdentitySqlConnection)=>Promise<T>,restricted=false):Promise<T>{
  const c=await pool.connect();let committed=false;
  try{
-  await c.query("BEGIN");await c.query("SET LOCAL search_path=pg_catalog");await c.query(locks);
+  await c.query("BEGIN");await c.query("SET LOCAL search_path=pg_catalog");
+  if(restricted){if(await one(c,"SELECT to_jsonb(root_private.guardian_lock()) AS value")!==true)throw Error("IDENTITY_LOCK_DENIED");}
+  else await c.query(locks);
   const result=await work(c);await c.query("COMMIT");committed=true;return result;
  }catch(e){try{await c.query("ROLLBACK");}catch{/* discard */}throw e;}
  finally{await c.release(!committed);}
@@ -70,8 +72,9 @@ function target(action:string,id:string,s:IdentitySnapshot):unknown{
  if(booking&&action.startsWith("booking."))return {kind:"booking",booking,artist:s.artists.find(a=>a.id===booking.artistId),customer:s.customers.find(a=>a.id===booking.customerId)};
  return null;
 }
-async function readSession(c:IdentitySqlConnection,p:VerifiedIdentitySession):Promise<unknown>{
- const rows=await c.query(sessionSQL,[p.sessionId,p.issuer,p.subject,p.email,p.expiresAt]);return rows.length===1?rows[0]:null;
+async function readSession(c:IdentitySqlConnection,p:VerifiedIdentitySession,restricted=false):Promise<unknown>{
+ const sql=restricted?"SELECT root_private.guardian_session($1::uuid,$2::text,$3::uuid,$4::text,$5::timestamptz) AS value":sessionSQL;
+ const rows=await c.query(sql,[p.sessionId,p.issuer,p.subject,p.email,p.expiresAt]);return rows.length===1?rows[0]:null;
 }
 async function persist(c:IdentitySqlConnection,b:IdentitySnapshot,a:IdentitySnapshot,consume:ClaimConsumption|null,p:VerifiedIdentitySession):Promise<boolean>{
  if(a.revision!==b.revision+1||a.now<b.now||a.audit.length!==b.audit.length+1)return false;
@@ -120,18 +123,19 @@ async function persist(c:IdentitySqlConnection,b:IdentitySnapshot,a:IdentitySnap
 }
 export class PostgresIdentityBackend implements IdentityTransactionBackend{
  private readonly pool:IdentitySqlPool;
- constructor(pool:IdentitySqlPool){this.pool=pool;}
+ private readonly restricted:boolean;
+ constructor(pool:IdentitySqlPool,restricted=false){this.pool=pool;this.restricted=restricted;}
  async locked<T>(work:(state:LockedIdentityState)=>Promise<T>,p?:VerifiedIdentitySession):Promise<T>{
   if(!validProof(p))throw Error("IDENTITY_SESSION_REQUIRED");
   return inTransaction(this.pool,async c=>{
-   const live=await readSession(c,p);
+   const live=await readSession(c,p,this.restricted);
    const rows=await c.query(claimSQL,[p.sessionId]);
    const claims=rows as readonly PersistentClaim[];
    const snapshot=await one(c,snapshotSQL);
    return work({snapshot:async()=>structuredClone(snapshot),currentSession:id=>id===p.sessionId?live:null,
     claims:(purpose,id,session)=>claims.filter(x=>x.purpose===purpose&&x.targetId===id&&x.sessionId===session),
     target,commit:(before,after,consume,session)=>session===p.sessionId&&live!==null?persist(c,before,after,consume,p):Promise.resolve(false)});
-  });
+  },this.restricted);
  }
 }
 // Operator-only candidate. Must be invoked with independently verified proof
@@ -150,4 +154,15 @@ export async function bootstrapIdentity(pool:IdentitySqlPool,approved:Readonly<{
   TrustedIdentityDirectory.restore(await one(c,snapshotSQL),{verify:()=>null});
   return true;
  });}catch{return false;}
+}
+
+// Explicit candidate; never silently fall back to owner privileges.
+export class RestrictedPostgresIdentityBackend extends PostgresIdentityBackend{
+ constructor(pool:IdentitySqlPool){super(pool,true);}
+}
+// Separate operator pool, never the ordinary runtime role. A reference binds
+// the one-time bootstrap to separately recorded owner approval.
+export async function bootstrapGuardianIdentity(pool:IdentitySqlPool,approved:Readonly<{accountId:string;subject:string;email:string;approvalRef:string}>,p:VerifiedIdentitySession,now:string):Promise<boolean>{
+ if(!validProof(p)||!isId(approved.accountId)||!isId(approved.approvalRef)||approved.subject!==p.subject||approved.email!==p.email||!isInstant(now)||now<p.issuedAt||now>=p.expiresAt)return false;
+ try{return await inTransaction(pool,async c=>await one(c,"SELECT to_jsonb(root_private.guardian_bootstrap($1::text,$2::uuid,$3::text,$4::text,$5::uuid,$6::text,$7::timestamptz,$8::timestamptz,$9::timestamptz)) AS value",[approved.accountId,p.subject,p.email,approved.approvalRef,p.sessionId,p.issuer,p.issuedAt,p.expiresAt,now])===true,true);}catch{return false;}
 }

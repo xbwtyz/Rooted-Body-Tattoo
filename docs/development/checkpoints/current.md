@@ -143,3 +143,7 @@ Baseline a45b159, Seed Checks 47758678408 success. Separately approved DEV seven
 
 ## D-084 — The Heart of Identity
 Baseline a628402, Seed Checks 47760400546 22/22; LI qualified. Owner approved HI-01–10 disposable engineering. See ../heart-of-identity.md. Concrete PostgreSQL backend with normalized snapshot, provider-shaped session checks, conservative locking, atomic identity writes and isolated database witness. Runtime pool, actual provider schema/permissions, bootstrap audit and least privilege remain gated. Seven migrations immutable, no hosted writes, actual accounts, charges, deployment, merge or Root Audit. CI pending; do not poll.
+
+
+## D-085 — The Guardian Roots
+Baseline dbaa681, Seed Checks 47763816602 22/22; HI PostgreSQL witness qualified. Owner approved GR-01–10 disposable candidate, see ../guardian-roots.md. Restricted runtime/operator roles, private session/lock helpers and atomic bootstrap audit proposal, normalized appointment deactivation and adversarial witness. All seven applied migrations immutable; 52-table candidate only disposable. Actual provider owner, privileges, SDK/pool and activation gated. No hosted writes, accounts, credentials, charges, deployment, merge or Root Audit. CI pending; do not poll.
