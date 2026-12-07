@@ -83,3 +83,6 @@ Exact head 7feffa2b6e1b2718b01a65aff56df68dbb62a940, routine Seed Checks 4772633
 
 ### D-072 transfer resolution
 Owner uploaded nine WebP files at root public directory in 446c3d26e1a6a841f831b33d50cbcd511d07f4e9. All nine byte counts match manifest. Reuse exact Git blob SHAs under apps/web/public/atelier, remove only relocated paths, retain unrelated files and original brand assets. Strengthen required asset digest and actual rendered browser assertions; no fallback-only green permitted. Candidate CI pending; no polling. No engine, hosted, deployment, merge or production changes.
+
+### D-072 browser corrective qualification
+Exact head 6e69d9594c61c8d0f32d2392118183680609d932, Seed Checks 47728541953 failed in both Canopy Witness engines at the original .hero-brand img alt-text assertion: the newly rendered botanical hero and original logo now both match the old strict locator. Foundation (including all nine HTTP asset digest checks), Garden Guard, 12/12 Node Scout and 4/4 Nursery Witness passed; aggregate failed. Correct locator to the original logo within .logo-plate, require exactly one logo and its unchanged source and empty decorative alt. Preserve all separate artwork, digest, image-contract, browser and fallback safeguards; no application or binary changes. Corrected candidate pending routine CI; do not poll. No hosted changes, deployment or merge.

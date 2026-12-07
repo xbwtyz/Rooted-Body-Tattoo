@@ -51,7 +51,12 @@ try {
         for(const img of await page.locator("img").all()){
           assert.ok(await img.evaluate(async el=>{await el.decode();return el.naturalWidth>0&&el.hasAttribute("alt")&&Number(el.getAttribute("width"))>0&&Number(el.getAttribute("height"))>0;}),route+" image contract");
         }
-        if(route==="/")assert.equal(await page.locator(".hero-brand img").getAttribute("alt"),"");
+        if(route==="/"){
+          const heroLogo=page.locator(".hero-brand .logo-plate img");
+          assert.equal(await heroLogo.count(),1,"exactly one original logo in hero");
+          assert.equal(await heroLogo.getAttribute("alt"),"");
+          assert.equal(await heroLogo.getAttribute("src"),"/brand/rooted-body-logo.webp");
+        }
         const badLinks=await page.locator("a[href]").evaluateAll(links=>links.filter(a=>!a.getAttribute("href")||a.getAttribute("href")==="#").map(a=>a.textContent));
         assert.deepEqual(badLinks,[],route+" invalid links");
         assert.ok(await page.getByRole("navigation", { name: "Primary navigation" }).isVisible());
