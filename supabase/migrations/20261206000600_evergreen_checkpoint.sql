@@ -106,6 +106,54 @@ BEGIN
  IF recovered IS NULL OR recovered->'snapshot' IS DISTINCT FROM p_snapshot THEN RAISE EXCEPTION 'Checkpoint verification failed' USING ERRCODE='23514'; END IF;
  RETURN true;
 END $fn$;
+-- D-080: before any first hosted application, explicitly close the private
+-- schema to Supabase API roles, including the RLS-bypassing service role.
+-- Optional names permit the same candidate on plain disposable PostgreSQL.
+-- No public-schema/default-global changes, no provider identity or runtime grants.
+REVOKE ALL ON SCHEMA root_private FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA root_private FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA root_private FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA root_private FROM PUBLIC;
+DO $private_boundary$
+DECLARE api_role record; reader_oid oid; nsp oid; relation record; routine record;
+BEGIN
+ SELECT oid INTO STRICT nsp FROM pg_namespace WHERE nspname='root_private';
+ SELECT oid INTO STRICT reader_oid FROM pg_roles WHERE rolname='root_booking_reader' AND NOT rolcanlogin AND NOT rolbypassrls AND NOT rolsuper;
+ IF EXISTS(SELECT 1 FROM pg_class WHERE relnamespace=nsp AND relkind='r' AND NOT relrowsecurity) THEN
+  RAISE EXCEPTION 'Private relation missing RLS' USING ERRCODE='23514';
+ END IF;
+ FOR api_role IN SELECT oid,rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role') LOOP
+  IF pg_has_role(api_role.oid,reader_oid,'MEMBER') THEN
+   RAISE EXCEPTION 'Unexpected API role membership in private reader' USING ERRCODE='23514';
+  END IF;
+  EXECUTE format('REVOKE ALL ON SCHEMA root_private FROM %I',api_role.rolname);
+  EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA root_private FROM %I',api_role.rolname);
+  EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA root_private FROM %I',api_role.rolname);
+  EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA root_private FROM %I',api_role.rolname);
+  -- Inherited grants or unexpected column ACLs are not silently accepted.
+  IF has_schema_privilege(api_role.oid,nsp,'USAGE,CREATE') THEN
+   RAISE EXCEPTION 'Unexpected API role private schema privileges' USING ERRCODE='23514';
+  END IF;
+  FOR relation IN SELECT oid,relkind FROM pg_class WHERE relnamespace=nsp AND relkind IN ('r','p','v','m','f','S') LOOP
+   IF relation.relkind='S' THEN
+    IF has_sequence_privilege(api_role.oid,relation.oid,'USAGE,SELECT,UPDATE') THEN
+     RAISE EXCEPTION 'Unexpected API role private sequence privileges' USING ERRCODE='23514';
+    END IF;
+   ELSE
+    IF has_table_privilege(api_role.oid,relation.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       OR has_any_column_privilege(api_role.oid,relation.oid,'SELECT,INSERT,UPDATE,REFERENCES') THEN
+     RAISE EXCEPTION 'Unexpected API role private relation privileges' USING ERRCODE='23514';
+    END IF;
+   END IF;
+  END LOOP;
+  FOR routine IN SELECT oid FROM pg_proc WHERE pronamespace=nsp LOOP
+   IF has_function_privilege(api_role.oid,routine.oid,'EXECUTE') THEN
+    RAISE EXCEPTION 'Unexpected API role private routine privileges' USING ERRCODE='23514';
+   END IF;
+  END LOOP;
+ END LOOP;
+END $private_boundary$;
+-- Future object migrations must repeat explicit revocation and privilege audit
+-- in the creating transaction. Schema-local default ACL revocation cannot
+-- cancel a global default PUBLIC EXECUTE grant; do not change unrelated defaults.
 COMMIT;

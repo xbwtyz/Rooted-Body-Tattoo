@@ -157,6 +157,25 @@ assert.equal(count("repository_batches"),8);await eq();
 run("CREATE ROLE evergreen_unbound NOLOGIN INHERIT NOBYPASSRLS; GRANT root_booking_reader TO evergreen_unbound;");
 for(const statement of ["SELECT * FROM root_private.checkpoint_header;","SELECT * FROM root_private.checkpoint_reservations;","SELECT * FROM root_private.checkpoint_receipts;","SELECT root_private.load_verified_checkpoint();"])
  assert.throws(()=>run("SET SESSION AUTHORIZATION evergreen_unbound;"+statement),/permission denied/);
+// D-080 provider-shaped role fixtures are installed only in the routine
+// six-migration witness. The benchmark path does not create API roles.
+const providerRoles=run("SELECT count(*) FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role');");
+assert.ok(providerRoles==="0"||providerRoles==="3");
+if(process.argv.includes("--require-provider-boundary"))assert.equal(providerRoles,"3","required provider role fixture missing");
+if(providerRoles==="3"){
+ assert.equal(run("SELECT count(*) FROM pg_roles WHERE rolname='service_role' AND rolbypassrls AND NOT rolcanlogin;"),"1");
+ const inventory=JSON.parse(run("SELECT json_build_object('tables',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r'),'rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r' AND c.relrowsecurity),'routines',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private'));"));
+ assert.equal(inventory.tables,45);assert.equal(inventory.rls,45);assert.ok(inventory.routines>0);
+ for(const role of ["anon","authenticated","service_role"]){
+  assert.equal(run("SELECT has_schema_privilege("+lit(role)+",'root_private','USAGE,CREATE');"),"f");
+  assert.equal(run("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='root_private' AND c.relkind='r' AND (has_table_privilege("+lit(role)+",c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege("+lit(role)+",c.oid,'SELECT,INSERT,UPDATE,REFERENCES'));"),"0");
+  assert.equal(run("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='root_private' AND has_function_privilege("+lit(role)+",p.oid,'EXECUTE');"),"0");
+  for(const statement of ["SELECT * FROM root_private.customers;","SELECT * FROM root_private.repository_batches;","SELECT * FROM root_private.reader_bindings;","SELECT * FROM root_private.checkpoint_header;","SELECT root_private.load_verified_checkpoint();","SELECT root_private.commit_financial_batch(0,now(),'[]','[]','[]','[]','[]');","UPDATE root_private.reservations SET status='confirmed';","SET ROLE root_booking_reader;"])
+   assert.throws(()=>run("SET SESSION AUTHORIZATION "+role+";"+statement),/permission denied/);
+ }
+ assert.equal(count("repository_batches"),8);await eq();
+ console.log("PROVIDER_BOUNDARY_OK "+JSON.stringify({...inventory,roles:3,deniedStatements:24}));
+}
 console.log("EVERGREEN_INTEGRITY_OK");
 
 console.log("EVERGREEN_INTEGRITY_COMPLETE");

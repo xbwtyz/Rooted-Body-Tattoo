@@ -23,6 +23,9 @@ migrate() {
   local target="$1" count="$2" f
   local files=(supabase/migrations/20261206000100_root_identity.sql supabase/migrations/20261206000200_root_catalog.sql supabase/migrations/20261206000300_root_booking.sql supabase/migrations/20261206000400_root_transactions.sql supabase/migrations/20261206000500_root_finance_security.sql supabase/migrations/20261206000600_evergreen_checkpoint.sql)
   for f in "${files[@]:0:count}"; do
+    if [[ "$f" == *20261206000600_evergreen_checkpoint.sql && "$count" == 6 ]]; then
+      psql_file "$target" tests/database/nursery-provider-roles.sql
+    fi
     echo "Applying $f to $target (disposable CI)"
     psql_file "$target" "$f"
   done
@@ -53,7 +56,7 @@ case "$mode" in
   evergreen)
     newdb nursery_evergreen
     migrate nursery_evergreen 6
-    node --experimental-strip-types tests/database/root-network-evergreen.mjs --integrity
+    node --experimental-strip-types tests/database/root-network-evergreen.mjs --integrity --require-provider-boundary
     ;;
   storm)
     newdb nursery_storm

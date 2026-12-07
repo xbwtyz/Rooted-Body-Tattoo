@@ -113,6 +113,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 
 | D-079 | The Garden in Bloom V-10/GB-01–10: final integrated synthetic design qualification, covenant/gap ledger, manual QA and proposed VI roadmap | Owner approved bounded batch; preserve every test, safeguard, limit, privacy protection and artist autonomy; no actual integrations, credentials, payments, messages, hosted changes, charges, Root Audit, deployment, merge or production |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-079 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
+| D-080 | Establishing the Roots VI-01–03: read-only DEV survey, durable command admission and private API-role boundary in disposable CI | Owner approved bounded batch; no hosted writes, credentials, integrations, charges, Root Audit, deployment, merge or production; separately approve exact hosted migrations and subsequent integration |
+
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-080 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

@@ -84,4 +84,21 @@ ok(await reopened.transact(3,later,[approvalCommand(approval)]));
 assert.equal(run("SELECT mode FROM root_private.reservations WHERE case_id="+lit(approval.id)+";"),"approval");
 assert.equal(count("repository_batches"),4);
 assert.equal((await new PersistentBookingRepository(store,versions).snapshot()).ledger.reservations.length,3);
+// D-080: mutate the caller-owned batch while the store load is suspended.
+ // The original admitted command must be the one persisted and replayed.
+let release;
+const gate=new Promise(resolve=>{release=resolve;});
+const delayedStore={...store,async load(){await gate;return store.load();}};
+const delayed=new PersistentBookingRepository(delayedStore,versions);
+const mutable=[{kind:"expire"}];
+const pending=delayed.transact(4,later,mutable);
+mutable[0].kind="verified-event";
+release();
+ok(await pending);
+assert.equal(count("repository_batches"),5);
+assert.equal(run("SELECT commands->0->>'kind' FROM root_private.repository_batches WHERE revision=5;"),"expire");
+const restored=new PersistentBookingRepository(store,versions);
+assert.equal((await restored.snapshot()).revision,5);
+assert.equal((await restored.snapshot()).ledger.reservations.length,3);
+console.log("DURABLE_COMMAND_ADMISSION_OK");
 console.log("ROOT_NETWORK_TRANSACTIONS_OK"); 

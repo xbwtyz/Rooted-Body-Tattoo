@@ -56,9 +56,14 @@ export class PersistentBookingRepository {
  async snapshot():Promise<RepositorySnapshot>{return (await this.restore()).snapshot();}
  async availableSessions(selection:unknown,now:string,window:unknown){return (await this.restore()).availableSessions(selection,now,window);}
  async transact(expected:unknown,now:string,commands:unknown):Promise<TransactionResult>{
-  if(!supported(commands,!!this.store.commitFinancial))return fail("PERSISTENCE_SCOPE_PENDING");
+  // Snapshot the trusted command batch before the first asynchronous store read.
+  // A caller mutating an object while I/O is pending must not silently change
+  // the admitted command or the durable replay journal.
+  let admitted:unknown;
+  try{admitted=structuredClone(commands);}catch{return fail("PERSISTENCE_SCOPE_PENDING");}
+  if(!supported(admitted,!!this.store.commitFinancial))return fail("PERSISTENCE_SCOPE_PENDING");
   const r=await this.restore(),before=r.snapshot();
-  const result=r.transact(expected,now,commands);
+  const result=r.transact(expected,now,admitted);
   if(!result.ok)return result;
   const after=r.snapshot(),prior=new Map(before.ledger.reservations.map(x=>[x.id,x]));
   const add:Addition[]=[],expire:string[]=[],updates:Reservation[]=[];
@@ -77,7 +82,7 @@ export class PersistentBookingRepository {
   }
   // Store commits revision, relational projections and replay journal together or none.
   // A stale CAS must be retried only after fresh engine validation.
-  const change:Commit={expected:before.revision,at:now,commands:structuredClone(commands),add,expire};
+  const change:Commit={expected:before.revision,at:now,commands:structuredClone(admitted),add,expire};
   const receipts=after.ledger.receipts.slice(before.ledger.receipts.length);
   const committed=this.store.commitCheckpoint&&this.store.loadCheckpoint
    ?await this.store.commitCheckpoint({...change,updates,receipts},after)

@@ -6,3 +6,5 @@ D-037 adds migration 4 (transactions) after the original foundation witness; dis
 D-038 adds migration 5 in a separate disposable CI database after earlier witnesses. Hosted execution remains prohibited.
 
 D-040 adds migration 6 for private current-state checkpoints, executed only in separate disposable CI databases; hosted execution prohibited.
+
+D-080 amends the never-hosted migration 6 candidate before first application: explicit private schema/table/sequence/routine revocation for existing Supabase API roles and fail-closed effective privilege/RLS checks. First five migration files remain unchanged. Routine Evergreen witness creates provider-shaped NOLOGIN roles only in disposable CI and proves removal of deliberately injected direct grants, including the bypass-RLS role. No application API roles receive private privileges, no auth mapping, no runtime writer or hosted execution. Review exact six-file ordered proposal in ../../docs/development/establishing-roots.md; all hosted execution separately gated.
