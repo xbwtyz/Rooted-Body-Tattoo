@@ -20,12 +20,12 @@ const pool={async connect(){
  const done=new Promise(resolve=>{proc.on("close",code=>{closed=true;if(pending){clearTimeout(pending.timer);pending.reject(Error("IDENTITY_PSQL_"+code));pending=null;}resolve(code);});});
  proc.on("error",()=>{if(pending){clearTimeout(pending.timer);pending.reject(Error("IDENTITY_PSQL_SPAWN"));pending=null;}});
  proc.stdin.on("error",()=>{});proc.stderr.on("data",x=>errors+=x);
- lines.on("line",line=>{if(!pending)return;if(line===pending.marker){const p=pending;pending=null;clearTimeout(p.timer);try{p.resolve(p.lines.map(x=>JSON.parse(x)));}catch(e){p.reject(e);}}else if(line)p.lines.push(line);});
+ lines.on("line",line=>{if(!pending)return;if(line===pending.marker){const p=pending;pending=null;clearTimeout(p.timer);try{p.resolve(p.lines.map(x=>JSON.parse(x)));}catch(e){p.reject(e);}}else if(line)pending.lines.push(line);});
  const connection={query(sql,parameters=[]){
   if(pending||closed)return Promise.reject(Error("IDENTITY_PSQL_STATE"));
   const bound=sql.replace(/\$(\d+)/g,(_,n)=>{const i=Number(n)-1;if(i<0||i>=parameters.length)throw Error("IDENTITY_PSQL_PARAMETER");return literal(parameters[i]);});
   return new Promise((resolve,reject)=>{const marker="IDENTITY_END_"+(++seq);const timer=setTimeout(()=>{proc.kill();reject(Error("IDENTITY_PSQL_TIMEOUT"));},25000);pending={marker,timer,resolve,reject,lines:[]};proc.stdin.write(bound+";\n\\echo "+marker+"\n");});
- },async release(discard){if(!closed){proc.stdin.end();}const code=await done;if(!discard&&code!==0)throw Error("IDENTITY_PSQL_COMMIT_"+code);if(discard&&errors)console.log("IDENTITY_SQL_EXPECTED_ABORT");}};
+ },async release(discard){if(!closed){proc.stdin.end();}const code=await done;if(!discard&&code!==0)throw Error("IDENTITY_PSQL_COMMIT_"+code);if(discard&&errors)console.log("IDENTITY_SQL_ABORT",errors.trim());}};
  await connection.query("SET statement_timeout='20s'");return connection;
 }};
 const issuer="https://fixture.example.invalid/auth/v1",end="2030-01-05T12:00:00.000Z";
