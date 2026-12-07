@@ -62,12 +62,21 @@ docker cp tests/database/first-light-next.mjs bridge-tls:/tmp/bridge/tests/datab
 docker exec bridge-tls sh -c 'printf "\n127.0.0.1 first-light.vercel.app\n" >> /etc/hosts'
 docker exec -d -w /tmp/bridge bridge-tls sh -c '
  export NEXT_TELEMETRY_DISABLED=1 VERCEL_ENV=preview ROOTED_AUTH_MODE=dev-approved ROOTED_AUTH_ACTIVATION=approved-dev-preview ROOTED_AUTH_APPROVED_ORIGIN=https://first-light.vercel.app ROOTED_SITE_ORIGIN=https://first-light.vercel.app ROOTED_PROJECT_REF=dotiwyybrvdvwdkmwylu ROOTED_AUTH_URL=https://dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_HOST=db.dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_USER=root_identity_runtime_login ROOTED_DB_NAME=postgres ROOTED_DB_PORT=5432 ROOTED_DB_PASSWORD="fixture only" ROOTED_AUTH_PUBLISHABLE=sb_publishable_fixture ROOTED_VAULT_RETENTION_MS=3600000 ROOTED_VAULT_ACTIVE_KEY=fixture
- export ROOTED_DB_CA="$(cat /tmp/bridge-ca.crt)"
+ # POSIX command substitution strips trailing newlines. Preserve exact PEM bytes.
+ ROOTED_DB_CA="$(cat /tmp/bridge-ca.crt; printf x)"
+ export ROOTED_DB_CA="${ROOTED_DB_CA%x}"
+ /tmp/bridge-node -e "if(process.env.ROOTED_DB_CA!==require(\"node:fs\").readFileSync(\"/tmp/bridge-ca.crt\",\"utf8\"))process.exit(1);console.log(\"FIRST_LIGHT_CA_BYTES_OK\")" >> /tmp/first-light-preflight.log
+
  export ROOTED_VAULT_KEYS="$(/tmp/bridge-node -p "JSON.stringify({fixture:Buffer.alloc(32,5).toString(\"base64url\")})")"
  export ROOTED_LOGIN_GUARD_KEY="$(/tmp/bridge-node -p "Buffer.alloc(32,9).toString(\"base64url\")")"
  exec /tmp/bridge-node --experimental-strip-types --require /tmp/bridge/tests/database/first-light-preload.cjs node_modules/next/dist/bin/next start apps/web -H first-light.vercel.app -p 443 >/tmp/first-light-next.log 2>&1
 '
 # No raw request URLs, cookies, or credential values printed in witness.
-docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node tests/database/first-light-next.mjs
+if ! docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node tests/database/first-light-next.mjs; then
+ # Only allowlisted stage/reason markers; never raw server logs, URLs or secrets.
+ docker exec bridge-tls sh -c 'grep -E "^ROOTED_AUTH_FAILURE (import|build|dispatch) (IDENTITY_ENVIRONMENT_DENIED|IDENTITY_SITE_DENIED|IDENTITY_CREDENTIAL_CONFIGURATION|BRIDGE_KEYRING|BRIDGE_RETENTION|BRIDGE_TLS_REQUIRED|BRIDGE_CA_REQUIRED|VAULT_KEY_CONFIG|VAULT_RETENTION|AUTH_CONFIG|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|OTHER)$" /tmp/first-light-next.log || true; grep -x FIRST_LIGHT_CA_BYTES_OK /tmp/first-light-preflight.log || true'
+ exit 1
+fi
+docker exec bridge-tls grep -x FIRST_LIGHT_CA_BYTES_OK /tmp/first-light-preflight.log
 docker exec bridge-tls psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d bridge_identity -c "SELECT count(*) FROM root_private.identity_session_denials WHERE session_id='20000000-0000-4000-8000-000000000004'" | grep -x 1
 echo FIRST_LIGHT_PERSISTENT_OK

@@ -11,7 +11,8 @@ pg.Pool=class extends OriginalPool {
   assert.equal(o.port,5432);
   assert.equal(o.ssl.rejectUnauthorized,true);
   assert.equal(o.ssl.servername,o.host);
-  assert.equal(o.ssl.ca,readFileSync("/tmp/bridge-ca.crt","utf8"));
+  // Exact CA bytes must reach the driver; never print their contents.
+  assert.ok(o.ssl.ca===readFileSync("/tmp/bridge-ca.crt","utf8"),"FIRST_LIGHT_CA_MISMATCH");
   super({...o,host:"127.0.0.1",database:"bridge_identity",ssl:{...o.ssl,servername:"127.0.0.1"}});
  }
 };
