@@ -526,12 +526,22 @@ try {
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-singing-garden.png",fullPage:true});
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-golden-vault.png",fullPage:true});
       if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-returning-visitor.png",fullPage:true});
+      const canopyTimes={};let canopyStart=performance.now();
       await page.goto(origin+"/preview/management");
       await page.getByLabel("Account filter").selectOption("active");
+      const managementOps=page.getByTestId("management-operations"),managementFinance=page.getByTestId("management-finance"),managementAnalytics=page.getByTestId("management-analytics");
+      await managementOps.waitFor();canopyTimes.dashboardReadyMs=performance.now()-canopyStart;
+      assert.match(await managementOps.innerText(),/Confirmed appointments\s+2/);
+      assert.match(await managementFinance.innerText(),/\$300\.00/);
+      assert.match(await managementAnalytics.innerText(),/Unavailable — lifecycle not implemented/);
+      assert.equal(await page.getByTestId("management-offboarding").innerText(),"0");
+      assert.ok(!(await page.getByTestId("management-summary").innerText()).includes("@example.invalid"));
+      canopyStart=performance.now();
       await page.getByRole("button",{name:"Add sample invitation"}).click();
       assert.equal(await page.getByLabel("Account filter").inputValue(),"all");
       assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
       assert.equal(await page.getByTestId("status-demo-invitation").innerText(),"invited");
+      canopyTimes.inviteMs=performance.now()-canopyStart;
       await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
       await page.getByRole("button",{name:"Cancel",exact:true}).focus();
       await page.keyboard.press("Enter");
@@ -539,16 +549,28 @@ try {
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
       await page.getByRole("button",{name:"Deactivate Sample Artist A"}).click();
       await page.getByRole("button",{name:"Confirm sample deactivation"}).focus();
+      canopyStart=performance.now();
       await page.keyboard.press("Enter");
       assert.ok(await page.getByRole("status").evaluate(el=>el===document.activeElement));
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"deactivated");
+      assert.equal(await page.getByTestId("management-offboarding").innerText(),"2");
+      assert.match(await managementOps.innerText(),/Confirmed appointments\s+2/);
+      assert.match(await managementFinance.innerText(),/\$300\.00/);
+      canopyTimes.deactivateMs=performance.now()-canopyStart;
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
       await page.getByLabel("Account filter").selectOption("deactivated");
       assert.equal(await page.getByTestId("status-demo-artist-b").count(),0);
       assert.equal(await page.getByRole("button",{name:/block sample time|refund|waive/i}).count(),0);
       if(profile!=="narrow") await page.screenshot({path:dir+"/"+profile+"-management.png",fullPage:true});
+      canopyStart=performance.now();
       await page.getByRole("button",{name:"Reset management preview"}).click();
       assert.equal(await page.getByTestId("status-demo-artist-a").innerText(),"active");
       assert.equal(await page.getByTestId("status-demo-invitation").count(),0);
+      assert.equal(await page.getByTestId("management-offboarding").innerText(),"0");
+      canopyTimes.resetMs=performance.now()-canopyStart;
+      for(const ms of Object.values(canopyTimes))assert.ok(Number.isFinite(ms)&&ms>=0);
+      console.log("CANOPY_BROWSER "+JSON.stringify({engine,profile,...canopyTimes}));
+      if(profile!=="narrow")await page.screenshot({path:dir+"/"+profile+"-mighty-canopy.png",fullPage:true});
       await page.getByRole("button",{name:"Add sample invitation"}).click();
       await page.reload();
       assert.equal(await page.getByTestId("status-demo-invitation").count(),0);
@@ -578,7 +600,7 @@ try {
     } finally { await context.close(); }
   }
   const evidence=await readdir(dir);
-  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
+  for(const profile of ["desktop","mobile"]) for(const route of ["home","booking","artist","management","design","directory","gallery","profile","booking-example","aftercare","grove","time-garden","tending-hands","welcoming-gate","first-consultation","reserved-seed","returning-visitor","golden-vault","singing-garden","mighty-canopy"]) assert.ok(evidence.includes(profile+"-"+route+".png"),"missing browser evidence");
 } finally {
   await browser?.close();
   if (server.exitCode === null) server.kill("SIGTERM");

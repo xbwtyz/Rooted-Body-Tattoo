@@ -484,3 +484,71 @@ test("SG-07 measured integrated notification operations, three independent synth
  }
  console.log("SINGING_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
 });
+
+test("CA-07 integrated management report follows committed booking/payment state without exposing private notices",()=>{
+ const {h}=fixture(),read=()=>h.managementReport("management","studio-operations-and-finance",now);
+ const initial=read();assert.equal(initial.dashboard.appointments.confirmed,2);assert.equal(initial.finance.agreedAppointmentValue.minor,30000);
+ const c=handoff(h),r=h.acquireApproval("customer-a",c,now);ok(r);
+ const id=r.appointment.id,held=read();
+ assert.equal(held.dashboard.appointments.awaitingDeposit,1);assert.equal(held.analytics.inquiries,3);
+ assert.equal(held.finance.agreedAppointmentValue.minor,30000);
+ ok(h.simulateDepositFailure("customer-a",own(h).revision,id,now));assert.deepEqual(read(),held);
+ ok(h.retrySampleDeposit("customer-a",own(h).revision,id,now));
+ ok(h.simulateDeposit("customer-a",own(h).revision,id,now));
+ const paid=read();assert.equal(paid.dashboard.appointments.confirmed,3);assert.equal(paid.finance.creditedDeposits.minor,5000);
+ assert.deepEqual(paid.analytics.consultationConversion,{numerator:1,denominator:3,fraction:1/3});
+ assert.equal(h.simulateDeposit("customer-a",own(h).revision,id,now).ok,false);
+ assert.deepEqual(read(),paid);
+ ok(h.appointmentChange("customer-a",own(h).revision,id,"cancel",now));
+ assert.equal(read().reviewIntents.cancellation,1);assert.equal(read().analytics.cancellations.count,null);
+ assert.equal(h.notificationView("customer-a",now).filter(n=>n.kind==="appointment-confirmed").length,1);
+ assert.deepEqual(h.notificationView("management",now),[]);
+ for(const value of ["Fictional fern","@example.invalid","customerId",id,"chargeId","intake"])assert.ok(!JSON.stringify(read()).includes(value),value);
+ const before=h.managementReportAuditSnapshot().length;
+ for(const ref of ["resident","customer-a","customer-b","guest-checkout","anonymous"])assert.equal(h.managementReport(ref,"studio-operations-and-finance",now),null);
+ assert.equal(h.managementReport("management","booking-support",now),null);
+ assert.equal(h.managementReportAuditSnapshot().length,before);
+ ok(h.deactivate("management",own(h).revision,a,now));assert.equal(read().dashboard.appointments.confirmed,3);
+ assert.ok(read().dashboard.offboarding.outstanding>=2);
+ assert.equal(h.notificationSettings("resident",now),null);
+ assert.equal(h.notificationView("resident",now).length,0);
+});
+test("CA-07 guest recovery audit stays appointment scoped while management sees only aggregate",()=>{
+ const f=fixture(),{h}=f;visible(f);
+ const r=h.acquireInstant("guest-checkout",h.visitorWorkspaceRevision("guest-checkout",now),instantPayload(h),now);ok(r);const id=r.appointment.id;
+ const baseline=h.managementReport("management","studio-operations-and-finance",now);
+ h.requestGuestRecovery({bookingId:id,email:sampleGuest.email},now);
+ assert.equal(h.recoveryAudit("management",id,now),null);assert.equal(h.recoveryAudit("guest-checkout",id,now),null);
+ ok(h.redeemGuestMailbox("guest-checkout",id,now));
+ assert.equal(h.recoveryAudit("guest-checkout",id,now)[0].lifecycle,"consumed");
+ assert.equal(h.recoveryAudit("customer-a",id,now),null);
+ assert.equal(h.recoveryAudit("management",id,now),null);
+ assert.deepEqual(h.managementReport("management","studio-operations-and-finance",now),baseline);
+ assert.equal(h.guestAction("guest-checkout",id,"cancel",now),"step-up-required");
+});
+test("CA-08 lightweight settings path does not evaluate full calendar conflicts and preserves ownership and expiry",()=>{
+ const f=fixture(),{h,time}=f;
+ const original=time.trustedRecord;let reads=0;
+ time.trustedRecord=function(...args){reads++;return original.apply(this,args);};
+ const s=h.notificationSettings("resident",now);assert.ok(s);
+ ok(h.setNotificationCourtesy("resident",s.revision,a,"thanks",now));
+ const v=h.notificationSettings("resident",now);assert.equal(v.courtesy,"thanks");
+ ok(h.setOptionalCommunications("resident",v.revision,a,{preparation:false,aftercare:true},now));
+ assert.equal(h.notificationSettings("resident",now).optional.preparation,false);
+ assert.equal(h.setNotificationCourtesy("resident",h.notificationSettings("resident",now).revision,b,"thanks",now).ok,false);
+ assert.equal(h.notificationSettings("resident",plus(1440)),null);assert.equal(reads,0);
+ ok(h.deactivate("management",own(h).revision,a,now));assert.equal(h.notificationSettings("resident",now),null);
+});
+test("CA-08 integrated response time samples for checkout, settings and live management aggregates",()=>{
+ const samples={};
+ const measure=(key,fn)=>{const start=performance.now(),r=fn(),ms=performance.now()-start;assert.ok(Number.isFinite(ms)&&ms>=0);(samples[key]??=[]).push(ms);return r;};
+ for(let i=0;i<3;i++){
+  const {h}=fixture(),c=handoff(h);
+  const r=measure("approvalCheckout",()=>h.acquireApproval("customer-a",c,now));ok(r);
+  ok(measure("depositWithOutbox",()=>h.simulateDeposit("customer-a",own(h).revision,r.appointment.id,now)));
+  const s=measure("settingsRead",()=>h.notificationSettings("resident",now));assert.ok(s);
+  ok(measure("settingsWrite",()=>h.setNotificationCourtesy("resident",s.revision,a,"welcome",now)));
+  assert.equal(measure("managementReport",()=>h.managementReport("management","studio-operations-and-finance",now)).dashboard.appointments.confirmed,3);
+ }
+ console.log("CANOPY_ENGINE "+JSON.stringify(Object.fromEntries(Object.entries(samples).map(([k,v])=>{v.sort((a,b)=>a-b);return [k,{samples:v.length,minMs:v[0],medianMs:v[1],maxMs:v[2]}];}))));
+});

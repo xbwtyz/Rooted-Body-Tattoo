@@ -52,3 +52,7 @@ Last qualified exact head 363be155c4921ccde35706a7e5370c2124d132b6, Seed Checks 
 
 ### D-065 corrective qualification
 Seed Checks 47718913269 failed at exact head 27950da0de9af659d6b25b48b06b0f2332072de0: Foundation ES2017 BigInt literal incompatibility and Scout 9/12 malformed duplicate-event fixture; browser skipped, aggregate failed. Corrected syntax without changing compiler target or exact arithmetic; valid duplicate preserves original occurrence time, altered timestamp explicitly tested as rejected collision with no mutation. Existing tests and safeguards retained. Corrected candidate CI pending; do not poll. No hosted changes, provider, merge or deployment.
+
+
+## D-066 — The Mighty Canopy
+Last qualified exact head 3a1a47f946bd54755aa6a782eb00823a18679341, Seed Checks 47719719378 all 22 passed. D-065 qualified. Owner approved CA-07–09. See ../mighty-canopy.md. Five added deterministic cases and browser expansion; CANOPY_ENGINE/BROWSER pending. Management aggregate UI uses independent authoritative synthetic workspace; existing grants and private audits preserved. Settings-only catalog path avoids full conflict computation. No actual case search, live persistence or integrations. Protected preview unchanged. Candidate CI pending; do not poll. Next verify exact head and timings, propose CA-10. No hosted changes, credentials, providers, actual payments/refunds/settlements/emails/signatures, charges, Root Audit, deployment, merge or production.

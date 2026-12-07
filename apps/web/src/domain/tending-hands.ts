@@ -20,6 +20,8 @@ import {PrivatePassage} from "./private-passage.ts";
 import type {GuestProof} from "./private-passage.ts";
 import {recoveryDeliveryDraft,recoveryDeliveryEligibility,simulateRecoveryDelivery,recoveryAuditProjection,consentDefault,isCommunicationConsent,communicationEligibility} from "./secret-petals.ts";
 import type {RecoveryDelivery,CommunicationConsent} from "./secret-petals.ts";
+import {operationalRows,operationalDashboard} from "./keepers-ledger.ts";
+import {financialStatement,lifecycleAnalytics} from "./orchards-yield.ts";
 import type {TrustedIdentityDirectory} from "./trusted-identity.ts";
 import type {TimeGarden,TimeRecord} from "./time-garden.ts";
 import type {OccupiedInterval} from "./calendar.ts";
@@ -70,6 +72,7 @@ export class TendingHands {
  private templates:TemplateSettings=notificationDefaults;
  private optionalMessages:OptionalSettings=optionalDefaults;
  private communicationConsents=new Map<string,CommunicationConsent>();
+ private reportAudit:Readonly<{at:string;accountId:string;purpose:"studio-operations-and-finance";workspaceRevision:number;identityRevision:number;ledgerRevision:number}>[]=[];
  private changes:{id:string;bookingId:string;customerId:string;action:"cancel"|"reschedule";at:string}[]=[];
  constructor(directory:TrustedIdentityDirectory,time:TimeGarden,ledger:SyntheticReservationLedger,requests:unknown,resources:unknown,offeringOwners:Readonly<Record<string,string>>,now:string,visitorIntake:readonly IntakeConfig[]=[],visitorFixture?:VisitorFixture){
   if(!isInstant(now)||!denseArray(requests)||!requests.every(isAppointmentRequest)||new Set(requests.map(r=>r.id)).size!==requests.length||
@@ -93,6 +96,12 @@ export class TendingHands {
   if(!p||!t||p.kind!=="artist"||decide(p,"artist.profile.edit",{kind:"artist",artist:t.catalog.artist},now)!=="allow-intent")return null;
   return {p,t};
  }
+ // Settings need current artist authority/catalog, not occupied-range conflict
+ // computation. Keep the same second verified actor and ownership predicate.
+ private settingsArtist(reference:unknown,artistId:string,now:string){
+  const p=this.actor(reference,now),catalog=this.time.trustedCatalog(artistId,now);
+  return p?.kind==="artist"&&catalog&&decide(p,"artist.profile.edit",{kind:"artist",artist:catalog.artist},now)==="allow-intent"?p:null;
+ }
  private customer(reference:unknown,customerId:string,now:string){
   const p=this.actor(reference,now),c=this.directory.snapshot().customers.find(x=>x.id===customerId);
   return p?.kind==="customer"&&c&&c.accountId===p.accountId&&p.customerId===c.id?{p,c}:null;
@@ -115,7 +124,7 @@ export class TendingHands {
   const stamp=this.stamp(),p=this.actor(reference,now);
   if(!p||!same(stamp,this.stamp()))return null;
   if(p.kind==="management")return copy({revision:this.revision,artistId:null,courtesy:this.templates.studio,optional:this.optionalMessages.studio});
-  if(p.kind!=="artist"||!this.live(reference,p.artistId,now)||!same(stamp,this.stamp()))return null;
+  if(p.kind!=="artist"||!same(p,this.settingsArtist(reference,p.artistId,now))||!same(stamp,this.stamp()))return null;
   return copy({revision:this.revision,artistId:p.artistId,
    courtesy:Object.hasOwn(this.templates.artists,p.artistId)?this.templates.artists[p.artistId]:this.templates.studio,
    optional:Object.hasOwn(this.optionalMessages.artists,p.artistId)?this.optionalMessages.artists[p.artistId]:this.optionalMessages.studio});
@@ -131,7 +140,7 @@ export class TendingHands {
    if(p.kind!=="management")return fail("DENIED");
    this.templates={...this.templates,studio:choice};
   }else{
-   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!this.live(reference,artistId,now)||!same(stamp,this.stamp()))return fail("DENIED");
+   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!same(p,this.settingsArtist(reference,artistId,now))||!same(stamp,this.stamp()))return fail("DENIED");
    this.templates={...this.templates,artists:{...this.templates.artists,[artistId]:choice}};
   }
   return this.finish(now);
@@ -148,7 +157,7 @@ export class TendingHands {
    if(p.kind!=="management")return fail("DENIED");
    this.optionalMessages={...this.optionalMessages,studio:input};
   }else{
-   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!this.live(reference,artistId,now)||!same(stamp,this.stamp()))return fail("DENIED");
+   if(!isId(artistId)||p.kind!=="artist"||p.artistId!==artistId||!same(p,this.settingsArtist(reference,artistId,now))||!same(stamp,this.stamp()))return fail("DENIED");
    this.optionalMessages={...this.optionalMessages,artists:{...this.optionalMessages.artists,[artistId]:input}};
   }
   return this.finish(now);
@@ -605,6 +614,26 @@ export class TendingHands {
    const v=requestView(r,now);return {id:v.id,status:v.status,revision:v.revision,offer:v.offer};
   }),appointments:this.ledger.snapshot().reservations.filter(r=>r.customerId===p.customerId).map(r=>({...this.appointmentProjection(r,now),priceProposals:copy(r.priceProposals)}))});
  }
+ // Management preview uses the same reporting contracts as Guardian Vines,
+ // against this workspace's authoritative live requests and reservation ledger.
+ // Combined aggregate read requires both capabilities; no private case list.
+ managementReport(reference:unknown,why:unknown,now:string){
+  if(why!=="studio-operations-and-finance")return null;
+  const s=this.stamp(),count=this.reportAudit.length,p=this.manager(reference,now);
+  if(!p||!same(s,this.stamp())||count!==this.reportAudit.length||
+   decide(p,"studio.dashboard.read",{kind:"studio"},now)!=="allow-intent"||
+   decide(p,"studio.finance.read",{kind:"studio"},now)!=="allow-intent")return null;
+  const ledger=this.ledger.snapshot(),identity=this.directory.snapshot();
+  const dashboard=operationalDashboard(operationalRows(this.requests,ledger.reservations,now),identity,now);
+  const finance=financialStatement(ledger,now),analytics=lifecycleAnalytics(this.requests,ledger,now);
+  const reviewIntents={cancellation:this.changes.filter(x=>x.action==="cancel").length,rescheduling:this.changes.filter(x=>x.action==="reschedule").length};
+  const final=this.manager(reference,now);
+  if(!same(p,final)||!same(s,this.stamp())||count!==this.reportAudit.length)return null;
+  this.reportAudit.push({at:now,accountId:p.accountId,purpose:why,workspaceRevision:s.revision,identityRevision:s.authority,ledgerRevision:s.ledger});
+  return copy({dashboard,finance,analytics,reviewIntents});
+ }
+ // Private diagnostic evidence; never a visitor/staff notes or export feature.
+ managementReportAuditSnapshot(){return copy(this.reportAudit);}
  managementView(reference:unknown,now:string){
   const s=this.stamp(),p=this.manager(reference,now);if(!p||!same(s,this.stamp()))return null;
   const state=this.directory.snapshot(),inactive=new Set(state.artists.filter(a=>a.status==="deactivated").map(a=>a.id));

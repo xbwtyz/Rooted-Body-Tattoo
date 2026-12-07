@@ -424,3 +424,21 @@ test("CA-04/05 reporting revalidates session before releasing or auditing aggreg
   assert.deepEqual(f.g.operationsAuditSnapshot(),[]);
  }
 });
+
+test("CA-07 audited case scope survives replay, failed grant and deactivation without financial mutation",()=>{
+ const f=fixture({grants:[grant("booking-support"),grant("refund-review")]});confirm(f);
+ const before=f.r.snapshot(),statement=f.g.financeStatement("manager-proof","studio-finance",t1);
+ assert.equal(f.g.financialReviewHistory("manager-proof","instant-a","financial-reconciliation",t1),null);
+ assert.equal(f.g.operationalHistory("manager-proof",request.id,"booking-support",t1),null);
+ assert.equal(f.g.operationalHistory("other-proof","instant-a","booking-support",t1),null);
+ ok(f.g.financialReview(2,t1,"manager-proof",{kind:"refund-review",id:"case-review",bookingId:"instant-a",amount:usd(100)}));
+ assert.deepEqual(f.g.financialReview(2,t1,"manager-proof",{kind:"refund-review",id:"case-review",bookingId:"instant-a",amount:usd(100)}),{ok:true,status:"policy-pending",recorded:false});
+ assert.deepEqual(f.g.financeStatement("manager-proof","studio-finance",t1),statement);
+ assert.deepEqual(f.r.snapshot(),before);
+ ok(f.ids.deactivateArtist(0,t2,"manager-proof",resident.id));
+ assert.equal(f.g.financeStatement("artist-proof","artist-finance",t2),null);
+ assert.equal(f.g.calendarPlan("artist-proof",t2),null);
+ assert.equal(f.g.operationalHistory("manager-proof","instant-a","booking-support",t2).cases[0].status,"confirmed");
+ assert.equal(f.g.financialReviewHistory("manager-proof","instant-a","refund-review",t2).length,1);
+ assert.deepEqual(f.r.snapshot(),before);
+});
