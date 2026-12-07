@@ -117,6 +117,8 @@ Only confirmed owner decisions belong in the approved column. This ledger contai
 
 | D-081 | The Unbroken Roots: provider-owned extension boundary correction and advisory investigation after hosted sixth migration rollback | Owner approved disposable corrective batch; first five applied files immutable, no hosted writes, credentials, additional charges, destructive rollback, deployment or merge; separate resume approval |
 
-See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-081 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
+| D-082 | The Awakened Identity VI-04/AI-01–10: verified server identity contract, disposable private schema and separate provider helper remediation proposals | Owner approved bounded disposable qualification; all six applied migrations immutable; preserve every safeguard and policy gate, no hosted writes, credentials, real accounts, messages, integration, charges, deployment or merge |
+
+See [constitutional follow-up](constitutional-follow-up.md) for the current refinements and unresolved design decisions. See [owner requirements constitution](constitution.md) for all ballot decisions and the historical follow-up queue. The D01–D49 ballot IDs do not replace the D-001–D-082 governance IDs. D-005 and D-006 are refined by later ratifications; remaining dependent details, D-007 actual configuration and D-008 production remain gated. See [Root Covenant](root-covenant.md).
 
 Record date, explicit approval, scope, tradeoffs and evidence when decisions change. Approval of a plan is not approval of production actions.

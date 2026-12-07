@@ -122,3 +122,134 @@ test("snapshots are detached and time cannot rewind identity state",()=>{
  assert.equal(d.snapshot().audit.length,1);assert.equal(d.resolve("manager",later).kind,"management");
  assert.equal(d.resolve("manager",now),null);assert.equal(d.deactivateArtist(1,now,"manager",resident.id).reason,"INVALID_TIME");
 });
+
+import {ServerIdentityBoundary,serverEvidenceReference} from "../apps/web/src/server/identity-boundary.ts";
+const issuer="https://fixture.example.invalid/auth/v1";
+const subjects={manager:"10000000-0000-4000-8000-000000000001",artist:"10000000-0000-4000-8000-000000000002",customer:"10000000-0000-4000-8000-000000000003",invite:"10000000-0000-4000-8000-000000000004",claim:"10000000-0000-4000-8000-000000000005"};
+function serverFixture(){
+ let current=null,clock=now,verificationGate=null;
+ const seed=base();seed.accounts.forEach((a,i)=>a.subject=Object.values(subjects)[i]);
+ const directory=new TrustedIdentityDirectory(seed,{verify(ref){return ref===serverEvidenceReference?current:null;}});
+ const tokens=new Map(),sessions=new Map(),claims=new Map();
+ for(const [i,[name,subject]] of Object.entries(subjects).entries()){
+  const sessionId="20000000-0000-4000-8000-00000000000"+(i+1);
+  const token={issuer,audience:"authenticated",anonymous:false,subject,sessionId,email:name==="invite"?address:name==="claim"?guestCustomer.email:"fixture@example.invalid",emailVerified:true,issuedAt:now,expiresAt:end};
+  tokens.set(name,token);sessions.set(sessionId,{issuer,subject,sessionId,active:true,issuedAt:now,expiresAt:end,revokedAt:null});
+ }
+ for(const [name,purpose,targetId] of [["invite","artist-invitation",newInvite.id],["claim","customer-claim",guestCustomer.id]]){
+  const p=tokens.get(name);claims.set(name,{id:name,purpose,targetId,subject:p.subject,sessionId:p.sessionId,email:p.email,issuedAt:now,expiresAt:end,consumedAt:null,revokedAt:null});
+ }
+ const provider={async verify(ref){if(verificationGate)await verificationGate;return tokens.get(ref)??null;}};
+ const store={async transaction(fn){return fn({
+  currentSession:id=>sessions.get(id)??null,
+  claim:(purpose,target,id)=>[...claims.values()].find(c=>c.purpose===purpose&&c.targetId===target&&c.sessionId===id)??null,
+  directoryFor(evidence){current=evidence;return directory;},
+  target(action,id){if(id==="studio")return {kind:"studio"};if(id===resident.id)return {kind:"artist",artist:directory.snapshot().artists.find(x=>x.id===id)};if(id===customer.id)return {kind:"customer",customer:directory.snapshot().customers.find(x=>x.id===id)};return null;},
+  consumeClaim(id,at){const c=claims.get(id);if(!c||c.consumedAt)return false;c.consumedAt=at;return true;}
+ });}};
+ const gate=new ServerIdentityBoundary(issuer,provider,store,()=>clock);
+ return {gate,directory,tokens,sessions,claims,provider,store,setClock(v){clock=v;},pause(p){verificationGate=p;}};
+}
+test("AI-01/02 verified server identity ignores forged roles, rejects foreign issuer and unverified sessions",async()=>{
+ const f=serverFixture(),{gate,tokens}=f;
+ tokens.set("spoof",{...tokens.get("customer"),role:"management",app_metadata:{role:"management"},user_metadata:{role:"management"}});
+ const r=await gate.execute("spoof",{kind:"session",principal:{kind:"management"}});
+ assert.equal(r.ok,true);assert.equal(r.principal.kind,"customer");
+ for(const patch of [{issuer:"https://other.example.invalid/auth/v1"},{audience:"anon"},{anonymous:true},{emailVerified:false},{subject:"manager"},{sessionId:"forged"},{expiresAt:now},{issuedAt:later}]){
+  tokens.set("bad",{...tokens.get("manager"),...patch});
+  assert.equal((await gate.execute("bad",{kind:"session"})).ok,false);
+ }
+ assert.equal((await gate.execute({role:"management"},{kind:"session"})).ok,false);
+ assert.equal((await gate.execute("missing",{kind:"session"})).ok,false);
+ assert.throws(()=>new ServerIdentityBoundary("http://fixture.example.invalid/auth/v1",f.provider,f.store,()=>now),/INVALID_IDENTITY_ISSUER/);
+});
+test("AI-03 session existence, expiry, current subject and revocation are checked independently",async()=>{
+ const {gate,sessions,tokens}=serverFixture(),id=tokens.get("manager").sessionId,original=sessions.get(id);
+ for(const patch of [{active:false},{revokedAt:now},{subject:subjects.artist},{expiresAt:now},{issuer:"other"},{issuedAt:later}]){
+  sessions.set(id,{...original,...patch});assert.equal((await gate.execute("manager",{kind:"session"})).ok,false);
+ }
+ sessions.delete(id);assert.equal((await gate.execute("manager",{kind:"session"})).ok,false);
+ sessions.set(id,original);assert.equal((await gate.execute("manager",{kind:"session"})).principal.kind,"management");
+});
+test("AI-04/08 server-authoritative target and existing authorization matrix, no forged principal or target",async()=>{
+ const {gate}=serverFixture();
+ assert.equal((await gate.execute("manager",{kind:"authorize",action:"studio.dashboard.read",targetId:"studio"})).decision,"allow-intent");
+ assert.equal((await gate.execute("artist",{kind:"authorize",action:"studio.dashboard.read",targetId:"studio"})).decision,"deny");
+ assert.equal((await gate.execute("artist",{kind:"authorize",action:"artist.profile.edit",targetId:resident.id})).decision,"allow-intent");
+ assert.equal((await gate.execute("manager",{kind:"authorize",action:"artist.profile.edit",targetId:resident.id})).decision,"deny");
+ assert.equal((await gate.execute("customer",{kind:"authorize",action:"customer.profile.read",targetId:customer.id})).decision,"allow-intent");
+ assert.equal((await gate.execute("manager",{kind:"authorize",action:"customer.profile.read",targetId:customer.id})).decision,"policy-pending");
+ assert.equal((await gate.execute("artist",{kind:"authorize",action:"artist.profile.edit",targetId:"other",target:{kind:"artist",artist:resident}})).decision,"deny");
+ assert.equal((await gate.execute("manager",{kind:"authorize",action:"payment.confirm",targetId:"studio"})).decision,"deny");
+});
+test("AI-05 invite activation needs verified session, exact live purpose claim and single use",async()=>{
+ const {gate,directory,claims}=serverFixture();
+ const command={kind:"invite",expected:0,invitation:newInvite};
+ assert.equal((await gate.execute("artist",command)).ok,false);
+ assert.equal((await gate.execute("invite",{kind:"session"})).ok,false);
+ ok(await gate.execute("manager",command));
+ const accept={kind:"accept",expected:1,invitationId:newInvite.id};
+ const original={...claims.get("invite")};
+ for(const patch of [{subject:subjects.customer},{sessionId:"wrong"},{targetId:"wrong"},{email:"wrong@example.invalid"},{purpose:"customer-claim"},{expiresAt:now},{revokedAt:now},{consumedAt:now}]){
+  claims.set("invite",{...original,...patch});assert.equal((await gate.execute("invite",accept)).ok,false);
+ }
+ claims.set("invite",original);
+ ok(await gate.execute("invite",accept));assert.equal(claims.get("invite").consumedAt,now);
+ assert.equal((await gate.execute("invite",{kind:"session"})).principal.artistId,artist.id);
+ assert.equal(directory.snapshot().artists.at(-1).published,false);
+ assert.equal((await gate.execute("invite",{...accept,expected:2})).ok,false);
+});
+test("AI-06 optional customer claim cannot discover or bind another customer's history",async()=>{
+ const {gate,directory,claims}=serverFixture();
+ const command={kind:"link",expected:0,customerId:guestCustomer.id,accountId:"new-client"};
+ assert.equal((await gate.execute("customer",command)).ok,false);
+ assert.equal((await gate.execute("claim",{...command,customerId:customer.id})).ok,false);
+ assert.equal(directory.snapshot().customers[1].accountId,null);
+ ok(await gate.execute("claim",command));assert.equal(claims.get("claim").consumedAt,now);
+ assert.equal((await gate.execute("claim",{kind:"session"})).principal.customerId,guestCustomer.id);
+ assert.equal((await gate.execute("claim",{...command,expected:1,accountId:"duplicate"})).ok,false);
+});
+test("AI-07 deactivation invalidates every later request despite still-valid provider session",async()=>{
+ const {gate,directory}=serverFixture(),before=directory.snapshot().bookings;
+ assert.equal((await gate.execute("artist",{kind:"session"})).ok,true);
+ ok(await gate.execute("manager",{kind:"deactivate",expected:0,artistId:resident.id}));
+ assert.equal((await gate.execute("artist",{kind:"session"})).ok,false);
+ assert.deepEqual(directory.snapshot().bookings,before);
+ assert.deepEqual(directory.snapshot().resolutionFlags,[request.id]);
+});
+test("AI-03/10 async verification cannot admit mutated commands or revoked sessions",async()=>{
+ const f=serverFixture();let release;
+ f.pause(new Promise(resolve=>{release=resolve;}));
+ const cmd={kind:"authorize",action:"artist.profile.edit",targetId:resident.id};
+ const pending=f.gate.execute("artist",cmd);cmd.action="studio.dashboard.read";release();
+ assert.equal((await pending).decision,"allow-intent");
+ const g=serverFixture();let unblock;g.pause(new Promise(resolve=>{unblock=resolve;}));
+ const request=g.gate.execute("manager",{kind:"session"});
+ g.sessions.get(g.tokens.get("manager").sessionId).revokedAt=now;unblock();
+ assert.equal((await request).ok,false);
+ const z=serverFixture();let go;z.pause(new Promise(resolve=>{go=resolve;}));
+ const expiry=z.gate.execute("manager",{kind:"session"});z.setClock(end);go();
+ assert.equal((await expiry).ok,false);
+});
+test("AI-10 verification, transaction and claim-storage failures deny without exposing provider errors",async()=>{
+ const f=serverFixture();
+ for(const [provider,store] of [[{async verify(){throw Error("private error");}},f.store],[f.provider,{async transaction(){throw Error("private store error");}}]]){
+  const g=new ServerIdentityBoundary(issuer,provider,store,()=>now);
+  assert.deepEqual(await g.execute("manager",{kind:"session"}),{ok:false,reason:"DENIED"});
+ }
+});
+
+test("AI-10 claim consumption conflict aborts the transaction rather than reporting successful binding",async()=>{
+ const f=serverFixture();
+ let committed=null,attempted=false;
+ const store={async transaction(work){
+  let evidence=null;
+  const candidateSeed=base();candidateSeed.accounts.forEach((a,i)=>a.subject=Object.values(subjects)[i]);
+  const draft=new TrustedIdentityDirectory(candidateSeed,{verify(ref){return ref===serverEvidenceReference?evidence:null;}});
+  const result=work({currentSession:id=>f.sessions.get(id),claim:()=>f.claims.get("claim"),directoryFor(p){evidence=p;return draft;},target(){return null;},consumeClaim(){attempted=true;return false;}});
+  committed=draft.snapshot();return result;
+ }};
+ const gate=new ServerIdentityBoundary(issuer,f.provider,store,()=>now);
+ assert.deepEqual(await gate.execute("claim",{kind:"link",expected:0,customerId:guestCustomer.id,accountId:"new-client"}),{ok:false,reason:"DENIED"});
+ assert.equal(attempted,true);assert.equal(committed,null);
+});
