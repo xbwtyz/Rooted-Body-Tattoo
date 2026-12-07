@@ -15,7 +15,10 @@ export interface SupabaseVerificationClient {
  getUser(token:string):Promise<unknown>;
 }
 export class SupabaseIdentityVerifier implements IdentityProviderVerifier {
- constructor(private readonly issuer:string,private readonly client:SupabaseVerificationClient){
+ private readonly issuer:string;
+ private readonly client:SupabaseVerificationClient;
+ constructor(issuer:string,client:SupabaseVerificationClient){
+  this.issuer=issuer;this.client=client;
   const url=new URL(issuer);
   if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/auth/v1"||url.href!==issuer)throw Error("INVALID_IDENTITY_ISSUER");
  }

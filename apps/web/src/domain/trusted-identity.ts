@@ -78,11 +78,11 @@ function validSnapshot(value:unknown):value is IdentitySnapshot{
     i.revokedAt!==null?account.status==="deactivated":account.status==="invited");
  }))return false;
  if(!unique(invitations.map(i=>i.id))||!unique(invitations.map(i=>i.accountId)))return false;
- if(!audit.every((a,index)=>obj(a)&&a.revision===index+1&&isInstant(a.at)&&a.at<=s.now&&
-  (index===0||obj(audit[index-1])&&typeof audit[index-1].at==="string"&&audit[index-1].at<=a.at)&&
+ if(!audit.every((a,index):a is Audit=>obj(a)&&a.revision===index+1&&isInstant(a.at)&&a.at<=s.now&&
   isId(a.actorAccountId)&&isId(a.targetAccountId)&&isId(a.targetId)&&
   s.accounts.some(x=>x.id===a.actorAccountId)&&s.accounts.some(x=>x.id===a.targetAccountId)&&
-  ["artist.invite","artist.accept","artist.deactivate","customer.link"].includes(String(a.action))))return false;
+  (a.action==="artist.invite"||a.action==="artist.accept"||a.action==="artist.deactivate"||a.action==="customer.link")))return false;
+ if(audit.some((a,index)=>index>0&&audit[index-1].at>a.at))return false;
  for(const i of invitations){
   const events=audit.filter(a=>obj(a)&&a.targetAccountId===i.accountId&&a.targetId===i.artistId);
   if(!events.some(a=>a.action==="artist.invite"&&a.at===i.issuedAt&&a.actorAccountId===i.issuedBy)||

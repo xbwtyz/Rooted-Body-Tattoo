@@ -28,7 +28,8 @@ export interface IdentityTransactionBackend {
  locked<T>(work:(state:LockedIdentityState)=>Promise<T>):Promise<T>;
 }
 export class PersistentIdentityAuthority implements IdentityAuthorityStore {
- constructor(private readonly backend:IdentityTransactionBackend){}
+ private readonly backend:IdentityTransactionBackend;
+ constructor(backend:IdentityTransactionBackend){this.backend=backend;}
  async transaction<T>(work:(tx:IdentityAuthorityTransaction)=>T):Promise<T>{
   return this.backend.locked(async locked=>{
    const loaded=await locked.snapshot();
