@@ -25,7 +25,7 @@ BEGIN
           RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;
       END;
      ELSE
-        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.schema_name;
+        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;
      END IF;
   END LOOP;
 END;
