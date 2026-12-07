@@ -75,7 +75,10 @@ GRANT SELECT(id,auth_subject,status),INSERT(id,auth_subject,status),UPDATE(auth_
 GRANT SELECT(account_id,role),INSERT(account_id,role) ON root_private.account_roles TO root_identity_runtime_guarded;
 GRANT SELECT(id,account_id,engagement,display_name,biography,published),INSERT(id,account_id,engagement,display_name,biography,published) ON root_private.artist_profiles TO root_identity_runtime_guarded;
 GRANT INSERT(slug,artist_id) ON root_private.artist_slugs TO root_identity_runtime_guarded;
-GRANT SELECT(artist_id,revision,booking_mode,public_pricing,starting_price,deposit_kind,deposit_amount,deposit_basis_points),INSERT(artist_id,revision,booking_mode,public_pricing,starting_price,deposit_kind,deposit_amount,deposit_basis_points,current_slug) ON root_private.artist_settings TO root_identity_runtime_guarded;
+-- The invoker view references current_slug for INSERT; its underlying SELECT
+-- projection must also be authorized. The gateway itself still denies SELECT
+-- on current_slug, and root_private schema USAGE remains denied.
+GRANT SELECT(artist_id,revision,booking_mode,public_pricing,starting_price,deposit_kind,deposit_amount,deposit_basis_points,current_slug),INSERT(artist_id,revision,booking_mode,public_pricing,starting_price,deposit_kind,deposit_amount,deposit_basis_points,current_slug) ON root_private.artist_settings TO root_identity_runtime_guarded;
 GRANT SELECT(artist_id,settings_revision) ON root_private.artist_current TO root_identity_runtime_guarded;
 GRANT SELECT(id,account_id,email),UPDATE(account_id) ON root_private.customers TO root_identity_runtime_guarded;
 GRANT SELECT(id,artist_id,customer_id,mode) ON root_private.booking_cases TO root_identity_runtime_guarded;

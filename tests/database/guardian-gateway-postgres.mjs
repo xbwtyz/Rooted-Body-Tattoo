@@ -122,6 +122,7 @@ const attacks=[
  "SELECT * FROM auth.users",
  "UPDATE auth.sessions SET not_after=NULL",
  "SELECT phone FROM root_private.customers",
+ "SELECT current_slug FROM root_identity_gateway.artist_settings",
  "SELECT root_private.gbt_int4_compress(NULL)",
  "SELECT * FROM root_private.accounts",
  "UPDATE root_identity_gateway.appointment_requests SET status=\'declined\'",
