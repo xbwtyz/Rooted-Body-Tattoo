@@ -11,7 +11,7 @@ const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{
 const email=(v:unknown):v is string=>typeof v==="string"&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const reference="server-verified-evidence";
 export const serverEvidenceReference=reference;
-type Verified=Readonly<{issuer:string;audience:"authenticated";anonymous:false;subject:string;sessionId:string;email:string;emailVerified:true;issuedAt:string;expiresAt:string}>;
+export type VerifiedIdentitySession=Readonly<{issuer:string;audience:"authenticated";anonymous:false;subject:string;sessionId:string;email:string;emailVerified:true;issuedAt:string;expiresAt:string}>;
 type Purpose="artist-invitation"|"customer-claim";
 export interface IdentityProviderVerifier {
  // Must verify signature/issuer/audience AND authoritative verified-email state.
@@ -35,19 +35,19 @@ export interface IdentityAuthorityTransaction {
 export interface IdentityAuthorityStore {
  // Transaction must roll back all changes if callback throws, and not expose
  // results until commit. No automatic retry with stale provider evidence.
- transaction<T>(work:(tx:IdentityAuthorityTransaction)=>T):Promise<T>;
+ transaction<T>(work:(tx:IdentityAuthorityTransaction)=>T,session?:VerifiedIdentitySession):Promise<T>;
 }
 type LifecycleResult=ReturnType<TrustedIdentityDirectory["inviteArtist"]>;
 type Result=LifecycleResult|Readonly<{ok:true;principal:Principal}>|Readonly<{ok:true;decision:Decision}>;
 const denied=():LifecycleResult=>({ok:false,reason:"DENIED"});
-function verified(v:unknown,issuer:string,now:string):v is Verified{
+function verified(v:unknown,issuer:string,now:string):v is VerifiedIdentitySession{
  return obj(v)&&v.issuer===issuer&&v.audience==="authenticated"&&v.anonymous===false&&uuid(v.subject)&&uuid(v.sessionId)&&email(v.email)&&v.emailVerified===true&&isInstant(v.issuedAt)&&isInstant(v.expiresAt)&&v.issuedAt<=now&&now<v.expiresAt;
 }
-function validSession(v:unknown,p:Verified,now:string):v is {expiresAt:string;issuedAt:string}{
+function validSession(v:unknown,p:VerifiedIdentitySession,now:string):v is {expiresAt:string;issuedAt:string}{
  return obj(v)&&v.issuer===p.issuer&&v.sessionId===p.sessionId&&v.subject===p.subject&&v.revokedAt===null&&v.active===true&&isInstant(v.issuedAt)&&isInstant(v.expiresAt)&&v.issuedAt<=p.issuedAt&&now<v.expiresAt;
 }
 type Claim=Readonly<{id:string;issuedAt:string;expiresAt:string}>;
-function validClaim(v:unknown,p:Verified,purpose:Purpose,targetId:string,now:string):v is Claim{
+function validClaim(v:unknown,p:VerifiedIdentitySession,purpose:Purpose,targetId:string,now:string):v is Claim{
  return obj(v)&&isId(v.id)&&v.purpose===purpose&&v.targetId===targetId&&v.subject===p.subject&&v.sessionId===p.sessionId&&v.email===p.email&&v.consumedAt===null&&v.revokedAt===null&&isInstant(v.issuedAt)&&isInstant(v.expiresAt)&&v.issuedAt<=now&&now<v.expiresAt;
 }
 export class ServerIdentityBoundary {
@@ -71,6 +71,7 @@ export class ServerIdentityBoundary {
   if(!obj(command)||typeof command.kind!=="string"||!["session","authorize","invite","accept","link","deactivate"].includes(command.kind))return denied();
   try{
    const proof:unknown=structuredClone(await this.provider.verify(credential));
+   if(!verified(proof,this.issuer,this.clock()))return denied();
    return await this.store.transaction((tx):Result=>{
     const now=this.clock();
     if(!isInstant(now)||!verified(proof,this.issuer,now))return denied();
@@ -109,7 +110,7 @@ export class ServerIdentityBoundary {
     // Claim consumption and identity transition must commit or roll back together.
     if(result.ok&&(!claim||!tx.consumeClaim(claim.id,now)))throw new Error("IDENTITY_CLAIM_CONFLICT");
     return result;
-   });
+   },proof);
   }catch{return denied();}
  }
 }

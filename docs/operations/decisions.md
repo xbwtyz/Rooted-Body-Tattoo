@@ -125,3 +125,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 
 
 | D-083 | The Identity Takes Root; The Living Identity LI-01–10 | Owner separately approved qualified seventh hosted migration and helper ACL remediation; both verified. Subsequent owner approval limited to server engineering and disposable qualification, seven applied migrations immutable, no hosted writes, real accounts, credentials, actual provider activation, charges, deployment or merge. |
+
+| D-084 | The Heart of Identity HI-01–10: PostgreSQL transaction backend and disposable integration | Owner approved bounded engineering; all seven applied migrations, tests, safeguards and limits retained; no hosted writes, real accounts, credentials, provider activation, charges, deployment or merge. |

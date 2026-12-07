@@ -139,3 +139,7 @@ Last qualified ff83eb7562a0f2255785a4855d1d3684be03e96a, Seed Checks 47753374110
 
 ## The Living Identity — LI-01–10
 Baseline a45b159, Seed Checks 47758678408 success. Separately approved DEV seventh migration and helper ACL remediation completed; 51 private RLS tables, seven recorded migrations, 0 rows, 0 security WARN/ERROR, 48 intentional INFO, Free. Owner approved bounded LI engineering. See ../living-identity.md. Full snapshot restoration, server persistence transaction adapter and Supabase-shaped verification adapter with synthetic tests, bootstrap and DEV configuration proposals. SQL driver, live session mapping, actual credentials/settings/accounts still gated; no hosted writes, charges, deployment, merge or Root Audit. Routine CI pending; do not poll.
+
+
+## D-084 — The Heart of Identity
+Baseline a628402, Seed Checks 47760400546 22/22; LI qualified. Owner approved HI-01–10 disposable engineering. See ../heart-of-identity.md. Concrete PostgreSQL backend with normalized snapshot, provider-shaped session checks, conservative locking, atomic identity writes and isolated database witness. Runtime pool, actual provider schema/permissions, bootstrap audit and least privilege remain gated. Seven migrations immutable, no hosted writes, actual accounts, charges, deployment, merge or Root Audit. CI pending; do not poll.

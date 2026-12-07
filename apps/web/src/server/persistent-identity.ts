@@ -3,7 +3,7 @@
 import {TrustedIdentityDirectory} from "../domain/trusted-identity.ts";
 import type {IdentitySnapshot,IdentityEvidence} from "../domain/trusted-identity.ts";
 import {serverEvidenceReference} from "./identity-boundary.ts";
-import type {IdentityAuthorityStore,IdentityAuthorityTransaction} from "./identity-boundary.ts";
+import type {IdentityAuthorityStore,IdentityAuthorityTransaction,VerifiedIdentitySession} from "./identity-boundary.ts";
 if(typeof window!=="undefined")throw new Error("SERVER_IDENTITY_ONLY");
 type Purpose="artist-invitation"|"customer-claim";
 export type PersistentClaim=Readonly<{id:string;purpose:Purpose;targetId:string;sessionId:string;subject:string;email:string;issuedAt:string;expiresAt:string;consumedAt:string|null;revokedAt:string|null}>;
@@ -25,12 +25,12 @@ export interface LockedIdentityState {
 }
 export interface IdentityTransactionBackend {
  // Must roll back on throw, return only after successful commit, never auto-retry.
- locked<T>(work:(state:LockedIdentityState)=>Promise<T>):Promise<T>;
+ locked<T>(work:(state:LockedIdentityState)=>Promise<T>,session?:VerifiedIdentitySession):Promise<T>;
 }
 export class PersistentIdentityAuthority implements IdentityAuthorityStore {
  private readonly backend:IdentityTransactionBackend;
  constructor(backend:IdentityTransactionBackend){this.backend=backend;}
- async transaction<T>(work:(tx:IdentityAuthorityTransaction)=>T):Promise<T>{
+ async transaction<T>(work:(tx:IdentityAuthorityTransaction)=>T,session?:VerifiedIdentitySession):Promise<T>{
   return this.backend.locked(async locked=>{
    const loaded=await locked.snapshot();
    let directory:TrustedIdentityDirectory|null=null;
@@ -72,6 +72,6 @@ export class PersistentIdentityAuthority implements IdentityAuthorityStore {
     }else if(consumed)throw Error("IDENTITY_CLAIM_WITHOUT_TRANSITION");
    }else if(consumed)throw Error("IDENTITY_CLAIM_WITHOUT_DIRECTORY");
    return structuredClone(result);
-  });
+  },session);
  }
 }

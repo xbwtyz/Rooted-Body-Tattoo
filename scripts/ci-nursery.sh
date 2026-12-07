@@ -98,6 +98,10 @@ case "$mode" in
     psql_file nursery_helper_proposal tests/database/nursery-rls-helper-fixture.sql
     psql_file nursery_helper_proposal supabase/proposals/rls-helper-execute.sql
     psql_file nursery_helper_proposal tests/database/nursery-rls-helper-witness.sql
+    # HI: actual transaction path in a separate empty clone; prior witnesses unchanged.
+    clone nursery_boundary_owner nursery_identity_driver
+    psql_file nursery_identity_driver supabase/proposals/awakened-identity.sql
+    node --experimental-strip-types tests/database/heart-identity-postgres.mjs
     ;;
   storm)
     newdb nursery_storm
