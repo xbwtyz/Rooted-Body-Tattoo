@@ -161,3 +161,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-100 | The Pinned Passage | Owner confirmed exact DEV session pooler hostname and green approved pinning it with disposable qualification; no actual hosted connection, credentials, hosted writes, deployment, costs or merge. |
 
 | D-101 | The Sheltered Canopy | Owner green approved one exact-head protected inactive preview. Attempt canceled by existing V-10 ignored-build freeze; no settings changed. Old preview READY; separate authorization required to repin freeze and retry. No credentials, activation, production or merge. |
+
+| D-102 | Lifting the Canopy | Owner green approved exact-commit freeze repin and one preview retry. READY exact protected preview, previous deployment preserved. No credentials, activation, production, domains, paid subscription or merge. Hosted HTTP verification pending. |
