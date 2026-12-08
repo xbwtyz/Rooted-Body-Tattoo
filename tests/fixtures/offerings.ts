@@ -1,0 +1,10 @@
+import type {BookingArtistRecord,OfferingDefinition,OfferingSelectionRequest} from "../../apps/web/src/domain/offerings.ts";
+import {resident,guest} from "./studio.ts";
+import {calendar} from "./calendar.ts";
+export const fixed:OfferingDefinition={id:"fixed-a",artistId:resident.id,revision:"offer-one",slug:"sample-fixed",name:"Synthetic fixed session",description:"Fixture only",published:true,enabled:true,bookingMode:null,kind:"defined",durationMinutes:120,price:{currency:"USD",minor:18000}};
+export const custom:OfferingDefinition={id:"custom-a",artistId:resident.id,revision:"offer-one",slug:"sample-duration",name:"Synthetic custom duration",description:"Fixture only",published:true,enabled:true,bookingMode:"approval",kind:"custom",hourlyRate:{currency:"USD",minor:9000}};
+export const artistRecord:BookingArtistRecord={artist:resident,revision:"artist-rev-one",slug:"sample-artist-a",formerSlugs:["former-artist-a"],calendar,offerings:[fixed,custom]};
+export const guestRecord:BookingArtistRecord={artist:guest,revision:"artist-rev-one",slug:"sample-artist-b",formerSlugs:[],calendar:{...calendar,artistId:guest.id},offerings:[{...fixed,id:"fixed-b",artistId:guest.id}]};
+export const catalog=[artistRecord,guestRecord] as const;
+export const fixedRequest:OfferingSelectionRequest={artistId:resident.id,offeringId:fixed.id,mode:"instant",durationMinutes:120};
+export const customRequest:OfferingSelectionRequest={artistId:resident.id,offeringId:custom.id,mode:"approval",durationMinutes:90};

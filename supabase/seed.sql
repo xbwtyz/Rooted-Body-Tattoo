@@ -1,0 +1,1 @@
+-- Intentionally empty. Future approved seeds must contain synthetic data only.

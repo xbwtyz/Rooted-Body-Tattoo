@@ -1,0 +1,31 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { min-width: 0; scroll-padding-top: 1rem; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.65; }
+h1, h2, p { margin: 0; }
+h1, h2, .type-sample { font-family: var(--font-display); font-weight: 400; }
+h1 { font-size: var(--display-size); line-height: 1.12; letter-spacing: -.025em; color: var(--color-secondary); overflow-wrap: anywhere; }
+h2 { font-size: var(--heading-size); line-height: 1.25; }
+p { color: var(--color-muted); }
+a { color: var(--color-accent); text-underline-offset: .25em; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }
+.foundation { width: min(100% - 2rem, var(--content-width)); margin-inline: auto; padding-block: var(--space-4) var(--space-5); }
+.preview-label { display: inline-block; color: var(--color-muted); font-size: .85rem; border: 1px solid var(--color-border); padding: .3rem .7rem; border-radius: 999px; }
+.intro { display: grid; gap: var(--space-2); padding-block: var(--space-section); }
+.eyebrow { color: var(--color-accent); text-transform: uppercase; letter-spacing: .16em; font-size: .85rem; font-weight: 700; }
+.intro-copy { max-width: 55ch; }
+.foundation-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.surface { min-width: 0; display: grid; align-content: start; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-3); background: var(--color-surface); }
+.palette { padding: 0; margin: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--space-2); }
+.palette li { display: grid; gap: var(--space-1); font-size: .9rem; min-width: 0; }
+.palette code { color: var(--color-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.swatch-caption { display: grid; gap: .1rem; }
+.swatch { display: block; height: 3.5rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.type-sample { font-size: 1.55rem; color: var(--color-secondary); }
+.sample-link { justify-self: start; padding-block: .45rem; }
+.preview-note { margin-top: var(--space-4); color: var(--color-muted); font-size: .9rem; }
+@media (min-width: 48rem) {
+  .foundation { width: min(100% - 4rem, var(--content-width)); }
+  .foundation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .surface { padding: var(--space-4); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

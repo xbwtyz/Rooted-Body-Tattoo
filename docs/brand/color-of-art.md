@@ -1,0 +1,11 @@
+# The Color of Art — D-069 / V-02 / CO-01–10
+Baseline 91876ffcba5cf35fdff695b434b19621d356406e, Seed Checks 47723693246 all 22 passed. Garden Atlas CI qualified, owner wireframe review outstanding.
+
+Candidate layer only: scoped .art-system tokens and /preview/color interactive showcase, no global token migration or engine changes. Existing public and prototype interfaces unchanged except internal preview footer link.
+CO-01: Obsidian #101814, Forest #1C342B, raised #294138, Moonlight #E5EAE6, accessible sage #91B6A0 and teal #8ACCC1 (lighter than initial exploratory swatches), lavender #B4A0D3. Distinguish decorative fern from semantic foreground. Localized lavender logo plate #E1D4F0.
+CO-02: Georgia/Times serif and system sans-serif; no font downloads, paid fonts or dependencies. CO-03: seven spacing steps, responsive type and grids. CO-04: layered forest panels, restrained borders, no visual clutter.
+CO-05–07: reusable ArtPanel, ArtButton (primary/secondary/outline/quiet, hover/active/focus/disabled), ArtField (native labeled inputs, described help/error), ArtStatus (explicit symbol and wording, neutral/info/success/warning/danger). Fixed choice and checkbox sample only; no actual form submission, consent or real data.
+CO-08: original BrandLogo server-rendered slot uses existing approved asset and digest guard; no recolor or replacement. Abstract botanical SVG is decorative, never tattoo imagery.
+CO-09: 33 distinct contrast comparisons (24 text/status, six border/focus, three filled-action ink), minimum text 4.67:1, minimum non-text 4.18:1 from palette arithmetic; CI verification pending. Native controls, 44px button/select minimum, reduced motion, live feedback, mobile layout. No full WCAG claim.
+CO-10: /preview/color demonstrates styles and interaction locally. Four new design tests, HTTP route/guard, browser validation/focus/reset and screenshot checks; all existing tests retained. Candidate CI pending.
+Owner review: palette, typography, logo treatment, surfaces, control hierarchy and Atlas layouts. These are proposed visual choices, not final visual approval. No actual integration, hosted change, paid fonts, charges, deployment, merge or production. Next V-03 only after separate approval; actual protected preview update separate.

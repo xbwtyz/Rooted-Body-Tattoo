@@ -1,0 +1,64 @@
+/* D-077 — Pocket Garden. Responsive presentation only; no hidden policy or status. */
+.site-header .wordmark,.site-nav a,.studio-footer-nav a,.footer-preview-links a {min-height:44px;min-width:44px;}
+.site-nav a,.studio-footer-nav a,.footer-preview-links a {overflow-wrap:anywhere;}
+.site-nav a {justify-content:center;text-align:center;}
+.site-nav {max-width:100%;}
+.public-content .primary-link,.public-content .secondary-link,.art-system .art-button {min-width:44px;}
+.art-system .art-field input,.art-system .art-field select,.art-system .art-field textarea {font-size:1rem;max-width:100%;}
+.journey-check,.demo-grid .demo-check {cursor:pointer;overflow-wrap:anywhere;}
+.journey-check input,.demo-check input {flex-shrink:0;}
+.journey-fields a,.journey-art a,.returning-stack a,.returning-shortcuts a {display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere;}
+.returning-shortcuts {gap:.5rem;}
+.returning-shortcuts a {padding:.4rem .7rem;border:1px solid var(--art-border);border-radius:var(--art-radius);color:var(--art-teal);}
+.returning [id^="returning-"] {scroll-margin-top:1rem;}
+.pocket-step {display:none;}
+.journey-progress li {min-width:0;}
+.journey-step-label {overflow-wrap:anywhere;}
+.sanctuary .demo-grid textarea,.sanctuary .demo-grid input:not([type=checkbox]),.sanctuary .demo-grid select {font-size:1rem;}
+.art-system h2[tabindex="-1"] {scroll-margin-top:1rem;}
+@media(max-width:63.99rem){
+ .journey-layout {grid-template-columns:minmax(0,1fr);}
+ .journey-art {grid-template-columns:minmax(0,1fr);align-items:start;}
+ .journey-art .journey-illustration,.returning .journey-illustration {width:min(100%,14rem);}
+ .sanctuary .demo-grid {grid-template-columns:minmax(0,1fr);}
+ .public-content .gallery-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .public-content .gallery-figure figcaption {padding:.85rem;}
+}
+@media(max-width:47.99rem){
+ .header-inner,body:has(.public-content,.journey,.sanctuary) .header-inner {align-items:center;gap:.7rem;padding-block:.75rem;}
+ .site-nav,body:has(.public-content,.journey,.sanctuary) .site-nav {display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;}
+ .site-nav a,body:has(.public-content,.journey,.sanctuary) .site-nav a {justify-content:center;padding:.4rem .3rem;min-width:0;min-height:44px;font-size:.9rem;}
+ .site-nav a[href="/booking"] {grid-column:span 1;}
+ .site-nav a[href="/information"] {grid-column:span 2;}
+ .site-main {padding-block:1.25rem 2rem;}
+ .public-content .public-hero {padding-block:1rem 1.5rem;gap:1.25rem;}
+ .public-content .hero-brand {min-height:13rem;}
+ .public-content .public-hero h1 {font-size:clamp(2.75rem,9vw,4rem);}
+ .public-content .artist-card-copy {justify-items:stretch;}
+ .public-content .artist-photo img {max-height:28rem;object-fit:contain;}
+ .public-content .gallery-grid {grid-template-columns:minmax(0,1fr);}
+ .public-content .gallery-art {max-height:24rem;}
+ .public-content .booking-actions {display:grid;grid-template-columns:minmax(0,1fr);}
+ .studio-footer-nav,.footer-preview-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .75rem;}
+ .footer-inner {align-items:stretch;}
+ .footer-inner > * {min-width:0;width:100%;}
+ .art-system.journey,.art-system.sanctuary {padding:.85rem;gap:1rem;}
+ .art-system .art-panel {padding:1rem;gap:.85rem;}
+ .pocket-step {display:block;font-weight:600;color:var(--art-text)!important;}
+ .journey-progress {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;}
+ .journey-progress[data-steps="5"] {grid-template-columns:repeat(5,minmax(0,1fr));}
+ .journey-progress li {display:grid;place-items:center;min-height:32px;padding:.25rem;flex:none;}
+ /* Full step names remain in the accessibility tree and desktop layout. */
+ .journey-progress .journey-step-label {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+ .journey-fields .art-button {min-height:48px;}
+ .returning .art-actions .art-button {width:100%;}
+ .sanctuary-nav .art-button {text-align:center;min-height:48px;}
+ .sanctuary .demo-grid .surface {padding:1rem;}
+}
+@media(max-width:24rem){
+ .site-nav,body:has(.public-content,.journey,.sanctuary) .site-nav {gap:.25rem;}
+ .site-nav a,body:has(.public-content,.journey,.sanctuary) .site-nav a {font-size:.85rem;}
+ .art-system.journey,.art-system.sanctuary {padding:.65rem;}
+ .art-system .art-panel {padding:.75rem;}
+ .returning-shortcuts a {flex:1 1 6rem;justify-content:center;}
+}

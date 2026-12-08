@@ -1,0 +1,258 @@
+name: Seed Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: seed-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  route:
+    name: Qualification scope
+    runs-on: ubuntu-latest
+    outputs:
+      database: ${{ steps.scope.outputs.database }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - name: Determine safe change scope
+        id: scope
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci-scope.mjs
+  node-tests:
+    name: Node Scout (${{ matrix.shard }}/12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install from committed lock
+        run: |
+          git ls-files --error-unmatch package-lock.json
+          npm ci --no-audit --no-fund
+      - name: Run assigned test files
+        run: node scripts/ci-node-shard.mjs ${{ matrix.shard }}
+  foundation:
+    name: Foundation structure and application
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Require committed lock before installation
+        run: git ls-files --error-unmatch package-lock.json
+      - name: Install from lock
+        run: npm ci --no-audit --no-fund
+      - name: Production build
+        run: npm run build
+      - name: Type check
+        run: npm run typecheck
+      - name: Production HTTP smoke
+        run: npm run smoke
+  garden-guard:
+    name: Garden Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Tracked-file credential heuristics
+        run: node scripts/secret-scan.mjs
+      - name: Audit application lock (high and critical)
+        run: npm audit --audit-level=high
+      - name: Audit isolated browser tooling (high and critical)
+        run: npm --prefix tests/browser audit --audit-level=high
+      - name: Verify original approved brand assets
+        run: node --experimental-strip-types scripts/check-public-assets.mjs
+  canopy-witness:
+    name: Canopy Witness (${{ matrix.browser }})
+    needs: foundation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install from committed locks
+        run: |
+          git ls-files --error-unmatch package-lock.json tests/browser/package-lock.json
+          npm ci --no-audit --no-fund
+          npm --prefix tests/browser ci --no-audit --no-fund
+      - name: Install pinned browser
+        run: node tests/browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.browser }}
+      - name: Build production preview
+        run: npm run build
+      - name: Browser witnesses
+        run: |
+          node tests/browser/witness.mjs ${{ matrix.browser }}
+          node --experimental-strip-types tests/browser/first-breath.mjs ${{ matrix.browser }}
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: canopy-${{ matrix.browser }}
+          path: test-results/${{ matrix.browser }}/
+          if-no-files-found: warn
+          retention-days: 7
+  nursery-witness:
+    name: Nursery Witness (${{ matrix.witness }})
+    needs: route
+    if: needs.route.outputs.database == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        witness: [foundation, transactions, finance, evergreen]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify candidate identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            test "$(git rev-parse HEAD^2)" = "$EXPECTED_HEAD"
+            test "$(git rev-parse HEAD^1)" = "$EXPECTED_BASE"
+          else
+            test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: '.nvmrc'
+      - name: Run isolated database witness
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: bash scripts/ci-nursery.sh "$WITNESS"
+      - name: Destroy disposable database
+        if: always()
+        run: |
+          if docker container inspect nursery-db >/dev/null 2>&1; then
+            docker rm -fv nursery-db
+          fi
+  qualify:
+    name: Root System qualification
+    if: always()
+    needs: [route, node-tests, foundation, garden-guard, canopy-witness, nursery-witness]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all applicable routine gates
+        env:
+          ROUTE: ${{ needs.route.result }}
+          DATABASE: ${{ needs.route.outputs.database }}
+          NODE_TESTS: ${{ needs.node-tests.result }}
+          FOUNDATION: ${{ needs.foundation.result }}
+          GUARD: ${{ needs.garden-guard.result }}
+          WITNESS: ${{ needs.canopy-witness.result }}
+          NURSERY: ${{ needs.nursery-witness.result }}
+        run: |
+          set -euo pipefail
+          test "$ROUTE" = success
+          test "$NODE_TESTS" = success
+          test "$FOUNDATION" = success
+          test "$GUARD" = success
+          test "$WITNESS" = success
+          case "$DATABASE" in
+            true) test "$NURSERY" = success ;;
+            false) test "$NURSERY" = skipped; echo 'Database witness not applicable to conservative candidate diff' ;;
+            *) exit 1 ;;
+          esac
+          echo 'Routine scope only; manual Storm and Evergreen qualification separate'

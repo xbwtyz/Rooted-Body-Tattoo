@@ -1,0 +1,24 @@
+/* D-078 Accessible Garden: preserve native interaction, text scaling and visible focus. */
+:where(main,section,article,aside,fieldset,nav,li,dd,dt) {min-width:0;}
+:where(main,footer,header) {overflow-wrap:anywhere;}
+:where(input,select,textarea,button) {max-width:100%;}
+:where(h1,h2,h3,h4,p,dt,dd) {overflow-wrap:anywhere;}
+.art-system :where([tabindex="-1"]):focus {outline:3px solid var(--art-focus);outline-offset:3px;}
+.art-system .art-error {color:var(--art-danger);font-weight:600;}
+.art-system .art-field [aria-invalid="true"] {border-color:var(--art-danger);}
+.art-system .art-status {border-radius:var(--art-radius);flex-wrap:wrap;}
+.art-system .art-status > span:first-child {flex-shrink:0;}
+.art-system fieldset {min-inline-size:0;}
+.art-system .art-button {white-space:normal;overflow-wrap:anywhere;}
+.site-header .wordmark {min-width:0;max-width:100%;}
+.site-header .site-nav {min-width:0;}
+.site-header .header-inner {flex-wrap:wrap;}
+.demo-grid label,.journey-check {overflow-wrap:anywhere;}
+@media(prefers-reduced-motion:reduce) {
+ *,*::before,*::after {scroll-behavior:auto!important;animation:none!important;transition:none!important;}
+}
+@media(forced-colors:active) {
+ :focus-visible,.art-system [tabindex="-1"]:focus {outline:3px solid Highlight!important;outline-offset:3px;}
+ .art-system .art-status,.art-system .art-button,.art-system .art-field [aria-invalid="true"] {border:2px solid ButtonText;}
+ .art-system [aria-current="page"],.art-system [aria-current="step"] {outline:2px solid Highlight;outline-offset:1px;}
+}

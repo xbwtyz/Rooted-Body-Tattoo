@@ -1,0 +1,9 @@
+{
+  "name": "rooted-body-browser-witness",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated test-only browser witness tools",
+  "devDependencies": {
+    "playwright": "1.56.1"
+  }
+}
