@@ -167,3 +167,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-103 | The Keykeeper's Trust | Owner guided credential installation and approved non-secret preview config; local restricted TLS/role reset evidence and 15 branch-scoped variable metadata verified. No values retrieved, deployment, runtime activation, accounts, production or merge. Retention and hosted probe remain separately gated. |
 
 | D-104 | The Living Passage | Owner green approved DEV 60-minute vault retention and disposable explicit build-only read-only witness; 16 preview branch assignments verified, no activation or actual hosted probe, no migration, production, charges or merge. Exact protected credential-bearing build separately gated. |
+
+| D-105 | The First Hosted Passage | Owner green approved one protected exact-head credential-bearing preview build. READY and LIVING_PASSAGE_OK, actual read-only TLS pooler witness; original build settings restored successfully, no activation, accounts, data writes, production, extra paid services or merge. Runtime and callback origin separately gated. |
