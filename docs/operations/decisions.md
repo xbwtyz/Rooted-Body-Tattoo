@@ -169,3 +169,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-104 | The Living Passage | Owner green approved DEV 60-minute vault retention and disposable explicit build-only read-only witness; 16 preview branch assignments verified, no activation or actual hosted probe, no migration, production, charges or merge. Exact protected credential-bearing build separately gated. |
 
 | D-105 | The First Hosted Passage | Owner green approved one protected exact-head credential-bearing preview build. READY and LIVING_PASSAGE_OK, actual read-only TLS pooler witness; original build settings restored successfully, no activation, accounts, data writes, production, extra paid services or merge. Runtime and callback origin separately gated. |
+
+| D-106 | The Anchored Canopy | Owner green approved disposable exact deployment origin binding and runtime qualification design. No hosted changes, activation, provider callbacks, accounts, charges, deployment, production or merge. All eleven migrations immutable. |

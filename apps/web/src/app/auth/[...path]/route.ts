@@ -1,12 +1,12 @@
 // No provider connection until exact approved DEV preview configuration is present.
-import {approvedGateOrigin,createOpenGate,inactiveGate} from "../../../server/open-gate.ts";
+import {approvedGateOrigin,approvedGateRequest,createOpenGate,inactiveGate} from "../../../server/open-gate.ts";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 let cached:ReturnType<typeof createOpenGate>|undefined;
 let cachedOrigin:string|undefined;
 async function dispatch(req:Request){
  const origin=approvedGateOrigin(process.env);
- if(!origin||new URL(req.url).origin!==origin)return inactiveGate();
+ if(!origin||!approvedGateRequest(req,origin))return inactiveGate();
  let stage:"import"|"build"|"dispatch"="import";
  try{
   if(!cached||cachedOrigin!==origin){
@@ -15,7 +15,8 @@ async function dispatch(req:Request){
    const {buildLivingBridge}=await import("../../../server/living-bridge.ts");
    if(!cached||cachedOrigin!==origin){
     stage="build";
-    const bridge=buildLivingBridge(process.env,origin,retention,Date.now,fetch,true);
+    // Only the exact approved deployment origin reaches the provider adapter.
+    const bridge=buildLivingBridge({...process.env,ROOTED_SITE_ORIGIN:origin,ROOTED_AUTH_APPROVED_ORIGIN:origin},origin,retention,Date.now,fetch,true);
     cached=createOpenGate(origin,bridge.handle);cachedOrigin=origin;
    }
   }

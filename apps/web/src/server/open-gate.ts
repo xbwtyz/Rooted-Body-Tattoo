@@ -5,11 +5,35 @@ const roles=["management","artist","customer"] as const;
 type Role=typeof roles[number];
 const headers={"Cache-Control":"private, no-store","Pragma":"no-cache","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
 export function inactiveGate(){return new Response("Not found",{status:404,headers});}
-export function approvedGateOrigin(env:Readonly<Record<string,string|undefined>>):string|null{
- if(env.VERCEL_ENV!=="preview"||env.ROOTED_AUTH_MODE!=="dev-approved"||env.ROOTED_AUTH_ACTIVATION!=="approved-dev-preview")return null;
- const configured=env.ROOTED_AUTH_APPROVED_ORIGIN;
- if(!configured||configured!==env.ROOTED_SITE_ORIGIN)return null;
- try{const u=new URL(configured);if(u.protocol!=="https:"||u.origin!==configured||u.username||u.password||!u.hostname.endsWith(".vercel.app"))return null;return configured;}catch{return null;}
+type Env=Readonly<Record<string,string|undefined>>;
+// System deployment metadata is server-owned, never supplied by request headers.
+// Missing or ambiguous metadata is a denial, including on legacy exact-origin mode.
+export function approvedGateOrigin(env:Env):string|null{
+ if(env.VERCEL!=="1"||env.VERCEL_ENV!=="preview"||env.VERCEL_TARGET_ENV!=="preview"||
+    env.ROOTED_AUTH_MODE!=="dev-approved"||env.ROOTED_AUTH_ACTIVATION!=="approved-dev-preview"||
+    env.ROOTED_PREFLIGHT_MODE!==undefined||env.VERCEL_PROJECT_ID!=="prj_1toQGGfAOG1BC2k3Vof1MPAABRuM"||
+    env.VERCEL_GIT_PROVIDER!=="github"||env.VERCEL_GIT_REPO_OWNER?.toLowerCase()!=="xbwtyz"||
+    env.VERCEL_GIT_REPO_SLUG?.toLowerCase()!=="rooted-body-tattoo"||
+    env.VERCEL_GIT_COMMIT_REF!=="feature/studio-foundation")return null;
+ const sha=env.ROOTED_AUTH_APPROVED_SHA,id=env.VERCEL_DEPLOYMENT_ID,host=env.VERCEL_URL;
+ if(!sha||! /^[0-9a-f]{40}$/.test(sha)||sha!==env.VERCEL_GIT_COMMIT_SHA||
+    !id||! /^dpl_[A-Za-z0-9]+$/.test(id)||
+    !host||! /^rooted-body-tattoo-[a-z0-9]{9}-xbwtyzs-projects\.vercel\.app$/.test(host))return null;
+ const origin="https://"+host;
+ if(env.ROOTED_AUTH_ORIGIN_MODE==="deployment-bound"){
+  if(env.ROOTED_SITE_ORIGIN!==undefined||env.ROOTED_AUTH_APPROVED_ORIGIN!==undefined)return null;
+ }else if(env.ROOTED_AUTH_ORIGIN_MODE===undefined){
+  if(env.ROOTED_SITE_ORIGIN!==origin||env.ROOTED_AUTH_APPROVED_ORIGIN!==origin)return null;
+ }else return null;
+ return origin;
+}
+export function approvedGateRequest(req:Request,origin:string):boolean{
+ try{
+  const u=new URL(req.url),site=new URL(origin);
+  if(u.origin!==origin||req.headers.get("host")!==site.host)return false;
+  const forwarded=req.headers.get("x-forwarded-host"),proto=req.headers.get("x-forwarded-proto"),port=req.headers.get("x-forwarded-port");
+  return (forwarded===null||forwarded===site.host)&&(proto===null||proto==="https")&&(port===null||port==="443");
+ }catch{return false;}
 }
 const css=":root{color-scheme:dark;font-family:system-ui,sans-serif;background:#142820;color:#f1f4ed}body{margin:0;padding:clamp(16px,5vw,64px)}main{max-width:34rem;margin:auto;background:#1d392f;padding:clamp(20px,5vw,44px);border:1px solid #739b88;border-radius:18px}h1{font-family:Georgia,serif;font-size:2.2rem}label,input,button{display:block;width:100%;box-sizing:border-box}label{margin:1rem 0 .4rem}input,button{font:inherit;padding:12px;min-height:48px;border-radius:8px}input{background:#10261e;color:#fff;border:1px solid #accbb8}button{margin-top:16px;background:#c6dfad;color:#10261e;border:0;font-weight:650;cursor:pointer}button:disabled{opacity:.6}a{color:#d3c9fc}a:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #d3c9fc;outline-offset:4px}p{line-height:1.6}";
 const js="const form=document.querySelector('#login-form');const status=document.querySelector('#auth-status');if(form)form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;status.textContent='Requesting sign-in link…';try{const response=await fetch('/auth/begin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.elements.email.value}),cache:'no-store'});status.textContent=response.status===429?'Please wait before trying again.':response.ok?'If your account is eligible, check your email.':'Unable to request sign-in. Try again.';}catch{status.textContent='Unable to request sign-in. Try again.';}finally{button.disabled=false;}});const logout=document.querySelector('#logout');if(logout)logout.addEventListener('click',async()=>{logout.disabled=true;try{const response=await fetch('/auth/logout',{method:'POST',cache:'no-store'});if(response.ok){location.replace('/auth/login');return;}status.textContent='Unable to sign out. Try again.';}catch{status.textContent='Unable to sign out. Try again.';}finally{logout.disabled=false;}});";

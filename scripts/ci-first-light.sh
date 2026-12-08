@@ -59,9 +59,9 @@ console.log("FIRST_LIGHT_BUILD_TRANSFER_OK",JSON.stringify({links}));
 if test -d apps/web/public; then docker cp apps/web/public bridge-tls:/tmp/bridge/apps/web/public; fi
 docker cp tests/database/first-light-preload.cjs bridge-tls:/tmp/bridge/tests/database/first-light-preload.cjs
 docker cp tests/database/first-light-next.mjs bridge-tls:/tmp/bridge/tests/database/first-light-next.mjs
-docker exec bridge-tls sh -c 'printf "\n127.0.0.1 first-light.vercel.app\n" >> /etc/hosts'
+docker exec bridge-tls sh -c 'printf "\n127.0.0.1 rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app\n" >> /etc/hosts'
 docker exec -d -w /tmp/bridge bridge-tls sh -c '
- export NEXT_TELEMETRY_DISABLED=1 VERCEL_ENV=preview ROOTED_AUTH_MODE=dev-approved ROOTED_AUTH_ACTIVATION=approved-dev-preview ROOTED_AUTH_APPROVED_ORIGIN=https://first-light.vercel.app ROOTED_SITE_ORIGIN=https://first-light.vercel.app ROOTED_PROJECT_REF=dotiwyybrvdvwdkmwylu ROOTED_AUTH_URL=https://dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_HOST=db.dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_USER=root_identity_runtime_login ROOTED_DB_NAME=postgres ROOTED_DB_PORT=5432 ROOTED_DB_PASSWORD="fixture only" ROOTED_AUTH_PUBLISHABLE=sb_publishable_fixture ROOTED_VAULT_RETENTION_MS=3600000 ROOTED_VAULT_ACTIVE_KEY=fixture
+ export NEXT_TELEMETRY_DISABLED=1 VERCEL_ENV=preview ROOTED_AUTH_MODE=dev-approved ROOTED_AUTH_ACTIVATION=approved-dev-preview VERCEL=1 VERCEL_TARGET_ENV=preview VERCEL_PROJECT_ID=prj_1toQGGfAOG1BC2k3Vof1MPAABRuM VERCEL_GIT_PROVIDER=github VERCEL_GIT_REPO_OWNER=xbwtyz VERCEL_GIT_REPO_SLUG=Rooted-Body-Tattoo VERCEL_GIT_COMMIT_REF=feature/studio-foundation VERCEL_GIT_COMMIT_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa VERCEL_DEPLOYMENT_ID=dpl_fixture VERCEL_URL=rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app ROOTED_AUTH_APPROVED_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ROOTED_AUTH_ORIGIN_MODE=deployment-bound ROOTED_PROJECT_REF=dotiwyybrvdvwdkmwylu ROOTED_AUTH_URL=https://dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_HOST=db.dotiwyybrvdvwdkmwylu.supabase.co ROOTED_DB_USER=root_identity_runtime_login ROOTED_DB_NAME=postgres ROOTED_DB_PORT=5432 ROOTED_DB_PASSWORD="fixture only" ROOTED_AUTH_PUBLISHABLE=sb_publishable_fixture ROOTED_VAULT_RETENTION_MS=3600000 ROOTED_VAULT_ACTIVE_KEY=fixture
  # POSIX command substitution strips trailing newlines. Preserve exact PEM bytes.
  ROOTED_DB_CA="$(cat /tmp/bridge-ca.crt; printf x)"
  export ROOTED_DB_CA="${ROOTED_DB_CA%x}"
@@ -69,7 +69,7 @@ docker exec -d -w /tmp/bridge bridge-tls sh -c '
 
  export ROOTED_VAULT_KEYS="$(/tmp/bridge-node -p "JSON.stringify({fixture:Buffer.alloc(32,5).toString(\"base64url\")})")"
  export ROOTED_LOGIN_GUARD_KEY="$(/tmp/bridge-node -p "Buffer.alloc(32,9).toString(\"base64url\")")"
- exec /tmp/bridge-node --experimental-strip-types --require /tmp/bridge/tests/database/first-light-preload.cjs node_modules/next/dist/bin/next start apps/web -H first-light.vercel.app -p 443 >/tmp/first-light-next.log 2>&1
+ exec /tmp/bridge-node --experimental-strip-types --require /tmp/bridge/tests/database/first-light-preload.cjs node_modules/next/dist/bin/next start apps/web -H rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app -p 443 >/tmp/first-light-next.log 2>&1
 '
 # No raw request URLs, cookies, or credential values printed in witness.
 if ! docker exec -w /tmp/bridge bridge-tls /tmp/bridge-node tests/database/first-light-next.mjs; then

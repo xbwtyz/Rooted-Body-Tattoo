@@ -4,8 +4,8 @@ import {request} from "node:http";
 import {readFileSync} from "node:fs";
 import {setTimeout as sleep} from "node:timers/promises";
 import {performance} from "node:perf_hooks";
-const origin="https://first-light.vercel.app";
-function send(path,{method="GET",cookie="",body,host="first-light.vercel.app",headers={}}={}){
+const origin="https://rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app";
+function send(path,{method="GET",cookie="",body,host="rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app",headers={}}={}){
  return new Promise((resolve,reject)=>{
   const req=request({hostname:"127.0.0.1",port:443,path,method,headers:{host,"x-forwarded-proto":"https",...(cookie?{cookie}:{}),...(body?{"content-type":"application/json","content-length":Buffer.byteLength(body)}:{}),...headers}},res=>{
    const chunks=[];res.on("data",c=>chunks.push(c));res.on("end",()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks).toString()}));});
@@ -20,6 +20,8 @@ assert.match(ready.headers["cache-control"],/no-store/);
 assert.match(ready.headers["content-security-policy"],/default-src 'none'/);
 assert.equal(ready.headers["referrer-policy"],"no-referrer");
 assert.equal((await send("/auth/portal/management")).status,401);
+assert.equal((await send("/auth/login",{host:"other.vercel.app"})).status,404);
+assert.equal((await send("/auth/login",{headers:{"x-forwarded-host":"other.vercel.app"}})).status,404);
 assert.equal((await send("/auth/begin",{method:"POST",body:JSON.stringify({email:"fixture@example.invalid"}),headers:{origin:"https://untrusted.invalid","sec-fetch-site":"cross-site"}})).status,403);
 const started=performance.now();
 const begin=await send("/auth/begin",{method:"POST",body:JSON.stringify({email:"fixture@example.invalid"}),headers:{origin,"sec-fetch-site":"same-origin"}});
