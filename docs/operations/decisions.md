@@ -163,3 +163,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-101 | The Sheltered Canopy | Owner green approved one exact-head protected inactive preview. Attempt canceled by existing V-10 ignored-build freeze; no settings changed. Old preview READY; separate authorization required to repin freeze and retry. No credentials, activation, production or merge. |
 
 | D-102 | Lifting the Canopy | Owner green approved exact-commit freeze repin and one preview retry. READY exact protected preview, previous deployment preserved. No credentials, activation, production, domains, paid subscription or merge. Hosted HTTP verification pending. |
+
+| D-103 | The Keykeeper's Trust | Owner guided credential installation and approved non-secret preview config; local restricted TLS/role reset evidence and 15 branch-scoped variable metadata verified. No values retrieved, deployment, runtime activation, accounts, production or merge. Retention and hosted probe remain separately gated. |
