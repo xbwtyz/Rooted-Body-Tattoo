@@ -175,3 +175,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-107 | The Sheltered Awakening | Owner green approved one protected qualified activation candidate. Exact preview READY; project activation disabled again, original freeze restored, temporary entries await owner removal. Runtime HTTP verification pending. No provider URL change, account, messages, migration, paid service, production or merge. |
 
 | D-107R | Sheltered Awakening corrective witness | Owner reported 404; preserve all gates, add fixed denial diagnostics and exact checkout build witness, disposable qualification only. No hosted changes or further deployment. |
+
+| D-108 | The First Guardian handoff | Owner authorized controlled DEV identity and magic-link login, verified actual provider/vault session and pre-authorization denial. Approved secure operator-only bootstrap preparation. No grant yet; fresh cryptographically verified proof and qualified operator procedure required. No new hosted writes, production or merge. |
