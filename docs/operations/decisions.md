@@ -171,3 +171,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-105 | The First Hosted Passage | Owner green approved one protected exact-head credential-bearing preview build. READY and LIVING_PASSAGE_OK, actual read-only TLS pooler witness; original build settings restored successfully, no activation, accounts, data writes, production, extra paid services or merge. Runtime and callback origin separately gated. |
 
 | D-106 | The Anchored Canopy | Owner green approved disposable exact deployment origin binding and runtime qualification design. No hosted changes, activation, provider callbacks, accounts, charges, deployment, production or merge. All eleven migrations immutable. |
+
+| D-107 | The Sheltered Awakening | Owner green approved one protected qualified activation candidate. Exact preview READY; project activation disabled again, original freeze restored, temporary entries await owner removal. Runtime HTTP verification pending. No provider URL change, account, messages, migration, paid service, production or merge. |
