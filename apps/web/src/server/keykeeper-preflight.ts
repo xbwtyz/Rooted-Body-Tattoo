@@ -34,7 +34,18 @@ export async function keykeeperProbe(env:Env,factory:(o:DevPoolOptions)=>Managed
  let stage:"configuration"|"connection"="configuration";let raw:Managed|undefined;let ok=false;
  try{
   const cfg=inspectKeykeeper(env,clock);stage="connection";raw=factory(cfg.pool);
-  const pool=new PinnedGatewayPool(raw,cfg.sessionAffinity);
+  // The adapter intentionally destroys connections on reset failure. Observe
+  // that disposition so a successful query alone cannot pass the witness.
+  const managed=raw;
+  let released=false,destroyed=false;
+  const observed:PgPoolPort={async connect(){
+   const client=await managed.connect();
+   return {
+    query:(sql,values)=>client.query(sql,values),
+    release(destroy){released=true;destroyed=Boolean(destroy);client.release(destroy);}
+   };
+  }};
+  const pool=new PinnedGatewayPool(observed,cfg.sessionAffinity);
   const c=await pool.connect();let clean=false;
   try{
    await c.query("BEGIN");await c.query("SET TRANSACTION READ ONLY");
@@ -43,6 +54,7 @@ export async function keykeeperProbe(env:Env,factory:(o:DevPoolOptions)=>Managed
    if(rows.length!==1||!v||typeof v!=="object"||!("readOnly" in v)||v.readOnly!==true||!("value" in v)||v.value!=="rooted-dev-preflight")throw Error("KEYKEEPER_PROBE_DENIED");
    await c.query("ROLLBACK");clean=true;
   }finally{await c.release(!clean);}
+  if(!released||destroyed)throw Error("KEYKEEPER_RESET_DENIED");
   ok=true;
  }catch{/* only fixed stage identifiers leave this boundary */}
  finally{if(raw){try{await raw.end();}catch{ok=false;}}}

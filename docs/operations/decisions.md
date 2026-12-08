@@ -165,3 +165,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-102 | Lifting the Canopy | Owner green approved exact-commit freeze repin and one preview retry. READY exact protected preview, previous deployment preserved. No credentials, activation, production, domains, paid subscription or merge. Hosted HTTP verification pending. |
 
 | D-103 | The Keykeeper's Trust | Owner guided credential installation and approved non-secret preview config; local restricted TLS/role reset evidence and 15 branch-scoped variable metadata verified. No values retrieved, deployment, runtime activation, accounts, production or merge. Retention and hosted probe remain separately gated. |
+
+| D-104 | The Living Passage | Owner green approved DEV 60-minute vault retention and disposable explicit build-only read-only witness; 16 preview branch assignments verified, no activation or actual hosted probe, no migration, production, charges or merge. Exact protected credential-bearing build separately gated. |
