@@ -13,7 +13,8 @@
     "start": "next start apps/web",
     "typecheck": "tsc --noEmit -p apps/web/tsconfig.json",
     "smoke": "node scripts/smoke.mjs",
-    "witness:living-passage": "node --experimental-strip-types scripts/living-passage.mjs"
+    "witness:living-passage": "node --experimental-strip-types scripts/living-passage.mjs",
+    "witness:anchored-gate": "node --experimental-strip-types scripts/anchored-gate.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

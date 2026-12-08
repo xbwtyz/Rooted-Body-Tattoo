@@ -1,17 +1,25 @@
 // No provider connection until exact approved DEV preview configuration is present.
-import {approvedGateOrigin,approvedGateRequest,createOpenGate,inactiveGate} from "../../../server/open-gate.ts";
+import {gateOriginDecision,gateRequestDenial,createOpenGate,inactiveGate} from "../../../server/open-gate.ts";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 let cached:ReturnType<typeof createOpenGate>|undefined;
 let cachedOrigin:string|undefined;
 async function dispatch(req:Request){
- const origin=approvedGateOrigin(process.env);
- if(!origin||!approvedGateRequest(req,origin))return inactiveGate();
+ // Emit at most one fixed marker per rejected login-page request, never URL,
+ // header value, secret, or callback query. External denial remains identical.
+ const logDenial=(reason:string)=>{
+  if(process.env.VERCEL_ENV==="preview"&&req.method==="GET"&&new URL(req.url).pathname==="/auth/login")console.warn("ROOTED_GATE_DENIED "+reason);
+  return inactiveGate();
+ };
+ const result=gateOriginDecision(process.env);
+ if(!result.ok)return logDenial(result.reason);
+ const origin=result.origin,requestDenial=gateRequestDenial(req,origin);
+ if(requestDenial)return logDenial(requestDenial);
  let stage:"import"|"build"|"dispatch"="import";
  try{
   if(!cached||cachedOrigin!==origin){
    const retention=Number(process.env.ROOTED_VAULT_RETENTION_MS);
-   if(!Number.isSafeInteger(retention)||retention<=0)return inactiveGate();
+   if(!Number.isSafeInteger(retention)||retention<=0)return logDenial("RETENTION");
    const {buildLivingBridge}=await import("../../../server/living-bridge.ts");
    if(!cached||cachedOrigin!==origin){
     stage="build";

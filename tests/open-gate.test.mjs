@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {approvedGateOrigin,approvedGateRequest,createOpenGate} from "../apps/web/src/server/open-gate.ts";
+import {approvedGateOrigin,approvedGateRequest,gateOriginDecision,gateRequestDenial,createOpenGate} from "../apps/web/src/server/open-gate.ts";
 import {createLoginAdmission} from "../apps/web/src/server/login-admission.ts";
 const origin="https://rooted-body-tattoo-fixture01-xbwtyzs-projects.vercel.app",sha="a".repeat(40),env={VERCEL:"1",VERCEL_ENV:"preview",VERCEL_TARGET_ENV:"preview",VERCEL_PROJECT_ID:"prj_1toQGGfAOG1BC2k3Vof1MPAABRuM",VERCEL_GIT_PROVIDER:"github",VERCEL_GIT_REPO_OWNER:"xbwtyz",VERCEL_GIT_REPO_SLUG:"Rooted-Body-Tattoo",VERCEL_GIT_COMMIT_REF:"feature/studio-foundation",VERCEL_GIT_COMMIT_SHA:sha,VERCEL_DEPLOYMENT_ID:"dpl_fixture",VERCEL_URL:new URL(origin).host,ROOTED_AUTH_APPROVED_SHA:sha,ROOTED_AUTH_MODE:"dev-approved",ROOTED_AUTH_ACTIVATION:"approved-dev-preview",ROOTED_AUTH_APPROVED_ORIGIN:origin,ROOTED_SITE_ORIGIN:origin};
 test("production, unset and mismatched activation origins remain inactive",()=>{
@@ -63,4 +63,35 @@ test("Anchored Canopy rejects alternate request host and forwarded-origin mismat
   ["https://other.vercel.app/auth/login",{host}]
  ];
  for(const [url,headers] of bad)assert.equal(approvedGateRequest(req(url,headers),origin),false);
+});
+
+test("gate diagnosis emits only fixed reason identifiers, preserving every deny",()=>{
+ const cases=[
+  [{VERCEL:undefined},"PLATFORM"],[{VERCEL_ENV:"production"},"ENVIRONMENT"],
+  [{VERCEL_TARGET_ENV:undefined},"TARGET"],[{ROOTED_AUTH_MODE:"private sentinel"},"AUTH_MODE"],
+  [{ROOTED_AUTH_ACTIVATION:"disabled"},"ACTIVATION"],[{ROOTED_PREFLIGHT_MODE:"private sentinel"},"PROBE_MODE"],
+  [{VERCEL_PROJECT_ID:"private sentinel"},"PROJECT"],[{VERCEL_GIT_PROVIDER:"other"},"GIT_PROVIDER"],
+  [{VERCEL_GIT_REPO_OWNER:"other"},"GIT_OWNER"],[{VERCEL_GIT_REPO_SLUG:"other"},"GIT_REPO"],
+  [{VERCEL_GIT_COMMIT_REF:"main"},"GIT_BRANCH"],[{ROOTED_AUTH_APPROVED_SHA:"private sentinel"},"APPROVED_SHA"],
+  [{VERCEL_GIT_COMMIT_SHA:"private sentinel"},"COMMIT_SHA"],[{VERCEL_DEPLOYMENT_ID:undefined},"DEPLOYMENT_ID"],
+  [{VERCEL_URL:"private sentinel"},"DEPLOYMENT_URL"],
+  [{ROOTED_AUTH_ORIGIN_MODE:"deployment-bound"},"MIXED_ORIGINS"],
+  [{ROOTED_SITE_ORIGIN:"private sentinel"},"EXPLICIT_ORIGINS"],
+  [{ROOTED_AUTH_ORIGIN_MODE:"private sentinel"},"ORIGIN_MODE"]
+ ];
+ for(const [patch,reason] of cases){
+  assert.deepEqual(gateOriginDecision({...env,...patch}),{ok:false,reason});
+  assert.equal(approvedGateOrigin({...env,...patch}),null);
+ }
+ assert.deepEqual(gateOriginDecision(env),{ok:true,origin});
+ const host=new URL(origin).host;
+ const bad=[
+  [origin+"/auth/login",{host:"private sentinel"},"HOST"],
+  [origin+"/auth/login",{host,"x-forwarded-host":"private sentinel"},"FORWARDED_HOST"],
+  [origin+"/auth/login",{host,"x-forwarded-proto":"http"},"FORWARDED_PROTO"],
+  [origin+"/auth/login",{host,"x-forwarded-port":"80"},"FORWARDED_PORT"],
+  ["https://other.vercel.app/auth/login",{host},"REQUEST_URL"]
+ ];
+ for(const [url,headers,reason] of bad)assert.equal(gateRequestDenial(new Request(url,{headers}),origin),reason);
+ assert.equal(gateRequestDenial(new Request(origin+"/auth/login",{headers:{host}}),origin),null);
 });

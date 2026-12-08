@@ -173,3 +173,5 @@ Record date, explicit approval, scope, tradeoffs and evidence when decisions cha
 | D-106 | The Anchored Canopy | Owner green approved disposable exact deployment origin binding and runtime qualification design. No hosted changes, activation, provider callbacks, accounts, charges, deployment, production or merge. All eleven migrations immutable. |
 
 | D-107 | The Sheltered Awakening | Owner green approved one protected qualified activation candidate. Exact preview READY; project activation disabled again, original freeze restored, temporary entries await owner removal. Runtime HTTP verification pending. No provider URL change, account, messages, migration, paid service, production or merge. |
+
+| D-107R | Sheltered Awakening corrective witness | Owner reported 404; preserve all gates, add fixed denial diagnostics and exact checkout build witness, disposable qualification only. No hosted changes or further deployment. |

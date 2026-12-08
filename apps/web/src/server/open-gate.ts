@@ -6,34 +6,52 @@ type Role=typeof roles[number];
 const headers={"Cache-Control":"private, no-store","Pragma":"no-cache","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"};
 export function inactiveGate(){return new Response("Not found",{status:404,headers});}
 type Env=Readonly<Record<string,string|undefined>>;
-// System deployment metadata is server-owned, never supplied by request headers.
-// Missing or ambiguous metadata is a denial, including on legacy exact-origin mode.
-export function approvedGateOrigin(env:Env):string|null{
- if(env.VERCEL!=="1"||env.VERCEL_ENV!=="preview"||env.VERCEL_TARGET_ENV!=="preview"||
-    env.ROOTED_AUTH_MODE!=="dev-approved"||env.ROOTED_AUTH_ACTIVATION!=="approved-dev-preview"||
-    env.ROOTED_PREFLIGHT_MODE!==undefined||env.VERCEL_PROJECT_ID!=="prj_1toQGGfAOG1BC2k3Vof1MPAABRuM"||
-    env.VERCEL_GIT_PROVIDER!=="github"||env.VERCEL_GIT_REPO_OWNER?.toLowerCase()!=="xbwtyz"||
-    env.VERCEL_GIT_REPO_SLUG?.toLowerCase()!=="rooted-body-tattoo"||
-    env.VERCEL_GIT_COMMIT_REF!=="feature/studio-foundation")return null;
+type Denial="PLATFORM"|"ENVIRONMENT"|"TARGET"|"AUTH_MODE"|"ACTIVATION"|"PROBE_MODE"|"PROJECT"|"GIT_PROVIDER"|"GIT_OWNER"|"GIT_REPO"|"GIT_BRANCH"|"APPROVED_SHA"|"COMMIT_SHA"|"DEPLOYMENT_ID"|"DEPLOYMENT_URL"|"MIXED_ORIGINS"|"EXPLICIT_ORIGINS"|"ORIGIN_MODE";
+type OriginDecision=Readonly<{ok:true;origin:string}|{ok:false;reason:Denial}>;
+const denied=(reason:Denial):OriginDecision=>({ok:false,reason});
+// Fixed diagnostic identifiers only. No raw environment values leave this guard.
+export function gateOriginDecision(env:Env):OriginDecision{
+ if(env.VERCEL!=="1")return denied("PLATFORM");
+ if(env.VERCEL_ENV!=="preview")return denied("ENVIRONMENT");
+ if(env.VERCEL_TARGET_ENV!=="preview")return denied("TARGET");
+ if(env.ROOTED_AUTH_MODE!=="dev-approved")return denied("AUTH_MODE");
+ if(env.ROOTED_AUTH_ACTIVATION!=="approved-dev-preview")return denied("ACTIVATION");
+ if(env.ROOTED_PREFLIGHT_MODE!==undefined)return denied("PROBE_MODE");
+ if(env.VERCEL_PROJECT_ID!=="prj_1toQGGfAOG1BC2k3Vof1MPAABRuM")return denied("PROJECT");
+ if(env.VERCEL_GIT_PROVIDER!=="github")return denied("GIT_PROVIDER");
+ if(env.VERCEL_GIT_REPO_OWNER?.toLowerCase()!=="xbwtyz")return denied("GIT_OWNER");
+ if(env.VERCEL_GIT_REPO_SLUG?.toLowerCase()!=="rooted-body-tattoo")return denied("GIT_REPO");
+ if(env.VERCEL_GIT_COMMIT_REF!=="feature/studio-foundation")return denied("GIT_BRANCH");
  const sha=env.ROOTED_AUTH_APPROVED_SHA,id=env.VERCEL_DEPLOYMENT_ID,host=env.VERCEL_URL;
- if(!sha||! /^[0-9a-f]{40}$/.test(sha)||sha!==env.VERCEL_GIT_COMMIT_SHA||
-    !id||! /^dpl_[A-Za-z0-9]+$/.test(id)||
-    !host||! /^rooted-body-tattoo-[a-z0-9]{9}-xbwtyzs-projects\.vercel\.app$/.test(host))return null;
+ if(!sha||! /^[0-9a-f]{40}$/.test(sha))return denied("APPROVED_SHA");
+ if(sha!==env.VERCEL_GIT_COMMIT_SHA)return denied("COMMIT_SHA");
+ if(!id||! /^dpl_[A-Za-z0-9]+$/.test(id))return denied("DEPLOYMENT_ID");
+ if(!host||! /^rooted-body-tattoo-[a-z0-9]{9}-xbwtyzs-projects\.vercel\.app$/.test(host))return denied("DEPLOYMENT_URL");
  const origin="https://"+host;
  if(env.ROOTED_AUTH_ORIGIN_MODE==="deployment-bound"){
-  if(env.ROOTED_SITE_ORIGIN!==undefined||env.ROOTED_AUTH_APPROVED_ORIGIN!==undefined)return null;
+  if(env.ROOTED_SITE_ORIGIN!==undefined||env.ROOTED_AUTH_APPROVED_ORIGIN!==undefined)return denied("MIXED_ORIGINS");
  }else if(env.ROOTED_AUTH_ORIGIN_MODE===undefined){
-  if(env.ROOTED_SITE_ORIGIN!==origin||env.ROOTED_AUTH_APPROVED_ORIGIN!==origin)return null;
- }else return null;
- return origin;
+  if(env.ROOTED_SITE_ORIGIN!==origin||env.ROOTED_AUTH_APPROVED_ORIGIN!==origin)return denied("EXPLICIT_ORIGINS");
+ }else return denied("ORIGIN_MODE");
+ return {ok:true,origin};
 }
-export function approvedGateRequest(req:Request,origin:string):boolean{
+export function approvedGateOrigin(env:Env):string|null{
+ const result=gateOriginDecision(env);return result.ok?result.origin:null;
+}
+export function gateRequestDenial(req:Request,origin:string):"REQUEST_URL"|"HOST"|"FORWARDED_HOST"|"FORWARDED_PROTO"|"FORWARDED_PORT"|null{
  try{
   const u=new URL(req.url),site=new URL(origin);
-  if(u.origin!==origin||req.headers.get("host")!==site.host)return false;
+  if(u.origin!==origin)return "REQUEST_URL";
+  if(req.headers.get("host")!==site.host)return "HOST";
   const forwarded=req.headers.get("x-forwarded-host"),proto=req.headers.get("x-forwarded-proto"),port=req.headers.get("x-forwarded-port");
-  return (forwarded===null||forwarded===site.host)&&(proto===null||proto==="https")&&(port===null||port==="443");
- }catch{return false;}
+  if(forwarded!==null&&forwarded!==site.host)return "FORWARDED_HOST";
+  if(proto!==null&&proto!=="https")return "FORWARDED_PROTO";
+  if(port!==null&&port!=="443")return "FORWARDED_PORT";
+  return null;
+ }catch{return "REQUEST_URL";}
+}
+export function approvedGateRequest(req:Request,origin:string):boolean{
+ return gateRequestDenial(req,origin)===null;
 }
 const css=":root{color-scheme:dark;font-family:system-ui,sans-serif;background:#142820;color:#f1f4ed}body{margin:0;padding:clamp(16px,5vw,64px)}main{max-width:34rem;margin:auto;background:#1d392f;padding:clamp(20px,5vw,44px);border:1px solid #739b88;border-radius:18px}h1{font-family:Georgia,serif;font-size:2.2rem}label,input,button{display:block;width:100%;box-sizing:border-box}label{margin:1rem 0 .4rem}input,button{font:inherit;padding:12px;min-height:48px;border-radius:8px}input{background:#10261e;color:#fff;border:1px solid #accbb8}button{margin-top:16px;background:#c6dfad;color:#10261e;border:0;font-weight:650;cursor:pointer}button:disabled{opacity:.6}a{color:#d3c9fc}a:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #d3c9fc;outline-offset:4px}p{line-height:1.6}";
 const js="const form=document.querySelector('#login-form');const status=document.querySelector('#auth-status');if(form)form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;status.textContent='Requesting sign-in link…';try{const response=await fetch('/auth/begin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.elements.email.value}),cache:'no-store'});status.textContent=response.status===429?'Please wait before trying again.':response.ok?'If your account is eligible, check your email.':'Unable to request sign-in. Try again.';}catch{status.textContent='Unable to request sign-in. Try again.';}finally{button.disabled=false;}});const logout=document.querySelector('#logout');if(logout)logout.addEventListener('click',async()=>{logout.disabled=true;try{const response=await fetch('/auth/logout',{method:'POST',cache:'no-store'});if(response.ok){location.replace('/auth/login');return;}status.textContent='Unable to sign out. Try again.';}catch{status.textContent='Unable to sign out. Try again.';}finally{logout.disabled=false;}});";
